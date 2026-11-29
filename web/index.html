@@ -84,7 +84,11 @@ const LOAD = { total: 0, done: 0, t0: performance.now(), finished: false, fade: 
     const fin = () => { if (!counted) { counted = true; LOAD.done++; } }; img.addEventListener("load", fin); img.addEventListener("error", () => { if (img.__tries >= 8) fin(); }); return img; }; }
 // ---- Platform: "crazygames" when the CrazyGames build script sets window.PLATFORM (it also adds their SDK script) ----
 const ON_CG = window.PLATFORM === "crazygames";
-const NO_IAP = ON_CG; // web portals can't use Google Play payments: real-money items are hidden there
+// Tester mode is OFF for players everywhere. The developer turns it on for their own device by tapping the "v1.1.0" text on the
+// loading screen 5 times (saved in localStorage; tap 5 more times to turn it off). It shows the TEST button and the free test shop.
+let TESTER_ON = false; try { TESTER_ON = localStorage.getItem("arcane-fusion-tester") === "1"; } catch (e) {}
+// real-money items only exist in the Android app (Google Play); every web build hides them unless tester mode is on
+const NO_IAP = ON_CG || (!window.AndroidBilling && !TESTER_ON);
 // ---- Fast start on the web: heavy files (epic animations, Myth/Legend/Divine art, battle sounds) wait until the player
 // presses PLAY or opens the card library (startLazy). The Android app has every file on the phone, so it loads all at once. ----
 const WEB_LAZY = !window.AndroidBilling;
@@ -9458,12 +9462,19 @@ function toLogical(ev) {
   const r = canvas.getBoundingClientRect();
   return { x: (ev.clientX - r.left) / r.width * W, y: (ev.clientY - r.top) / r.height * (H + TOP) - TOP };
 }
-let bookDrag = null;
+let bookDrag = null, testerTaps = 0, testerTapAt = 0;
 canvas.addEventListener("pointerdown", ev => {
   ev.preventDefault();
   canvas.setPointerCapture?.(ev.pointerId);
   sfxUnlock();
-  if (!LOAD.finished) { if (LOAD.ready && !LOAD.go && loadShown >= 1) { LOAD.go = performance.now(); playUi("ui_pick"); } return; }
+  if (!LOAD.finished) {
+    const lp = toLogical(ev);
+    if (lp.x > W - 150 && lp.y > H - 70) { // hidden tester switch on the version text
+      testerTaps = performance.now() - testerTapAt < 1500 ? testerTaps + 1 : 1; testerTapAt = performance.now();
+      if (testerTaps >= 5) { testerTaps = 0; try { localStorage.setItem("arcane-fusion-tester", TESTER_ON ? "0" : "1"); } catch (e) {} location.reload(); }
+      return;
+    }
+    if (LOAD.ready && !LOAD.go && loadShown >= 1) { LOAD.go = performance.now(); playUi("ui_pick"); } return; }
   const p = toLogical(ev); pointer = p;
   if (state === "title" && !bookOpen) { lobbyDown(p); return; }
   if (testPick) { testDrag = { y0: p.y, s0: testPick.scroll || 0, moved: false }; return; }
@@ -11239,7 +11250,7 @@ function drawRates() {
 
 const AVATARS = ["fire", "water", "earth", "wind", "lava", "steam", "lightning", "plant", "dust", "ice"];
 let bioOpen = false;
-const TESTER_RESET = !window.AndroidBilling && !ON_CG; // tester tools (TEST card picker, reset) only outside the Android app
+const TESTER_RESET = TESTER_ON && !window.AndroidBilling && !ON_CG; // tester tools (TEST card picker, reset) only outside the Android app
 let resetArmed = 0;
 let testPick = null, testBtns = [], testDrag = null;
 const TEST_GROUPS = () => [["Main", BASE], ["Next", NEXT_ELS], ["Epic", EPIC_ELS], ["Myth", MYTH_ELS], ["Legend", LEGEND_ALL], ["Divine", DIVINE_ELS], ["Special", SPECIALS]];
@@ -11947,6 +11958,7 @@ const adsAreTest = () => typeof window.nativeShowRewardedAd !== "function";
 function showRewardedAd() {
   if (save.noAds) return Promise.resolve(true);
   if (!adsAreTest()) return Promise.resolve(window.nativeShowRewardedAd()).catch(() => false);
+  if (!TESTER_ON) return Promise.resolve(true); // public web build with no ad network (e.g. itch.io): the bonus is simply given
   return new Promise(res => { adSim = { t: 0, dur: 5, res }; });
 }
 async function watchAdForDaily() {
@@ -12184,7 +12196,7 @@ function drawDaily(dt) {
     btn.dailyAd.label = save.noAds ? `Claim x2 (${DAILY_GEMS[d.day] * 2})` : `Watch ad: x2 (${DAILY_GEMS[d.day] * 2})`; btn.dailyAd.y = by; drawBtn(btn.dailyAd, adBusy);
     const px = btn.dailyAd.x + 30, py = by + btn.dailyAd.h / 2;
     poly([[px - 8, py - 11], [px + 11, py], [px - 8, py + 11]], INK, null);
-    text(adsAreTest() ? "Ads are optional. (Test mode: no real ad yet.)" : "Ads are optional.", W / 2, by + 112, 17, "#8a6a4a", { weight: 600 });
+    text(adsAreTest() && TESTER_ON ? "Ads are optional. (Test mode: no real ad yet.)" : "Ads are optional.", W / 2, by + 112, 17, "#8a6a4a", { weight: 600 });
   } else {
     const now = new Date(gameNow()), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), s = Math.max(0, Math.floor((mid - now) / 1000));
     text(`Next reward in ${Math.floor(s / 3600)}h ${String(Math.floor(s / 60) % 60).padStart(2, "0")}m`, W / 2, by + 46, 26, "#6b3a22", { weight: 700 });
@@ -13574,7 +13586,7 @@ function drawLoading(now) {
   text("TIP", 102, by + 98, 18, "#ffd75a", { weight: 900, baseline: "middle" });
   text(LOAD_TIPS[ti], W / 2 + 26, by + 98, LOAD_TIPS[ti].length > 46 ? 16 : 18, "#f3e3c3", { weight: 600, baseline: "middle" });
   ctx.restore();
-  text("v1.1.0", W - 20, H - 18, 15, "rgba(243,227,195,0.45)", { align: "right", weight: 600 });
+  text(TESTER_ON ? "v1.1.0 · TESTER" : "v1.1.0", W - 20, H - 18, 15, TESTER_ON ? "rgba(255,150,120,0.8)" : "rgba(243,227,195,0.45)", { align: "right", weight: 600 });
   if (LOAD.go) {
     const f = clamp((now - LOAD.go) / 450, 0, 1);
     ctx.save(); ctx.globalCompositeOperation = "lighter";
