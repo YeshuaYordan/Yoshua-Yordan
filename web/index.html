@@ -84,6 +84,7 @@ const LOAD = { total: 0, done: 0, t0: performance.now(), finished: false, fade: 
     const fin = () => { if (!counted) { counted = true; LOAD.done++; } }; img.addEventListener("load", fin); img.addEventListener("error", () => { if (img.__tries >= 8) fin(); }); return img; }; }
 // ---- Platform: "crazygames" when the CrazyGames build script sets window.PLATFORM (it also adds their SDK script) ----
 const ON_CG = window.PLATFORM === "crazygames";
+const CG_ADS = ON_CG && window.CG_ADS !== false; // CrazyGames "Basic launch" builds set window.CG_ADS = false: no ads allowed there
 // Tester mode is OFF for players everywhere. The developer turns it on for their own device by tapping the "v1.1.0" text on the
 // loading screen 5 times (saved in localStorage; tap 5 more times to turn it off). It shows the TEST button and the free test shop.
 let TESTER_ON = false; try { TESTER_ON = localStorage.getItem("arcane-fusion-tester") === "1"; } catch (e) {}
@@ -12415,14 +12416,14 @@ if (ON_CG && window.CrazyGames && window.CrazyGames.SDK) {
       if (cloud && !local) { localStorage.setItem("arcane-fusion-save", cloud); location.reload(); } } catch (e) {}
   }).catch(() => {});
   const muteFor = on => { try { setAway(on); } catch (e) {} };
-  window.nativeShowRewardedAd = () => new Promise(res => {
+  if (CG_ADS) window.nativeShowRewardedAd = () => new Promise(res => {
     if (!CG.ready) return res(false);
     try { CG.sdk.ad.requestAd("rewarded", { adStarted: () => muteFor(true), adFinished: () => { muteFor(false); res(true); }, adError: () => { muteFor(false); res(false); } }); }
     catch (e) { muteFor(false); res(false); }
   });
 }
 function cgMidgame() { // short ad at a natural break (game over); the SDK also enforces its own cooldown
-  if (!CG.ready || Date.now() - CG.lastMid < 180000) return; CG.lastMid = Date.now();
+  if (!CG.ready || !CG_ADS || Date.now() - CG.lastMid < 180000) return; CG.lastMid = Date.now();
   try { CG.sdk.ad.requestAd("midgame", { adStarted: () => setAway(true), adFinished: () => setAway(false), adError: () => setAway(false) }); } catch (e) {}
 }
 function cgHappy() { if (CG.ready) try { CG.sdk.game.happytime(); } catch (e) {} }
