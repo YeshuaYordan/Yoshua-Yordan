@@ -82,6 +82,23 @@ const LOAD = { total: 0, done: 0, t0: performance.now(), finished: false, fade: 
   window.Image = function (w, h) { const img = new NativeImage(w, h); LOAD.total++; let counted = false;
     // a picture only counts as loaded when it really loaded (failed ones are retried), or after every retry has failed
     const fin = () => { if (!counted) { counted = true; LOAD.done++; } }; img.addEventListener("load", fin); img.addEventListener("error", () => { if (img.__tries >= 8) fin(); }); return img; }; }
+// ---- Platform: "crazygames" when the CrazyGames build script sets window.PLATFORM (it also adds their SDK script) ----
+const ON_CG = window.PLATFORM === "crazygames";
+const NO_IAP = ON_CG; // web portals can't use Google Play payments: real-money items are hidden there
+// ---- Fast start on the web: heavy files (epic animations, Myth/Legend/Divine art, battle sounds) wait until the player
+// presses PLAY or opens the card library (startLazy). The Android app has every file on the phone, so it loads all at once. ----
+const WEB_LAZY = !window.AndroidBilling;
+const LAZY = { started: false, imgs: [] };
+function lazyImg(img, src) { if (WEB_LAZY && !LAZY.started) { LOAD.total--; LAZY.imgs.push([img, src]); } else img.src = src; }
+const EARLY_AUDIO = name => /^(ui_|summon_)/.test(name) || name === "lobby_loop";
+function startLazy() {
+  if (LAZY.started) return; LAZY.started = true;
+  let left = LAZY.imgs.length;
+  const one = () => { if (--left === 0) { try { rebuildCaches(); } catch (e) {} } };
+  for (const [img, src] of LAZY.imgs) { img.addEventListener("load", one, { once: true }); img.src = src; }
+  LAZY.imgs = [];
+  try { lazyAudio(); } catch (e) {}
+}
 const W = 720, BASE_H = 1280;
 let H = BASE_H;
 const HUD_H = 72, WALL_H = 44;
@@ -723,7 +740,8 @@ async function timeOk() {
 }
 syncTime().then(() => { if (!clockWentBack()) noteTime(); });
 setInterval(() => { if (!clockWentBack()) { noteTime(); writeSave(); } }, 30000);
-function writeSave() { save.savedAt = Date.now(); try { localStorage.setItem("arcane-fusion-save", JSON.stringify(save)); } catch (e) {} try { cloudPush(false); } catch (e) {} }
+function writeSave() { save.savedAt = Date.now(); try { localStorage.setItem("arcane-fusion-save", JSON.stringify(save)); } catch (e) {}
+  try { if (typeof CG !== "undefined" && CG.ready) CG.sdk.data.setItem("arcane-fusion-save", JSON.stringify(save)); } catch (e) {} try { cloudPush(false); } catch (e) {} }
 const STAGE_LEN = 10;
 const GEMS_PER_STAGE = 20;
 const PULL_COST = 100;
@@ -1013,7 +1031,7 @@ const SPRITES = {};
 for (const [el, src] of Object.entries(SPRITE_SRC)) {
   const img = new Image(), slot = { img, ready: false };
   img.onload = () => { slot.ready = true; };
-  img.src = src;
+  if (EL[el] ? EL[el].tier === 3 : el.endsWith("_medal")) lazyImg(img, src); else img.src = src; // epic animations and Myth medals load late on the web
   SPRITES[el] = slot;
 }
 function drawSpriteFrame(slot, frame, x, y, size) {
@@ -1107,12 +1125,20 @@ function fetchBytes(uri, tries) {
 const AUDIO_BYTES = {};
 function prefetchAudio() {
   for (const [name, uri] of Object.entries(SAMPLE_SRC)) {
+    if (WEB_LAZY && !LAZY.started && !EARLY_AUDIO(name)) continue;
     LOAD.total++;
     loadAudioBytes(uri).then(ab => { AUDIO_BYTES[name] = ab; }).catch(() => {}).finally(() => { LOAD.done++; });
   }
 }
+function lazyAudio() { // the sounds the web build skipped at start: download now, decode as soon as audio is running
+  for (const [name, uri] of Object.entries(SAMPLE_SRC)) {
+    if (EARLY_AUDIO(name) || AUDIO_BYTES[name] || SAMPLES[name]) continue;
+    loadAudioBytes(uri).then(ab => { if (Sfx.ctx) Sfx.ctx.decodeAudioData(ab, buf => { SAMPLES[name] = buf; }, () => {}); else AUDIO_BYTES[name] = ab; }).catch(() => {});
+  }
+}
 function loadSamples() {
   for (const [name, uri] of Object.entries(SAMPLE_SRC)) {
+    if (WEB_LAZY && !LAZY.started && !EARLY_AUDIO(name)) continue;
     (AUDIO_BYTES[name] ? Promise.resolve(AUDIO_BYTES[name].slice(0)) : loadAudioBytes(uri)).then(ab => Sfx.ctx.decodeAudioData(ab, buf => { SAMPLES[name] = buf; }, () => {})).catch(() => {});
   }
 }
@@ -2375,7 +2401,7 @@ function shrunkArt(img, sx, sy, sw, sh, w, h) {
   const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, x, y, cw, ch, 0, 0, w, h);
   return c;
 }
-for (const [k, u] of Object.entries({"kitsune": "assets/img/kitsune.webp", "fenrir": "assets/img/fenrir.webp", "serpent": "assets/img/serpent.webp", "hades": "assets/img/hades.webp", "poseidon": "assets/img/poseidon.webp", "zeus": "assets/img/zeus.webp", "cerberus": "assets/img/cerberus.webp", "basilisk": "assets/img/basilisk.webp", "griffin": "assets/img/griffin.webp", "qilin": "assets/img/qilin.webp", "kraken": "assets/img/kraken.webp", "banshee": "assets/img/banshee.webp", "athena": "assets/img/athena.webp", "ares": "assets/img/ares.webp", "apollo": "assets/img/apollo.webp", "artemis": "assets/img/artemis.webp", "hermes": "assets/img/hermes.webp", "hephaestus": "assets/img/hephaestus.webp", "hera": "assets/img/hera.webp", "nyxarion": "assets/img/nyxarion.webp", "elyndor": "assets/img/elyndor.webp", "tychor": "assets/img/tychor.webp"})) { const img = new Image(), slot = { img, ready: false }; img.onload = () => { slot.ready = true; }; img.src = u; CARD_ILLUS[k] = slot; }
+for (const [k, u] of Object.entries({"kitsune": "assets/img/kitsune.webp", "fenrir": "assets/img/fenrir.webp", "serpent": "assets/img/serpent.webp", "hades": "assets/img/hades.webp", "poseidon": "assets/img/poseidon.webp", "zeus": "assets/img/zeus.webp", "cerberus": "assets/img/cerberus.webp", "basilisk": "assets/img/basilisk.webp", "griffin": "assets/img/griffin.webp", "qilin": "assets/img/qilin.webp", "kraken": "assets/img/kraken.webp", "banshee": "assets/img/banshee.webp", "athena": "assets/img/athena.webp", "ares": "assets/img/ares.webp", "apollo": "assets/img/apollo.webp", "artemis": "assets/img/artemis.webp", "hermes": "assets/img/hermes.webp", "hephaestus": "assets/img/hephaestus.webp", "hera": "assets/img/hera.webp", "nyxarion": "assets/img/nyxarion.webp", "elyndor": "assets/img/elyndor.webp", "tychor": "assets/img/tychor.webp"})) { const img = new Image(), slot = { img, ready: false }; img.onload = () => { slot.ready = true; }; lazyImg(img, u); CARD_ILLUS[k] = slot; }
 const GRAD_CACHE = new Map();
 let EN_DETAIL = true, ENEMY_CROWD = false;
 const CROWD_FREEZE = 30, CROWD_FREEZE_FPS = 40; // more than 30 enemies on screen, or under 40 FPS: enemies are still pictures
@@ -6302,6 +6328,7 @@ function drawBringPick(dt) {
   ctx.restore();
 }
 function startRun() {
+  startLazy();
   training = false; clearBoard(); totemBuys = {}; bossMode = false; bossModeOver = false;
   resetSpecialBag(); gold = START_GOLD; curses = new Set(); curseHpCut = 0; curseBurnT = CURSE_BURN_CD; spellUses = {}; wildDropCd = 0; timeStopT = 0; timeStopSpells = 0; castleMax = CASTLE_MAX; castleArmor = 0; wilds = []; wildFly = []; wildScroll = 0; wildDrag = null; wildFan = null; wallGlow = 0; castleHp = CASTLE_MAX; wave = 0; wavesCleared = 0; runGems = 0; reviveOffer = null; reviveUsed = false; testPick = null; runStats = { dmg: {}, kills: {}, ev: {}, time: 0, best0: save.best }; gameSpeed = save.speed2x && save.speedOn ? 2 : 1; speedOffer = false; freeCard = true; rerollCost = REROLL_BASE;
   state = "break"; breakTimer = -1; paused = false; bookOpen = false;
@@ -6529,7 +6556,7 @@ function waveCleared(w) {
   if (lvlNow > lvlBefore) fxs.push(new Fx("text", { x: W / 2, y: HUD_H + 200, text: `LEVEL UP!  Lv ${lvlNow}`, color: GOLD, size: 36, duration: 2 }));
   if (w % STAGE_LEN === 0) {
     profile().stages = (profile().stages || 0) + 1;
-    save.gems += GEMS_PER_STAGE; runGems += GEMS_PER_STAGE; flyReward("gem", GEMS_PER_STAGE, W / 2, HUD_H + 220);
+    save.gems += GEMS_PER_STAGE; runGems += GEMS_PER_STAGE; cgHappy(); flyReward("gem", GEMS_PER_STAGE, W / 2, HUD_H + 220);
     showBanner(`Stage ${stageNum(w)} cleared!  +${bonus} gold  +${GEMS_PER_STAGE} gems`, "#7fe6ff");
     if (!challenge && !training) modPending = true;
     offerRelics(); if (!relicOffer && modPending) offerMods();
@@ -6554,6 +6581,7 @@ function toBreak() {
   }
 }
 function gameOver() {
+  setTimeout(cgMidgame, 1200);
   state = "gameover"; cancelDrag(); goT0 = performance.now(); spell = null; relicOffer = null; questsOpen = false; bringPick = null; chamberOpen = false; altarMode = false; recipeOpen = false; altarIntro = null; fusion = null; paused = false;
   if (bossMode) { bossLastRun = bossKills; endBossRun(); bossModeOver = true; submitScore("boss", bossKills); return; }
   bossModeOver = false;
@@ -9387,7 +9415,7 @@ function baseButtons() {
     if (ratesOpen) return [btn.closeRates];
     if (!lobbySettled()) return [];
     const top = [btn.bio, btn.settingsBtn, btn.gemPill];
-    if (lobbyPage === 0) return [...(playMode === 1 && bossAdAvailable() ? [btn.bossAd] : []), btn.play, btn.challenge, btn.leaderboard, btn.daily, btn.help, btn.getGems, btn.titleBook, btn.missions, btn.castleUp, ...(starterAvailable() ? [btn.starter] : []), ...top];
+    if (lobbyPage === 0) return [...(playMode === 1 && bossAdAvailable() ? [btn.bossAd] : []), btn.play, btn.challenge, btn.leaderboard, btn.daily, btn.help, btn.getGems, btn.titleBook, btn.missions, btn.castleUp, ...(starterAvailable() ? [btn.starter] : []), ...top].filter(b => !(NO_IAP && (b === btn.getGems || b === btn.gemPill || b === btn.leaderboard)));
     if (lobbyPage === 1) return [btn.summon, btn.summon10, btn.rates, ...top];
     return [...visibleUpgradeBtns(), btn.mergeGuide, ...top];
   }
@@ -10645,7 +10673,7 @@ function lobbyShownPos() {
   if (raw < -1) raw = -1 + (raw + 1) * 0.3; else if (raw > 1) raw = 1 + (raw - 1) * 0.3;
   return raw;
 }
-function setLobbyPage(n) { n = clamp(n, -1, 1); if (n !== lobbyPage) playUi("ui_pick"); lobbyPage = n; }
+function setLobbyPage(n) { n = clamp(n, -1, 1); if (n === -1) startLazy(); if (n !== lobbyPage) playUi("ui_pick"); lobbyPage = n; }
 function lobbyDown(p) {
   const b = visibleButtons().find(b => inRect(p, b)) || null;
   if (b) b.down = true;
@@ -11211,7 +11239,7 @@ function drawRates() {
 
 const AVATARS = ["fire", "water", "earth", "wind", "lava", "steam", "lightning", "plant", "dust", "ice"];
 let bioOpen = false;
-const TESTER_RESET = !window.AndroidBilling; // tester tools (TEST card picker, reset) only outside the Android app
+const TESTER_RESET = !window.AndroidBilling && !ON_CG; // tester tools (TEST card picker, reset) only outside the Android app
 let resetArmed = 0;
 let testPick = null, testBtns = [], testDrag = null;
 const TEST_GROUPS = () => [["Main", BASE], ["Next", NEXT_ELS], ["Epic", EPIC_ELS], ["Myth", MYTH_ELS], ["Legend", LEGEND_ALL], ["Divine", DIVINE_ELS], ["Special", SPECIALS]];
@@ -11836,7 +11864,7 @@ let gameSpeed = 1, speedOffer = false;
 const SPEED_PRODUCT = { id: "speed_2x", speed: true, price: "$0.99", name: "2x Speed" };
 const NOADS_PRODUCT = { id: "no_ads", noads: true, price: "$4.99", name: "No Ads" };
 function tapSpeed() {
-  if (!save.speed2x) { speedOffer = true; cancelDrag(); playUi("ui_pick"); return; }
+  if (!save.speed2x && !NO_IAP) { speedOffer = true; cancelDrag(); playUi("ui_pick"); return; }
   gameSpeed = gameSpeed === 1 ? 2 : 1; save.speedOn = gameSpeed === 2; metaDirty = true; playUi("ui_pick");
 }
 function drawSpeedOffer() {
@@ -12201,7 +12229,7 @@ function activeDeal() {
   return null;
 }
 function starterLeft() { const a = activeDeal(); return a ? a.left : 0; }
-const starterAvailable = () => !!activeDeal();
+const starterAvailable = () => !NO_IAP && !!activeDeal();
 const curDeal = () => (activeDeal() || { deal: STARTER_DEAL }).deal;
 function fmtClock(ms) { const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60; return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`; }
 function openStarter() { starterOpen = true; playUi("ui_pick"); }
@@ -12328,7 +12356,7 @@ function drawStarter(dt) {
 const fmtNum = n => n.toLocaleString("en-US");
 const storeIsTest = () => typeof window.nativePurchase !== "function";
 let shopOpen = false, shopConfirm = null, shopBusy = false, shopToast = null;
-function openShop() { shopOpen = true; shopConfirm = null; playUi("ui_pick"); }
+function openShop() { if (NO_IAP) return; shopOpen = true; shopConfirm = null; playUi("ui_pick"); }
 function grantProduct(pr) {
   if (pr.noads) { save.noAds = true; writeSave(); playUi("ui_sell"); showBanner("No more ads!", GOLD); shopToast = { text: "No Ads: rewards are instant!", color: GOLD, t: 0 }; return; }
   if (pr.speed) { save.speed2x = true; writeSave(); playUi("ui_sell"); showBanner("2x Speed unlocked!", GOLD); shopToast = { text: "2x Speed unlocked!", color: GOLD, t: 0 }; return; }
@@ -12363,6 +12391,34 @@ const specialTiles = SPECIALS.map(el => {
   const card = new Card(el, SPECIAL); card.noLabel = true;
   return { ...makeBtn("", 0, 0, 0, 0, () => { shopConfirm = pr; playUi("ui_pick"); }), pr, card };
 });
+// ---- CrazyGames SDK v3 (only in the CrazyGames build) ----
+const CG = { sdk: null, ready: false, playing: false, lastMid: 0 };
+if (ON_CG && window.CrazyGames && window.CrazyGames.SDK) {
+  CG.sdk = window.CrazyGames.SDK;
+  CG.init = CG.sdk.init().then(() => {
+    CG.ready = true;
+    try { CG.sdk.game.loadingStart(); } catch (e) {}
+    // saves: mirror to the CrazyGames account (data module) so logged-in players keep progress on other devices
+    try { const cloud = CG.sdk.data.getItem("arcane-fusion-save"), local = localStorage.getItem("arcane-fusion-save");
+      if (cloud && !local) { localStorage.setItem("arcane-fusion-save", cloud); location.reload(); } } catch (e) {}
+  }).catch(() => {});
+  const muteFor = on => { try { setAway(on); } catch (e) {} };
+  window.nativeShowRewardedAd = () => new Promise(res => {
+    if (!CG.ready) return res(false);
+    try { CG.sdk.ad.requestAd("rewarded", { adStarted: () => muteFor(true), adFinished: () => { muteFor(false); res(true); }, adError: () => { muteFor(false); res(false); } }); }
+    catch (e) { muteFor(false); res(false); }
+  });
+}
+function cgMidgame() { // short ad at a natural break (game over); the SDK also enforces its own cooldown
+  if (!CG.ready || Date.now() - CG.lastMid < 180000) return; CG.lastMid = Date.now();
+  try { CG.sdk.ad.requestAd("midgame", { adStarted: () => setAway(true), adFinished: () => setAway(false), adError: () => setAway(false) }); } catch (e) {}
+}
+function cgHappy() { if (CG.ready) try { CG.sdk.game.happytime(); } catch (e) {} }
+function cgTick() { // gameplayStart / gameplayStop follow whether the player is actually playing a battle
+  if (!CG.ready) return;
+  const play = (state === "wave" || state === "break") && !paused && !document.hidden && !questsOpen && !bookOpen && !settingsOpen && !reviveOffer && !relicOffer && !bringPick && !speedOffer;
+  if (play !== CG.playing) { CG.playing = play; try { play ? CG.sdk.game.gameplayStart() : CG.sdk.game.gameplayStop(); } catch (e) {} }
+}
 // AdMob rewarded ads (Android app): AdsBridge.java shows the ad and reports back through __adDone
 if (window.AndroidAds) {
   const adWait = {}; let adSeq = 0;
@@ -12797,8 +12853,8 @@ function drawLobbyUi() {
     if (gemPulse > 0 && !LOWFX()) { ctx.save(); ctx.globalCompositeOperation = "lighter"; circle(gx0 + 26, 43, 22 * gemPulse + 8, `rgba(127,230,255,${0.4 * gemPulse})`); ctx.restore(); }
     text(fmtNum(Math.round(gemsShown ?? save.gems)), gx0 + 46, 53, 28, gemPulse > 0.05 ? "#bff4ff" : PARCH, { align: "left", weight: 700, outline: 5 }); }
   const plx = gx0 + pw - 26;
-  circle(plx, 43, 15, btn.gemPill.down ? "#4fa84d" : "#6cc56a"); ring(plx, 43, 15, INK, 2.5);
-  ctx.fillStyle = INK; ctx.fillRect(plx - 7, 41, 14, 4); ctx.fillRect(plx - 2, 36, 4, 14);
+  if (!NO_IAP) { circle(plx, 43, 15, btn.gemPill.down ? "#4fa84d" : "#6cc56a"); ring(plx, 43, 15, INK, 2.5);
+  ctx.fillStyle = INK; ctx.fillRect(plx - 7, 41, 14, 4); ctx.fillRect(plx - 2, 36, 4, 14); }
   for (let i = -1; i <= 1; i++) {
     const on = Math.abs(pos - i) < 0.5;
     circle(W / 2 + i * 24, 88, 7, INK); circle(W / 2 + i * 24, 88, 4.5, on ? GOLD : hexA(PARCH, 0.5));
@@ -12897,7 +12953,7 @@ function drawHomeUi() {
   drawPlaySlider();
   drawIconBtn(GUIDE_ICON[save.tut && save.tut.lobby ? "tutorial" : "tutorial_notify"], btn.help, "Tutorial");
   drawChallengeIcon(btn.challenge);
-  drawLeaderboardIcon(btn.leaderboard);
+  if (!ON_CG) drawLeaderboardIcon(btn.leaderboard);
   const mi = MISSION_ICON[missionsClaimable() ? "mission_notify" : "mission"], mb = btn.missions, mp = mb.down ? 0.92 : 1;
   if (mi && mi.ready) { const sz = mb.w * mp; ctx.drawImage(mi.img, (Math.floor(lobbyT * 12) % 12) * 128, 0, 128, 128, mb.x + (mb.w - sz) / 2, mb.y + (mb.h - sz) / 2, sz, sz); }
   lobbyLabel("Missions", mb.x + mb.w / 2, mb.y + mb.h + 8, 20);
@@ -12905,8 +12961,10 @@ function drawHomeUi() {
   if (bk && bk.ready) { const sz = bb.w * bp; ctx.drawImage(bk.img, (Math.floor(lobbyT * 7) % 12) * 128, 0, 128, 128, bb.x + (bb.w - sz) / 2, bb.y + (bb.h - sz) / 2, sz, sz); }
   lobbyLabel("Spellbook", bb.x + bb.w / 2, bb.y + bb.h + 8, 20);
   const sb = btn.getGems, sp = sb.down ? 0.92 : 1;
+  if (!NO_IAP) {
   if (CART_ICON.ready) { const sz = sb.w * sp; ctx.drawImage(CART_ICON.img, (Math.floor(lobbyT * 12) % 12) * 128, 0, 128, 128, sb.x + (sb.w - sz) / 2, sb.y + (sb.h - sz) / 2, sz, sz); }
   lobbyLabel("Shop", sb.x + sb.w / 2, sb.y + sb.h + 8, 20);
+  }
   const cb = btn.castleUp, cp = cb.down ? 0.92 : 1;
   ctx.save(); ctx.translate(cb.x + cb.w / 2, cb.y + cb.h / 2 + 4 + Math.sin(lobbyT * 2) * 2); ctx.scale(cp * 1.1, cp * 1.1); drawCastleBtn(lobbyT); ctx.restore();
   lobbyLabel("Castle", cb.x + cb.w / 2, cb.y + cb.h + 8, 20);
@@ -13532,13 +13590,13 @@ function frame(now) {
     if (filesIn && !WARM.started) warmStart();
     if (filesIn && WARM.fontsOk && !WARM.done) warmStep(10);
     if (!LOAD.ready && ((filesIn && WARM.done && now - LOAD.t0 > 1200) || now - LOAD.t0 > 120000)) LOAD.ready = true; // 2 min safety net only
-    if (LOAD.go && now - LOAD.go > 450) { LOAD.finished = true; fadeIn = 0.6; last = now; }
+    if (LOAD.go && now - LOAD.go > 450) { if (CG.ready) try { CG.sdk.game.loadingStop(); } catch (e) {} LOAD.finished = true; fadeIn = 0.6; last = now; }
     else { last = now; ctx.setTransform(1, 0, 0, 1, 0, TOP); drawLoading(now); requestAnimationFrame(frame); return; }
   }
   if (state === "wave" || state === "break") perfWatch(now - last);
   const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
   if (LOWFX() && now < 20000 && now - snapClearT > 2500) { CARD_SNAP.clear(); snapClearT = now; }
-  update(dt); updateCounters(dt); panelPopFrame(dt);
+  update(dt); updateCounters(dt); panelPopFrame(dt); cgTick();
   ctx.setTransform(1, 0, 0, 1, 0, TOP); ctx.clearRect(0, -TOP, W, H + TOP);
   if (state === "title") drawLobby(dt);
   else {
