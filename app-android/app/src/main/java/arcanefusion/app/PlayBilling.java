@@ -35,12 +35,13 @@ public class PlayBilling implements PurchasesUpdatedListener {
         client = BillingClient.newBuilder(act)
                 .setListener(this)
                 .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+                .enableAutoServiceReconnection()
                 .build();
         connect();
     }
 
     private static boolean oneTime(String id) {
-        return id.startsWith("special_") || id.equals("speed_2x") || id.equals("starter_deal") || id.equals("no_ads");
+        return id.startsWith("special_") || id.equals("speed_2x") || id.equals("starter_deal") || id.equals("hex_deal") || id.equals("pick2_deal") || id.equals("no_ads");
     }
 
     private void connect() {
@@ -68,7 +69,8 @@ public class PlayBilling implements PurchasesUpdatedListener {
                 .setProductList(Collections.singletonList(QueryProductDetailsParams.Product.newBuilder()
                         .setProductId(productId).setProductType(BillingClient.ProductType.INAPP).build()))
                 .build();
-        client.queryProductDetailsAsync(params, (r, list) -> act.runOnUiThread(() -> {
+        client.queryProductDetailsAsync(params, (r, result) -> act.runOnUiThread(() -> {
+            List<ProductDetails> list = result == null ? null : result.getProductDetailsList();
             if (r.getResponseCode() != BillingClient.BillingResponseCode.OK || list == null || list.isEmpty()) { done(key, false); return; }
             ProductDetails pd = list.get(0);
             BillingFlowParams flow = BillingFlowParams.newBuilder()
