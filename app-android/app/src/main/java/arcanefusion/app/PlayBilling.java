@@ -64,14 +64,15 @@ public class PlayBilling implements PurchasesUpdatedListener {
     }
 
     private void launch(String productId, String key) {
-        if (!client.isReady()) { connect(); done(key, false); return; }
+        if (!client.isReady()) { connect(); done(key, false, "Store not connected, try again"); return; }
         QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder()
                 .setProductList(Collections.singletonList(QueryProductDetailsParams.Product.newBuilder()
                         .setProductId(productId).setProductType(BillingClient.ProductType.INAPP).build()))
                 .build();
         client.queryProductDetailsAsync(params, (r, result) -> act.runOnUiThread(() -> {
             List<ProductDetails> list = result == null ? null : result.getProductDetailsList();
-            if (r.getResponseCode() != BillingClient.BillingResponseCode.OK || list == null || list.isEmpty()) { done(key, false); return; }
+            if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) { done(key, false, why(r)); return; }
+            if (list == null || list.isEmpty()) { done(key, false, "Item not found on Google Play (" + productId + ")"); return; }
             ProductDetails pd = list.get(0);
             BillingFlowParams flow = BillingFlowParams.newBuilder()
                     .setProductDetailsParamsList(Collections.singletonList(
@@ -79,7 +80,7 @@ public class PlayBilling implements PurchasesUpdatedListener {
                     .build();
             waiting.put(productId, key);
             BillingResult res = client.launchBillingFlow(act, flow);
-            if (res.getResponseCode() != BillingClient.BillingResponseCode.OK) { waiting.remove(productId); done(key, false); }
+            if (res.getResponseCode() != BillingClient.BillingResponseCode.OK) { waiting.remove(productId); done(key, false, why(res)); }
         }));
     }
 
@@ -87,8 +88,16 @@ public class PlayBilling implements PurchasesUpdatedListener {
     public void onPurchasesUpdated(BillingResult r, List<Purchase> purchases) {
         if (r.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
             for (Purchase p : purchases) handle(p);
+        } else if (r.getResponseCode() == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+            // already bought before: look the purchase up and give the item (handle() answers the waiting buy)
+            client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(), (r2, list) -> {
+                if (r2.getResponseCode() == BillingClient.BillingResponseCode.OK && list != null) for (Purchase p : list) handle(p);
+                for (String key : waiting.values()) done(key, false, "Already owned");
+                waiting.clear();
+            });
         } else {
-            for (String key : waiting.values()) done(key, false);
+            String w = r.getResponseCode() == BillingClient.BillingResponseCode.USER_CANCELED ? "cancelled" : why(r);
+            for (String key : waiting.values()) done(key, false, w);
             waiting.clear();
         }
     }
@@ -121,8 +130,16 @@ public class PlayBilling implements PurchasesUpdatedListener {
                 (r, list) -> { if (r.getResponseCode() == BillingClient.BillingResponseCode.OK && list != null) for (Purchase p : list) handle(p); });
     }
 
-    private void done(String key, boolean ok) {
-        js("window.__purchaseDone&&__purchaseDone('" + key + "'," + ok + ")");
+    private void done(String key, boolean ok) { done(key, ok, ""); }
+
+    private void done(String key, boolean ok, String reason) {
+        String r = reason == null ? "" : reason.replace("\\", " ").replace("'", " ").replace("\n", " ");
+        js("window.__purchaseDone&&__purchaseDone('" + key + "'," + ok + ",'" + r + "')");
+    }
+
+    private static String why(BillingResult r) {
+        String m = r.getDebugMessage();
+        return "Google Play error " + r.getResponseCode() + (m == null || m.isEmpty() ? "" : ": " + m);
     }
 
     private void js(final String code) {

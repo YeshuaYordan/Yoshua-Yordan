@@ -12265,7 +12265,7 @@ async function buyStarter() {
   try { ok = storeIsTest() ? true : await window.nativePurchase(D.id); } catch (e) { ok = false; }
   shopBusy = false;
   if (ok) { grantProduct(D); starterOpen = false; }
-  else shopToast = { text: "Purchase cancelled", color: "#ff9a8a", t: 0 };
+  else buyFailToast();
 }
 const dealCards = { pick: [] };
 const pickTiles = SPECIALS.map(el => Object.assign(makeBtn("", 0, -999, 104, 150, () => {
@@ -12378,6 +12378,8 @@ function drawStarter(dt) {
   drawDealSticker(x + w - 30, y + 40, 52, t);
 }
 const fmtNum = n => n.toLocaleString("en-US");
+let lastBuyWhy = ""; // the reason Google Play gave for the last failed purchase (Android app)
+const buyFailToast = () => { const w = lastBuyWhy; lastBuyWhy = ""; shopToast = w && w !== "cancelled" ? { text: w, color: "#ff9a8a", t: -1.6 } : { text: "Purchase cancelled", color: "#ff9a8a", t: 0 }; };
 const storeIsTest = () => !CG_SOON && typeof window.nativePurchase !== "function";
 let shopOpen = false, shopConfirm = null, shopBusy = false, shopToast = null;
 function openShop() { if (NO_IAP) return; shopOpen = true; shopConfirm = null; playUi("ui_pick"); }
@@ -12408,7 +12410,7 @@ async function buyProduct(pr) {
   try { ok = storeIsTest() ? true : await window.nativePurchase(pr.id); } catch (e) { ok = false; }
   shopBusy = false; shopConfirm = null;
   if (ok) grantProduct(pr);
-  else shopToast = { text: "Purchase cancelled", color: "#ff9a8a", t: 0 };
+  else buyFailToast();
 }
 const gemTiles = SHOP_GEMS.map(pr => ({ ...makeBtn("", 0, 0, 0, 0, () => { shopConfirm = pr; playUi("ui_pick"); }), pr }));
 const specialTiles = SPECIALS.map(el => {
@@ -12453,7 +12455,7 @@ if (window.AndroidAds) {
 if (window.AndroidBilling) {
   const waiting = {}; let seq = 0;
   window.nativePurchase = id => new Promise(res => { const k = "p" + (++seq); waiting[k] = res; try { window.AndroidBilling.buy(id, k); } catch (e) { delete waiting[k]; res(false); } });
-  window.__purchaseDone = (k, ok) => { const r = waiting[k]; delete waiting[k]; if (r) r(!!ok); };
+  window.__purchaseDone = (k, ok, why) => { const r = waiting[k]; delete waiting[k]; if (!ok) lastBuyWhy = why || ""; if (r) r(!!ok); };
 }
 function productById(id) {
   if (id === STARTER_DEAL.id) return STARTER_DEAL;
@@ -12563,7 +12565,7 @@ function drawShopToast(dt) {
   const s = shopToast; s.t += dt; if (s.t > 1.8) { shopToast = null; return; }
   const a = Math.min(1, (1.8 - s.t) * 3), yy = H * 0.42 - s.t * 30;
   ctx.save(); ctx.globalAlpha = a;
-  text(s.text, W / 2, yy, 52, s.color, { font: DISPLAY, weight: 900, outline: 12 });
+  text(s.text, W / 2, yy, s.text.length > 24 ? 26 : 52, s.color, s.text.length > 24 ? { weight: 800, outline: 7 } : { font: DISPLAY, weight: 900, outline: 12 });
   ctx.restore();
 }
 
