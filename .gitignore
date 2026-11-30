@@ -5,3 +5,10 @@
 export_presets.cfg.bak
 build/
 /play-release/
+
+# signing secrets
+*.jks
+*.keystore
+app-android/keystore.properties
+app-android/local.properties
+app-android/UPLOAD_KEY_README.txt
