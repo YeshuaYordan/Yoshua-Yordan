@@ -868,6 +868,7 @@ const panelText = c => { if (typeof c !== "string") return c; const m = PANEL_TE
     d.set.call(this, v); } }); }
 const lightTheme = fn => { const k = PANEL_DARK; PANEL_DARK = 0; try { return fn(); } finally { PANEL_DARK = k; } };
 const TEXT_EDGE = 6;
+let TEXT_PAGE_OFF = 0; // x offset of the lobby page being drawn while pages slide: texts are kept on screen relative to their own page
 function text(s, x, y, size, color, opt = {}) {
   if (PANEL_DARK > 0) { if (opt.font === DISPLAY && (color === INK || color === "#6b3a22")) { color = GOLD; opt = { ...opt, outline: opt.outline || 7, outlineColor: "#140a20" }; } else color = panelText(color); }
   ctx.font = `${opt.weight || 600} ${size}px ${opt.font || FONT}`;
@@ -880,7 +881,7 @@ function text(s, x, y, size, color, opt = {}) {
       const pad = TEXT_EDGE + (opt.outline || 0) / 2, al = ctx.textAlign;
       let w = ctx.measureText(s).width, sw = w * m.a;
       if (sw > W - pad * 2) { size *= (W - pad * 2) / sw; ctx.font = `${opt.weight || 600} ${size}px ${opt.font || FONT}`; w = ctx.measureText(s).width; sw = w * m.a; }
-      const left = (al === "left" || al === "start" ? x : al === "right" || al === "end" ? x - w : x - w / 2) * m.a + m.e, mid = left + sw / 2;
+      const left = (al === "left" || al === "start" ? x : al === "right" || al === "end" ? x - w : x - w / 2) * m.a + m.e - TEXT_PAGE_OFF, mid = left + sw / 2;
       if (mid > 0 && mid < W) { if (left < pad) x += (pad - left) / m.a; else if (left + sw > W - pad) x -= (left + sw - (W - pad)) / m.a; } // texts of another lobby page (centre off screen) are left alone
     }
   }
@@ -10624,8 +10625,8 @@ function drawLobby(dt) {
   ctx.fillStyle = "#110820"; ctx.fillRect(0, -TOP, W, H + TOP);
   for (const page of [-1, 0, 1]) {
     const off = (page - pos) * W; if (Math.abs(off) >= W) continue;
-    ctx.save(); ctx.translate(off, 0); ctx.beginPath(); ctx.rect(0, -TOP, W, H + TOP); ctx.clip();
-    if (page === -1) drawCardsScene(); else if (page === 0) drawHomeScene(); else drawSummonScene();
+    ctx.save(); ctx.translate(off, 0); ctx.beginPath(); ctx.rect(0, -TOP, W, H + TOP); ctx.clip(); TEXT_PAGE_OFF = off;
+    try { if (page === -1) drawCardsScene(); else if (page === 0) drawHomeScene(); else drawSummonScene(); } finally { TEXT_PAGE_OFF = 0; }
     ctx.restore();
   }
 }
@@ -12863,8 +12864,8 @@ function drawLobbyUi() {
   if (upgradeFx) { upgradeFx.t += dt; if (upgradeFx.t > 0.9) upgradeFx = null; }
   for (const page of [-1, 0, 1]) {
     const off = (page - pos) * W; if (Math.abs(off) >= W) continue;
-    ctx.save(); ctx.translate(off, 0);
-    if (page === -1) drawCardsUi(dt); else if (page === 0) drawHomeUi(); else drawSummonUi();
+    ctx.save(); ctx.translate(off, 0); TEXT_PAGE_OFF = off;
+    try { if (page === -1) drawCardsUi(dt); else if (page === 0) drawHomeUi(); else drawSummonUi(); } finally { TEXT_PAGE_OFF = 0; }
     ctx.restore();
   }
   drawBioPill();
