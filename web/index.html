@@ -89,7 +89,12 @@ const CG_ADS = ON_CG && window.CG_ADS !== false; // CrazyGames "Basic launch" bu
 // loading screen 5 times (saved in localStorage; tap 5 more times to turn it off). It shows the TEST button and the free test shop.
 let TESTER_ON = false; try { TESTER_ON = localStorage.getItem("arcane-fusion-tester") === "1"; } catch (e) {}
 // real-money items only exist in the Android app (Google Play); every web build hides them unless tester mode is on
-const NO_IAP = ON_CG || (!window.AndroidBilling && !TESTER_ON);
+// CrazyGames "soon" build (window.CG_SOON): shop, deals and ad buttons are shown, but buying or watching only says
+// "Not connected to server yet" (nothing is charged or given)
+const CG_SOON = ON_CG && window.CG_SOON === true;
+const SOON_MSG = "Not connected to server yet";
+const soonToast = () => { shopToast = { text: SOON_MSG, color: "#ff9a8a", t: 0 }; playUi("ui_pick"); };
+const NO_IAP = CG_SOON ? false : ON_CG || (!window.AndroidBilling && !TESTER_ON);
 // ---- Fast start on the web: heavy files (epic animations, Myth/Legend/Divine art, battle sounds) wait until the player
 // presses PLAY or opens the card library (startLazy). The Android app has every file on the phone, so it loads all at once. ----
 const WEB_LAZY = !window.AndroidBilling;
@@ -6261,6 +6266,7 @@ function endBossRun() {
 }
 async function watchAdForBoss() {
   if (adBusy || !bossAdAvailable()) return;
+  if (CG_SOON) return soonToast();
   adBusy = true;
   const ok = await showRewardedAd();
   adBusy = false;
@@ -6720,6 +6726,7 @@ function updateRevive(realDt) {
 }
 async function watchAdToRevive() {
   if (!reviveOffer || adBusy) return;
+  if (CG_SOON) return showInfo(SOON_MSG);
   adBusy = true;
   const ok = await showRewardedAd();
   adBusy = false;
@@ -9420,7 +9427,7 @@ function baseButtons() {
     if (ratesOpen) return [btn.closeRates];
     if (!lobbySettled()) return [];
     const top = [btn.bio, btn.settingsBtn, btn.gemPill];
-    if (lobbyPage === 0) return [...(playMode === 1 && bossAdAvailable() ? [btn.bossAd] : []), btn.play, btn.challenge, btn.leaderboard, btn.daily, btn.help, btn.getGems, btn.titleBook, btn.missions, btn.castleUp, ...(starterAvailable() ? [btn.starter] : []), ...top].filter(b => !(NO_IAP && (b === btn.getGems || b === btn.gemPill || b === btn.leaderboard)));
+    if (lobbyPage === 0) return [...(playMode === 1 && bossAdAvailable() ? [btn.bossAd] : []), btn.play, btn.challenge, btn.leaderboard, btn.daily, btn.help, btn.getGems, btn.titleBook, btn.missions, btn.castleUp, ...(starterAvailable() ? [btn.starter] : []), ...top].filter(b => !(NO_IAP && (b === btn.getGems || b === btn.gemPill)) || ((NO_IAP || ON_CG) && b === btn.leaderboard));
     if (lobbyPage === 1) return [btn.summon, btn.summon10, btn.rates, ...top];
     return [...visibleUpgradeBtns(), btn.mergeGuide, ...top];
   }
@@ -11876,7 +11883,7 @@ let gameSpeed = 1, speedOffer = false;
 const SPEED_PRODUCT = { id: "speed_2x", speed: true, price: "$0.99", name: "2x Speed" };
 const NOADS_PRODUCT = { id: "no_ads", noads: true, price: "$4.99", name: "No Ads" };
 function tapSpeed() {
-  if (!save.speed2x && !NO_IAP) { speedOffer = true; cancelDrag(); playUi("ui_pick"); return; }
+  if (!save.speed2x && !NO_IAP && !CG_SOON) { speedOffer = true; cancelDrag(); playUi("ui_pick"); return; }
   gameSpeed = gameSpeed === 1 ? 2 : 1; save.speedOn = gameSpeed === 2; metaDirty = true; playUi("ui_pick");
 }
 function drawSpeedOffer() {
@@ -11955,8 +11962,9 @@ const OFFER_ICON = { img: new Image(), ready: false };
 OFFER_ICON.img.onload = () => { OFFER_ICON.ready = true; }; OFFER_ICON.img.src = "assets/img/special_offer.webp";
 const CAL_ICON = {};
 for (const [k, srcUrl] of Object.entries({"calendar": "assets/img/calendar.webp", "calendar_notify": "assets/img/calendar_notify.webp"})) { const img = new Image(), slot = { img, ready: false }; img.onload = () => { slot.ready = true; }; img.src = srcUrl; CAL_ICON[k] = slot; }
-const adsAreTest = () => typeof window.nativeShowRewardedAd !== "function";
+const adsAreTest = () => !CG_SOON && typeof window.nativeShowRewardedAd !== "function";
 function showRewardedAd() {
+  if (CG_SOON) return Promise.resolve(false);
   if (save.noAds) return Promise.resolve(true);
   if (!adsAreTest()) return Promise.resolve(window.nativeShowRewardedAd()).catch(() => false);
   if (!TESTER_ON) return Promise.resolve(true); // public web build with no ad network (e.g. itch.io): the bonus is simply given
@@ -11964,6 +11972,7 @@ function showRewardedAd() {
 }
 async function watchAdForDaily() {
   if (adBusy || !dailyReady()) return;
+  if (CG_SOON) return soonToast();
   if (!(await timeOk())) return;
   adBusy = true;
   const ok = await showRewardedAd();
@@ -12248,6 +12257,7 @@ function fmtClock(ms) { const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600)
 function openStarter() { starterOpen = true; playUi("ui_pick"); }
 async function buyStarter() {
   if (shopBusy || !starterAvailable()) return;
+  if (CG_SOON) return soonToast();
   shopBusy = true; let ok = false;
   const D = curDeal();
   if (D.pick) { dealPicks = dealPicks.filter(e => !save.specials[e]); if (dealPicks.length < 2) { shopBusy = false; pickDeny = { el: null, t: lobbyT }; return; } save.pickDealChoice = dealPicks.slice(); writeSave(); }
@@ -12367,7 +12377,7 @@ function drawStarter(dt) {
   drawDealSticker(x + w - 30, y + 40, 52, t);
 }
 const fmtNum = n => n.toLocaleString("en-US");
-const storeIsTest = () => typeof window.nativePurchase !== "function";
+const storeIsTest = () => !CG_SOON && typeof window.nativePurchase !== "function";
 let shopOpen = false, shopConfirm = null, shopBusy = false, shopToast = null;
 function openShop() { if (NO_IAP) return; shopOpen = true; shopConfirm = null; playUi("ui_pick"); }
 function grantProduct(pr) {
@@ -12391,6 +12401,7 @@ function grantProduct(pr) {
 }
 async function buyProduct(pr) {
   if (shopBusy) return;
+  if (CG_SOON) { shopConfirm = null; return soonToast(); }
   shopBusy = true;
   let ok = false;
   try { ok = storeIsTest() ? true : await window.nativePurchase(pr.id); } catch (e) { ok = false; }
