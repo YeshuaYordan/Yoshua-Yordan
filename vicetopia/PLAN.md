@@ -38,7 +38,7 @@ Core loop: **work → earn VC → buy / sell items → upgrade → earn more**
 5. Buyer presses Pay → server, in **one step**:
    - checks buyer has enough VC
    - removes VC from buyer
-   - moves items from basket to buyer's inventory
+   - moves items from cart to buyer's inventory
    - pays cashier **100 VC** for this buyer
    - saves
 6. Counter is free for the next customer
