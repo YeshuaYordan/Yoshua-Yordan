@@ -32,6 +32,8 @@ The game is not directed at children under 13, and we do not knowingly collect p
 
 Data sent to Google services is encrypted in transit. To delete your data: uninstall the game (device data), delete the game's data in Google Play Games settings (cloud save and leaderboards), and reset your advertising ID in Android settings. You can also contact us at joshdevs.support@gmail.com with any request.
 
+In the game: open Settings → Delete my data. This deletes your progress on this phone and your cloud save. Purchases stay with your Google account. Leaderboard scores can be removed in your Google Play Games settings.
+
 8. Changes
 
 We may update this policy. The date above shows the latest version.
