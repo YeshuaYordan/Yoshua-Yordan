@@ -336,7 +336,7 @@ Selling Robux to other players for real money is **against Roblox rules** and ri
 - [x] **Gems from playing:** 5 gems per wave survived ✅
 - [x] **Currencies:** keep both coins and gems ✅
 - [ ] Confirm role prices and gem pack prices (suggestion in 7.1)
-- [ ] **Role skills:** each role gets a unique skill — design later ✅ (to do)
+- [x] **Role skills:** designed ✅ (section 4.1)
 - [x] **Game name:** Triad District ✅
 - [x] **Where to build:** laptop with Claude Code + Roblox Studio MCP connected ✅
 
