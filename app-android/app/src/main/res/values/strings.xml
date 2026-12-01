@@ -4,7 +4,7 @@
     <string name="game_services_project_id" translatable="false">1068691028057</string>
     <string name="leaderboard_best_wave" translatable="false">CgkI2fDLl40fEAIQAg</string>
     <string name="leaderboard_boss_break_out" translatable="false">CgkI2fDLl40fEAIQAw</string>
-    <!-- AdMob: these are GOOGLE'S TEST IDs (show test ads). Replace both with your own from admob.google.com before release. -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
-    <string name="admob_rewarded_id" translatable="false">ca-app-pub-3940256099942544/5224354917</string>
+    <!-- AdMob: real IDs (app "Arcane Fusion", rewarded unit "Rewarded Bonus"). Google's test IDs were ca-app-pub-3940256099942544~3347511713 / ca-app-pub-3940256099942544/5224354917. -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-9743623244831778~1080932663</string>
+    <string name="admob_rewarded_id" translatable="false">ca-app-pub-9743623244831778/6620646912</string>
 </resources>
