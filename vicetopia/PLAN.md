@@ -107,6 +107,21 @@ checkout is only "pending" and can be cancelled safely.
 - [ ] Can buyers leave the mart with unpaid items in the cart? (recommended: no — exit door
       is blocked/asks to put items back or pay first)
 
+## 4d. Server size and map loading (chunks)
+- Goal: **up to 200 players per server** (Roblox maximum)
+- Use Roblox's built-in **StreamingEnabled** = chunk loading: each player's device only loads
+  the area near them; far parts unload. Interiors (mart etc.) are placed far from the city, so
+  only players inside them load them.
+- Build rules because of streaming:
+  - Client scripts must wait for parts to load (WaitForChild), never assume the whole map is there
+  - Important things (doors, spawn, counters) can be set to always load (Persistent)
+  - All money/item/job logic stays on the server (the server always has the full map)
+- Things to check for 200 players:
+  - [ ] Enough jobs/workplaces for 200 (6 cashier counters is small) — more marts, more counters,
+        or more job types
+  - [ ] Test on a phone / weak PC for lag (fewer moving parts, simple models)
+  - [ ] Start testing with ~30–50 and raise the max step by step
+
 ## 4b. Hunger and groceries
 - Every player has a **hunger bar** from **100% to 0%**; eating groceries fills it
 - Drops from 100% to 0% in **4 hours of play time** (about 1% every 2.4 minutes, 25% per hour)
@@ -145,7 +160,6 @@ checkout is only "pending" and can be cancelled safely.
 - Robux: game passes, cash packs
 
 ## 7. Still to decide (general)
-- [ ] Players per server (suggested 20–30)
 - [ ] Platforms: PC only, or mobile too (needs touch buttons)?
 - [ ] Sell anything for Robux at launch?
 
@@ -161,3 +175,4 @@ checkout is only "pending" and can be cancelled safely.
 - 2026-12-01: Food refill tied to price; 0% hunger = walk very slowly; hunger saves; cashier pay stays 1 VC/buyer; draft grocery price list; 6 cashier counters, no self-checkout.
 - 2026-12-01: Every player has a phone with a JOB app to choose the job for the day.
 - 2026-12-01: Mart shown outside in the city; door moves player to the mart interior and back (same server recommended).
+- 2026-12-01: Aim for up to 200 players/server; use StreamingEnabled (chunk loading); interiors placed far away in the same server.
