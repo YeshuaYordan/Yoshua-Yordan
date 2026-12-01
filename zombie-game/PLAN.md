@@ -62,7 +62,7 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - Zombies come from outside, run to the wall and **attack the wall base** to break through.
 - The wall is split into **segments** (e.g. left / center / right). Each segment has its own **HP**,
   so players must watch every side.
-- Inside the wall: shop terminals, ammo station and stairs/ladders up to the walkway.
+- Inside the wall: the yard, the **safe house with the armory** ✅, and stairs up to the walkway.
 
 ### 3.0.1 Wall decisions
 - ✅ **Shape:** the wall goes **all the way around** the base (closed ring), but **zombies only come from the
@@ -74,22 +74,25 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 
 - ✅ **Climber zombie:** a special zombie type that **climbs up the wall** to reach players on the walkway.
 - ✅ **No falling:** players **cannot fall off** the wall (railing / invisible barrier on the outer edge).
-- ✅ **Stairs at the back of the wall** lead down into the base yard, where players buy ammo, bandages, etc.
+- ✅ **Stairs at the back of the wall** lead down into the base yard; players run to the **armory inside the safe house** to buy ammo, bandages, etc.
 
 ### 3.0.2 Base layout (inside the wall)
 ```
                  FRONT  (zombies come from here)
    ┌──────────────[ wall walkway ]──────────────┐
    │                                            │
-   │   [Shop: ammo / bandages / weapons]        │
+   │                  (yard)                    │
  wall          ┌──────────────┐               wall
    │           │  SAFE HOUSE  │  (last hope)    │
+   │           │  + ARMORY    │                 │
    │           └──────────────┘                 │
    │      stairs ▲                ▲ stairs      │
    └────────────────────────────────────────────┘
                      BACK
 ```
-- **Yard:** open area with shop terminals (ammo, bandages, weapons, upgrades) and stairs up to the walkway.
+- **Yard:** open area between the wall and the safe house, with stairs up to the walkway.
+- ✅ **Armory is inside the safe house** — the only place to buy weapons, ammo, healing, armor and upgrades.
+  Players must leave the wall to restock, which adds tension.
 - **Safe house ✅ (last hope):** a small building inside the base. When the wall breaks, or when players
   feel they can't handle the wave, they **run into the safe house** and fight from there.
   - ✅ It has a **strong door** with HP that zombies attack. Players shoot out through windows;
@@ -278,8 +281,8 @@ Reference: **player HP = 100**. Roblox normal walk speed = 16. Wall segment HP =
 ## 6. Weapons and in-match shop
 
 - **Pistol** — free starter, unlimited reserve ammo, slow reload.
-- **SMG, Shotgun, Rifle, Laser gun** — bought at wall terminals with cash.
-- **Ammo stations** — buy refills (in the yard, down the stairs).
+- **Weapons** — bought in the **armory (inside the safe house)** with cash.
+- **Ammo** — bought in the armory.
 - **Bandages / medkits** — heal yourself (bandage = small heal, medkit = big heal).
 - **Upgrades** — damage, magazine size, armor, health.
 - **Turret ammo** (special) — only the Engineer can load it into the turrets.
@@ -309,7 +312,7 @@ All weapons are bought in the **armory** with in-match cash (Supplier pays 50%).
   price per level).
 - **First person** with hands and gun visible; aim down sights with right-click / aim button on mobile.
 
-### 6.3 Armory prices — SUGGESTION (not confirmed yet)
+### 6.3 Armory prices ✅ confirmed
 
 Everything below is bought with in-match cash. **Supplier pays 50%** of every price.
 
@@ -355,12 +358,12 @@ Everything below is bought with in-match cash. **Supplier pays 50%** of every pr
 
 **Weapon upgrades:** 3 levels, each costs 50% of the gun's price (confirmed in 6.2).
 
-**Extra idea (optional):** Frag grenade — 100 splash damage, $150, carry max 3.
+**Throwable ✅:** Frag grenade — 100 splash damage, $150, carry max 3.
 
 **Open questions about the armory**
-- [ ] Use these prices, or change some?
-- [ ] Add frag grenades?
-- [ ] Is the armory in one place (the yard), or are there also small terminals on the wall walkway?
+- [x] Prices confirmed ✅
+- [x] Frag grenades added ✅
+- [x] Armory is inside the safe house ✅ (no terminals on the wall)
 
 ### 6.4 Open questions about weapons
 - [x] Weapons and numbers confirmed ✅
@@ -426,7 +429,7 @@ Selling Robux to other players for real money is **against Roblox rules** and ri
 5. **Wall system** — HP, damage states, repair (hold E), upgrades.
 6. **Role system** — role select, role abilities, role levels.
 7. **Wave manager** — counts, difficulty scaling, boss every 5 waves.
-8. **Cash + shop terminals** in the match.
+8. **Cash + armory** (inside the safe house) in the match.
 9. **Downed / revive** system.
 10. **DataStore** — coins, skins, role levels, best wave.
 11. **UI** — health, ammo, cash, wave counter, wall HP, shop menus, lobby menus (works on phone + PC).
