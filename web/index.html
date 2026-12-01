@@ -9303,7 +9303,10 @@ const btn = {
   reviveNo: makeBtn("No thanks", W / 2 - 120, 0, 240, 64, () => { reviveOffer = null; gameOver(); }, 24),
   settingsBtn: makeBtn("Settings", 516, 14, 190, 58, () => { settingsOpen = true; playUi("ui_pick"); }, 24),
   settingsClose: makeBtn("Close", W / 2 - 110, 0, 220, 72, () => { settingsOpen = false; }, 26),
-  adPrivacy: makeBtn("Ad privacy choices", 0, 0, 300, 50, () => { try { window.AndroidAds.showPrivacy(); } catch (e) {} }, 20),
+  adPrivacy: makeBtn("Ad privacy choices", 0, 0, 290, 56, () => { try { window.AndroidAds.showPrivacy(); } catch (e) {} }, 20),
+  deleteData: Object.assign(makeBtn("Delete my data", 0, 0, 290, 56, () => { deleteAsk = true; playUi("ui_pick"); }, 20), { fill: "#e9a59a", fillDown: "#d98478" }),
+  deleteYes: Object.assign(makeBtn("Delete everything", 0, 0, 280, 76, () => deleteMyData(), 24), { fill: "#e0604f", fillDown: "#c44a3a" }),
+  deleteNo: makeBtn("Cancel", 0, 0, 200, 76, () => { deleteAsk = false; playUi("ui_pick"); }, 24),
   cloudUse: Object.assign(makeBtn("Use cloud save", 0, 0, 300, 76, () => applyCloud(), 26), { fill: "#6cc56a", fillDown: "#4fa84d" }),
   cloudKeep: makeBtn("Keep this phone's save", 0, 0, 360, 64, () => { cloudOffer = null; cloudChecked = true; cloudPush(true); playUi("ui_pick"); }, 22),
   volDown: makeBtn("-", 0, 0, 66, 56, () => changeVolume(-0.2), 32),
@@ -11457,9 +11460,30 @@ const settingRows = [
   { key: "lite", label: "Low settings", kind: "bool", note: "For slow phones: simpler battle effects, smoother play" },
   { key: "fps", label: "FPS counter", kind: "bool", note: "Show frames per second in the corner" },
 ];
+// Delete my data (Settings): wipes this phone's save and the cloud save; purchases stay with the Google account and come back
+let deleteAsk = false, deleting = false;
+function deleteMyData() {
+  if (deleting) return; deleting = true; playUi("ui_sell");
+  const g = cloudApi(); try { if (g) g.cloudSave(JSON.stringify({ deleted: Date.now() })); } catch (e) {}
+  try { if (typeof CG !== "undefined" && CG.ready) CG.sdk.data.removeItem("arcane-fusion-save"); } catch (e) {}
+  try { localStorage.removeItem("arcane-fusion-save"); localStorage.removeItem("arcane-fusion-settings"); } catch (e) {}
+  writeSave = () => {}; // nothing may write the old save back before the reload
+  setTimeout(() => location.reload(), g ? 2500 : 300);
+}
+function drawDeleteAsk() {
+  dim(0.6);
+  const w = 600, h = 520, x = W / 2 - w / 2, y = H / 2 - h / 2;
+  questFrame(x, y, w, h, 24);
+  text(deleting ? "Deleting..." : "Delete my data?", W / 2, y + 74, 40, INK, { font: DISPLAY, weight: 900 });
+  const lines = ["This deletes all your progress on this phone", "and your cloud save: cards, gems, levels,", "missions and settings. It can't be undone.", "", "Things you bought (No Ads, Specials, deals)", "stay with your Google account and come back.", "Scores on the leaderboards stay there."];
+  lines.forEach((l, i) => text(l, W / 2, y + 140 + i * 34, 21, i >= 4 ? "#6b3a22" : INK, { weight: 700 }));
+  if (deleting) return;
+  btn.deleteYes.x = x + 40; btn.deleteNo.x = x + w - 40 - btn.deleteNo.w; btn.deleteYes.y = btn.deleteNo.y = y + h - 110;
+  drawBtn(btn.deleteYes); drawBtn(btn.deleteNo);
+}
 function drawSettings() {
   dim(0.75);
-  const x = 40, w = W - 80, h = 1010, y = Math.max(30, H / 2 - h / 2);
+  const x = 40, w = W - 80, h = 1090, y = Math.max(30, H / 2 - h / 2);
   questFrame(x, y, w, h, 24);
   text("Settings", W / 2, y + 64, 44, INK, { font: DISPLAY, weight: 900 });
   settingRows.forEach((r, i) => {
@@ -11481,12 +11505,16 @@ function drawSettings() {
     }
   });
   btn.settingsClose.y = y + h - 100; drawBtn(btn.settingsClose);
-  if (adPrivacyNeeded()) { btn.adPrivacy.x = W / 2 - btn.adPrivacy.w / 2; btn.adPrivacy.y = y + h - 160; drawBtn(btn.adPrivacy); }
+  const two = adPrivacyNeeded();
+  btn.deleteData.y = btn.adPrivacy.y = y + h - 186;
+  btn.deleteData.x = two ? x + 20 : W / 2 - btn.deleteData.w / 2; drawBtn(btn.deleteData);
+  if (two) { btn.adPrivacy.x = x + w - 20 - btn.adPrivacy.w; drawBtn(btn.adPrivacy); }
+  if (deleteAsk) drawDeleteAsk();
 }
 const settingToggles = {};
 for (const r of settingRows) if (r.kind === "bool") settingToggles[r.key] = makeBtn("On", 0, 0, 120, 60, () => { settings[r.key] = !settings[r.key]; saveSettings(); playUi("ui_pick"); }, 24);
 const adPrivacyNeeded = () => { try { return !!(window.AndroidAds && window.AndroidAds.privacyRequired()); } catch (e) { return false; } };
-const settingsButtons = () => [...(adPrivacyNeeded() ? [btn.adPrivacy] : []), btn.settingsClose, btn.volDown, btn.volUp, btn.sfxDown, btn.sfxUp, ...Object.values(settingToggles)];
+const settingsButtons = () => deleteAsk ? (deleting ? [] : [btn.deleteYes, btn.deleteNo]) : [...(adPrivacyNeeded() ? [btn.adPrivacy] : []), btn.deleteData, btn.settingsClose, btn.volDown, btn.volUp, btn.sfxDown, btn.sfxUp, ...Object.values(settingToggles)];
 function changeSfx(d) { settings.sfx = clamp(Math.round((settings.sfx + d) * 10) / 10, 0, 1); saveSettings(); playSfx("fire", "atk"); }
 function changeVolume(d) { settings.vol = clamp(Math.round((settings.vol + d) * 5) / 5, 0, 1); saveSettings(); if (settings.vol > 0) playUi("ui_pick"); }
 
