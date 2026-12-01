@@ -129,11 +129,18 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 ### 3.3 Turrets ✅
 - **2 turrets are already on the wall**: one on the **left edge**, one on the **right edge**.
 - They **can't be used directly** — they need **power from a generator** first ✅ (see 3.4).
+- ✅ **Manual:** a player **sits in the turret, aims and shoots**.
 - Turrets use **special turret ammo**, bought in the **armory**.
 - **Only the Engineer can reload** the turrets.
 
 ### 3.4 Generator ✅
 The turrets only work after the **generator is fixed**.
+
+**Location ✅:** **outside the wall**, inside a **steel wire fence**. The fence is **not strong enough** to stop
+zombies — they can break through it. Players must leave the safety of the wall to fix the generator.
+
+**Breaking ✅:** **all zombie types can break the generator**. When broken, the turrets lose power until it is
+**fixed again**.
 
 **Fixing rules**
 - Fixing takes a long time: **10 minutes** for 1 player (normal role).
@@ -142,6 +149,8 @@ The turrets only work after the **generator is fixed**.
   - Example: 1 player fixes for 2 min → 8 min left. They leave for 1 min → back to 9 min left.
 - **More players fixing = faster.** Each extra player takes **2 minutes off** the total time.
 - The **Engineer** fixes the generator much faster.
+- ✅ **Engineer effect does not stack:** 2 Engineers on the same generator = only 1 Engineer effect
+  (the second Engineer counts as a normal player).
 
 **Total fix time (from 0%)**
 
@@ -152,17 +161,22 @@ The turrets only work after the **generator is fixed**.
 | 3 players | 6 min |
 | 4 players | 4 min (following the same rule) |
 | 1 Engineer | 5 min |
-| 2 players with an Engineer | 3 min *(to confirm: Engineer + 1 other, or 2 Engineers?)* |
+| Engineer + 1 player | 3 min ✅ |
+| Engineer + 2 players | 1 min ✅ |
+| Engineer + 3 players | *to decide* (the pattern would go below 1 min — suggestion: minimum 1 min) |
 
 **How it works in code (simple idea):** the generator has a progress bar from 0% to 100%. Every second, progress
 goes up by `100% ÷ (total time for the current group of fixers)`. When nobody is fixing, progress goes down at the
 1-player speed (10% per minute).
 
 **Open questions**
-- [ ] "2 players = 3 min with Engineer": is that Engineer + 1 normal player, or 2 Engineers?
-- [ ] Times for 3–4 players when an Engineer is among them (e.g. 3 → 1 min?), and for 2+ Engineers.
-- [ ] Once fixed, does the generator **stay on forever**, or can zombies/boss **break it** again?
-- [ ] Where is the generator: inside the yard, on the wall, or **outside** the wall (risky)?
+- [x] Engineer effect doesn't stack ✅
+- [x] Engineer + 2 players = 1 min ✅
+- [ ] Engineer + 3 players (4 fixers): minimum 1 min?
+- [x] All zombies can break the generator; it can be fixed again ✅
+- [x] Outside the wall, inside a weak steel wire fence ✅
+- [ ] When the generator is broken and fixed again: start from 0% (full time), or faster?
+- [ ] Can the fence be repaired?
 - [ ] Does progress carry over between waves (yes, unless decided otherwise)?
 
 ## 4. Roles
@@ -173,24 +187,27 @@ goes up by `100% ÷ (total time for the current group of fixers)`. When nobody i
 |---|---|---|
 | 🔫 **Soldier** | Free | **No skill** — plain, the first and lowest tier ✅ |
 | 🔧 **Engineer** | Gems | **Repairs and upgrades 60% faster** (walls, safe house door) and is the **only role that can reload turrets** |
-| 💉 **Medic** | Gems | **Heals without bandages, unlimited** — can heal **themself and teammates**, with a **cooldown** after each heal |
+| 💉 **Medic** | Gems | **Heals without bandages, unlimited** — can heal **themself and teammates**: **30 HP per heal, 10 s cooldown** ✅ |
 | 📦 **Supplier** | Gems | **Buys everything in the armory 50% cheaper**, and can **buy items for teammates** (given through the drop item system) |
 
 ### 4.2 Open questions about skills
 - [x] Soldier: plain, no bonus ✅
 - [x] Turrets: 2 fixed on the wall (left + right edge), special ammo from the armory, only Engineer reloads ✅
 - [x] Turrets need power from the generator ✅ (3.4)
-- [ ] Turrets: automatic, or a player sits in them and aims?
+- [x] Turrets: a player sits in them, aims and shoots ✅
 - [x] Medic: heals self and teammates, cooldown after each heal ✅
-- [ ] Medic: how much HP per heal, and how long is the cooldown? (Suggestion: 30 HP, 8 s cooldown)
+- [x] Medic: 30 HP per heal, 10 s cooldown ✅
 - [x] Supplier: can buy for teammates ✅
 - [ ] Are there **weaknesses** for the paid roles (e.g. less HP), or only bonuses?
 
 ### 4.3 Drop item system ✅
 - Players can **drop items** (ammo, bandages, weapons, etc.) on the ground for teammates to pick up.
 - This is how the **Supplier** gives cheap items to the team.
-- *Open questions:* can any player drop anything? Do dropped items disappear after some time?
-  Do zombies drop items when killed?
+- ✅ **Every player can drop items.**
+- ✅ **Dropped items never disappear.**
+- ✅ **Zombies don't drop anything.**
+- Tech note: items that never disappear can pile up in a long endless match. Because matches are small (1–4
+  players), this should be fine, but a safety limit (e.g. max ~100 dropped items, oldest removed) may be needed later.
 
 
 
