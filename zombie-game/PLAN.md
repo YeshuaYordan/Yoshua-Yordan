@@ -526,6 +526,47 @@ Keep it **fair** — sell convenience and looks, not "win buttons".
 | **Cosmetics** | Suits, role outfits, weapon skins, bullet trails, kill effects, turret skins, wall skins (neon/gold) |
 | **Developer products** (repeatable) | **Gem packs** ✅, self-revive, coin packs, team ammo crate, Emergency Shield (instantly repair all walls, once per match) |
 
+### 8.1 Cosmetics — SUGGESTION (not confirmed yet)
+
+Cosmetics only change **looks** — never stats. Bought **directly** (no random loot boxes: simpler, fairer,
+and avoids Roblox's extra rules for paid random items).
+
+**Rarity and price**
+
+| Rarity | Paid with | Price |
+|---|---|---|
+| Common | Coins | 500 |
+| Rare | Coins | 2,000 |
+| Epic | Gems | 150 |
+| Legendary | Gems | 400 |
+| Bundles (outfit + gun skin + trail) | Robux | 199–499 R$ |
+
+**Categories and examples**
+
+| Category | Examples (sci-fi lab theme) |
+|---|---|
+| **Character suits** | Hazmat Suit, Lab Coat, Riot Armor, Containment Squad, Neon Cyber Suit, Golden Specimen |
+| **Role outfits** (one per role) | Soldier: Tactical Camo · Engineer: Welder Gear · Medic: Field Medic Coat · Supplier: Cargo Vest |
+| **Weapon skins** | Carbon, Toxic Green, Arctic, Circuit Board, Molten Gold, Triad Red |
+| **Bullet trails** | Neon blue, Toxic green, Fire, Lightning, Rainbow |
+| **Kill effects** | Zombie dissolves into green goo / turns to ash / pixel burst / freezes and shatters |
+| **Turret skins** | Hazard Stripes, Chrome, Alien Tech |
+| **Wall skins** | Neon edges, Gold plating, Graffiti — shown on wall segments **that player upgraded** |
+| **Name titles** | "Wall Breaker", "Medic Main", "Triad Slayer" (some are only earned, not bought) |
+| **Emotes** | Salute, dance, flex, "come here" wave (lobby + between waves) |
+
+**Shop rotation**
+- **Daily shop:** 4 random items change every day (server time).
+- **Always available:** basic items + role outfits.
+- **Earned-only items:** e.g. "Triad Slayer" title for killing all 3 bosses, special skin for reaching wave 30.
+
+**Open questions about cosmetics**
+- [ ] Use these rarities, prices and categories?
+- [ ] Daily rotating shop — yes or no?
+- [ ] Emotes — yes or no?
+- [ ] Which of the old game-pass/product ideas to keep? (VIP, 2x Coins, extra weapon slot, start with a better
+      gun, Engineer Pro kit, unlock all roles, self-revive, coin packs, team ammo crate, Emergency Shield)
+
 Cash-out note: Roblox pays real money only through **DevEx** (minimum earned Robux applies).
 Selling Robux to other players for real money is **against Roblox rules** and risks a ban — don't do it.
 
