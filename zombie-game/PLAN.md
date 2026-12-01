@@ -41,13 +41,13 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 ### 2.3 Match
 1. **Role select** at the start (see section 4).
 2. **Wave starts** — zombies come from the **front** and attack the wall. If they break through, they hunt the players inside.
-3. Kill zombies and repair walls to earn **cash**.
-4. **Break between waves (cooldown, 20–30 s)** — repair the walls, buy ammo, bandages, weapons and upgrades, get back on the wall.
-   If the wall broke, zombies inside must be killed (or survived in the safe house) before the wave ends.
-5. Each wave: more zombies, faster/stronger, new types. **Boss wave every 5 waves.**
-6. **Downed and revive:** at 0 HP a player is downed; a teammate holds **E** for a few seconds to revive.
+3. Kill zombies and repair walls to earn **cash**. ✅ Players can **buy from the shop at any time** (during waves too).
+4. ✅ **A wave ends when all its zombies are killed.** No timer.
+5. **Break between waves (cooldown, 20–30 s)** — repair the walls, restock, get back on the wall.
+6. Each wave: more zombies, faster/stronger, new types. **Boss wave every 5 waves.**
+7. **Downed and revive:** at 0 HP a player is downed; a teammate holds **E** for a few seconds to revive.
    After 30 s without a revive, the player dies.
-7. **Game over** when everyone is down/dead → coin rewards based on waves survived → back to lobby.
+8. **Game over** when everyone is down/dead → coin rewards based on waves survived → back to lobby.
 
 ## 3. Walls and barricades (base defense)
 
@@ -87,9 +87,11 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 ```
 - **Yard:** open area with shop terminals (ammo, bandages, weapons, upgrades) and stairs up to the walkway.
 - **Safe house ✅ (last hope):** a small building inside the base. When the wall breaks, or when players
-  feel they can't handle the wave, they **run into the safe house** and try to **survive until the wave ends**.
-  - Idea (not decided): it has a strong door/windows with HP that zombies attack; players shoot out
-    through windows; the Engineer can repair the door.
+  feel they can't handle the wave, they **run into the safe house** and fight from there.
+  - ✅ It has a **strong door** with HP that zombies attack. Players shoot out through windows;
+    anyone can repair the door from inside (Engineer faster).
+  - Because a wave only ends when **all zombies are dead**, the safe house is a **safer place to keep
+    fighting**, not a place to wait out a timer.
 - **Wave cooldown ✅:** after every wave there is a **break** where players **repair the walls**, restock,
   and return to the walkway.
 
