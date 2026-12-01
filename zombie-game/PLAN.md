@@ -141,6 +141,9 @@ zombies — they can break through it. Players must leave the safety of the wall
 
 **Breaking ✅:** **all zombie types can break the generator**. When broken, the turrets lose power until it is
 **fixed again**.
+- ✅ **Fixing again is 50% faster** than the first fix (e.g. 1 player: 10 min → 5 min; Engineer alone: 5 min → 2.5 min).
+- ✅ **Minimum time for a re-fix is 30 seconds.**
+- ✅ **The steel wire fence can be repaired** (like walls; Engineer 60% faster).
 
 **Fixing rules**
 - Fixing takes a long time: **10 minutes** for 1 player (normal role).
@@ -163,7 +166,9 @@ zombies — they can break through it. Players must leave the safety of the wall
 | 1 Engineer | 5 min |
 | Engineer + 1 player | 3 min ✅ |
 | Engineer + 2 players | 1 min ✅ |
-| Engineer + 3 players | *to decide* (the pattern would go below 1 min — suggestion: minimum 1 min) |
+| Engineer + 3 players | 1 min ✅ (minimum) |
+
+- ✅ **Minimum fix time is 1 minute** (first fix).
 
 **How it works in code (simple idea):** the generator has a progress bar from 0% to 100%. Every second, progress
 goes up by `100% ÷ (total time for the current group of fixers)`. When nobody is fixing, progress goes down at the
@@ -172,11 +177,11 @@ goes up by `100% ÷ (total time for the current group of fixers)`. When nobody i
 **Open questions**
 - [x] Engineer effect doesn't stack ✅
 - [x] Engineer + 2 players = 1 min ✅
-- [ ] Engineer + 3 players (4 fixers): minimum 1 min?
+- [x] Minimum fix time 1 min ✅
 - [x] All zombies can break the generator; it can be fixed again ✅
 - [x] Outside the wall, inside a weak steel wire fence ✅
-- [ ] When the generator is broken and fixed again: start from 0% (full time), or faster?
-- [ ] Can the fence be repaired?
+- [x] Re-fix after breaking: 50% faster, minimum 30 s ✅
+- [x] Fence can be repaired ✅
 - [ ] Does progress carry over between waves (yes, unless decided otherwise)?
 
 ## 4. Roles
@@ -198,7 +203,7 @@ goes up by `100% ÷ (total time for the current group of fixers)`. When nobody i
 - [x] Medic: heals self and teammates, cooldown after each heal ✅
 - [x] Medic: 30 HP per heal, 10 s cooldown ✅
 - [x] Supplier: can buy for teammates ✅
-- [ ] Are there **weaknesses** for the paid roles (e.g. less HP), or only bonuses?
+- [x] Paid roles have **no weaknesses** — only bonuses ✅
 
 ### 4.3 Drop item system ✅
 - Players can **drop items** (ammo, bandages, weapons, etc.) on the ground for teammates to pick up.
