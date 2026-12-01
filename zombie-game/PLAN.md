@@ -138,7 +138,7 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - ✅ **Same role allowed:** several players in one team can pick the same role (e.g. 4 Soldiers).
 - ✅ **Roles are bought with gems** (see section 7).
 - Roles can **level up** with permanent coins (e.g. Engineer Lv 5 = cheaper repairs).
-- *Open question:* which role is **free** to start with? (Suggestion: Soldier free, others bought with gems.)
+- ✅ **Soldier is free** for everyone. Engineer, Medic and Supplier are bought with gems.
 - *Open question:* role prices in gems.
 
 ## 5. Zombies
@@ -169,10 +169,14 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 |---|---|---|---|
 | **Cash** (in-match) | Killing zombies, repairing walls, clearing waves | Ammo, weapons, upgrades, wall upgrades | ❌ Resets every match |
 | **Coins** (permanent) | Match rewards (based on waves survived) | Skins, role levels, permanent unlocks | ✅ Saved (DataStore) |
-| **Gems** ✅ (premium) | Bought with **Robux**; *open question:* also small amounts from playing? | **Roles**, premium items | ✅ Saved (DataStore) |
+| **Gems** ✅ (premium) | Bought with **Robux**, and **5 gems for each wave survived** ✅ | **Roles**, premium items | ✅ Saved (DataStore) |
 
 - Gems are bought with Robux through **developer products** (gem packs).
-- *Open question:* keep both coins and gems, or only gems?
+- ✅ **Keep both** coins and gems — they have different uses:
+  - **Coins** (from playing): skins, role levels.
+  - **Gems** (5 per wave, or bought with Robux): roles, premium items.
+- Note: with endless waves, a strong team can earn many gems (wave 30 = 150 gems). Role prices must be set with
+  this in mind (see open questions).
 
 ## 8. Monetization (Robux)
 
@@ -230,9 +234,10 @@ Selling Robux to other players for real money is **against Roblox rules** and ri
 - [x] **End:** endless waves ✅
 - [x] **Roles:** same role allowed; chosen/changed in the lobby ✅
 - [x] **Roles:** bought with gems; gems bought with Robux ✅
-- [ ] Which role is free at the start? Role prices in gems?
-- [ ] Can gems also be earned by playing (small amounts)?
-- [ ] Keep both coins and gems, or only gems?
+- [x] **Free role:** Soldier ✅
+- [x] **Gems from playing:** 5 gems per wave survived ✅
+- [x] **Currencies:** keep both coins and gems ✅
+- [ ] Role prices in gems, and gem pack prices in Robux
 - [ ] **Engineer:** only repair/upgrade existing walls, or also build new walls anywhere?
 - [x] **Game name:** Triad District ✅
 - [ ] **Where to build:** laptop with Claude Code + Roblox Studio connected, or scripts written in a cloud session and pasted into Studio?
