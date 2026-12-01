@@ -1,7 +1,7 @@
-# Zombie Wave Survival — Roblox Game Plan
+# Triad District — Roblox Game Plan
 
 > Status: **planning**. Nothing is built yet. Building starts only when the owner says "start".
-> Working title: *(not chosen yet)*
+> Game name: **Triad District** ✅
 
 ## 1. Summary
 
@@ -10,8 +10,10 @@
 | **Platform** | Roblox |
 | **Genre** | Co-op wave survival shooter / base defense |
 | **Players per match** | 1–4 (one party room) |
+| **Camera** | First person, with hands and gun visible ✅ |
+| **Mode** | Endless waves — survive as long as possible ✅ |
 | **Style** | Sci-fi / lab |
-| **Earning** | Game passes, cosmetics/skins, developer products |
+| **Earning** | Game passes, cosmetics/skins, developer products, gems (bought with Robux) |
 
 Players gather in a lobby, join a party room (1–4 players), and get teleported together to a match.
 They stand **on top of a big concrete wall** and shoot the waves of zombies below: earn cash, buy ammo
@@ -31,7 +33,8 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - Each room shows **player count (e.g. 2/4)** and a **countdown**:
   - Room full (4/4) → teleport after 5 seconds.
   - Not full → teleport after 20–30 seconds, so groups of 1–3 can still play.
-- Lobby also has: **cosmetic shop**, **leaderboard** (best wave), **daily rewards**.
+- Lobby also has: **role select** (pick or change your role), **role shop** (buy roles with gems),
+  **cosmetic shop**, **leaderboard** (best wave), **daily rewards**.
 
 ### 2.2 Teleport
 - Use **TeleportService** with a **reserved (private) server** for each party, so each group gets
@@ -39,7 +42,7 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - The experience has **two places**: `Lobby` and `Match`.
 
 ### 2.3 Match
-1. **Role select** at the start (see section 4).
+1. Players enter with the **role they picked in the lobby** (see section 4).
 2. **Wave starts** — zombies come from the **front** and attack the wall. If they break through, they hunt the players inside.
 3. Kill zombies and repair walls to earn **cash**. ✅ Players can **buy from the shop at any time** (during waves too).
 4. ✅ **A wave ends when all its zombies are killed.** No timer.
@@ -47,7 +50,8 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 6. Each wave: more zombies, faster/stronger, new types. **Boss wave every 5 waves.**
 7. **Downed and revive:** at 0 HP a player is downed; a teammate holds **E** for a few seconds to revive.
    After 30 s without a revive, the player dies.
-8. **Game over** when everyone is down/dead → coin rewards based on waves survived → back to lobby.
+8. ✅ **Endless:** waves never stop — the goal is to reach the highest wave possible.
+9. **Game over** when everyone is down/dead → coin rewards based on waves survived → back to lobby.
 
 ## 3. Walls and barricades (base defense)
 
@@ -130,9 +134,12 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 | 💉 **Medic** | Faster revive, heals teammates, places a health station | Low damage |
 | 📦 **Supplier** | Drops ammo crates for the team, earns extra cash | Average fighter |
 
+- ✅ **Players pick their role in the lobby** and can change it there any time. It's their own decision.
+- ✅ **Same role allowed:** several players in one team can pick the same role (e.g. 4 Soldiers).
+- ✅ **Roles are bought with gems** (see section 7).
 - Roles can **level up** with permanent coins (e.g. Engineer Lv 5 = cheaper repairs).
-- *Open question:* can several players pick the same role, or one of each per team?
-- *Open question:* all roles free, or some unlocked with coins?
+- *Open question:* which role is **free** to start with? (Suggestion: Soldier free, others bought with gems.)
+- *Open question:* role prices in gems.
 
 ## 5. Zombies
 
@@ -162,6 +169,10 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 |---|---|---|---|
 | **Cash** (in-match) | Killing zombies, repairing walls, clearing waves | Ammo, weapons, upgrades, wall upgrades | ❌ Resets every match |
 | **Coins** (permanent) | Match rewards (based on waves survived) | Skins, role levels, permanent unlocks | ✅ Saved (DataStore) |
+| **Gems** ✅ (premium) | Bought with **Robux**; *open question:* also small amounts from playing? | **Roles**, premium items | ✅ Saved (DataStore) |
+
+- Gems are bought with Robux through **developer products** (gem packs).
+- *Open question:* keep both coins and gems, or only gems?
 
 ## 8. Monetization (Robux)
 
@@ -171,7 +182,7 @@ Keep it **fair** — sell convenience and looks, not "win buttons".
 |---|---|
 | **Game passes** (one-time) | VIP (bonus coins + name tag), 2x Coins, extra weapon slot, start with better gun, Engineer Pro kit, unlock all roles early |
 | **Cosmetics** | Suits, role outfits, weapon skins, bullet trails, kill effects, turret skins, wall skins (neon/gold) |
-| **Developer products** (repeatable) | Self-revive, coin packs, team ammo crate, Emergency Shield (instantly repair all walls, once per match) |
+| **Developer products** (repeatable) | **Gem packs** ✅, self-revive, coin packs, team ammo crate, Emergency Shield (instantly repair all walls, once per match) |
 
 Cash-out note: Roblox pays real money only through **DevEx** (minimum earned Robux applies).
 Selling Robux to other players for real money is **against Roblox rules** and risks a ban — don't do it.
@@ -214,13 +225,16 @@ Selling Robux to other players for real money is **against Roblox rules** and ri
 
 ## 11. Open questions
 
-- [ ] **Camera:** first person, third person, or player chooses?
+- [x] **Camera:** first person with hands and gun visible ✅
 - [ ] **Map:** one lab map first, or several maps to pick from?
-- [ ] **End:** endless waves (high score) or win at a set wave (e.g. 20) with an escape?
-- [ ] **Roles:** same role allowed multiple times, or one of each per team?
-- [ ] **Roles:** all free, or some unlocked with coins?
+- [x] **End:** endless waves ✅
+- [x] **Roles:** same role allowed; chosen/changed in the lobby ✅
+- [x] **Roles:** bought with gems; gems bought with Robux ✅
+- [ ] Which role is free at the start? Role prices in gems?
+- [ ] Can gems also be earned by playing (small amounts)?
+- [ ] Keep both coins and gems, or only gems?
 - [ ] **Engineer:** only repair/upgrade existing walls, or also build new walls anywhere?
-- [ ] **Game name**
+- [x] **Game name:** Triad District ✅
 - [ ] **Where to build:** laptop with Claude Code + Roblox Studio connected, or scripts written in a cloud session and pasted into Studio?
 
 ## 12. Tools notes
