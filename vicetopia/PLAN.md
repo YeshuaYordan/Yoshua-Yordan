@@ -102,6 +102,19 @@ checkout is only "pending" and can be cancelled safely.
 - At **0% hunger the player walks very slowly** until they eat
 - Hunger **saves** when the player leaves
 
+## 4c. Phone and JOB app
+- **Every player has a phone** (on-screen phone UI, opened with a button/key)
+- Inside the phone: an app called **JOB**
+- Player opens JOB → sees the list of jobs → picks the job they want to do today
+  (e.g. Mart Cashier; Bakery later)
+- Picking a job = how a player becomes a cashier (no application needed)
+- Open questions:
+  - [ ] After choosing, does the player teleport to the workplace or walk there (with a GPS marker)?
+  - [ ] Limited spots per job? (Mart Cashier: 6 spots = 6 counters → "Job full" when taken)
+  - [ ] Can players quit / switch job any time, or only once per in-game day?
+  - [ ] Does the game have an in-game day/night clock, and how long is one in-game day?
+  - [ ] Other phone apps later? (e.g. Bank/balance, Map, Messages, Shop)
+
 ## 5. First version (MVP) scope
 1. 2–3 jobs (Mart cashier first)
 2. ViceCredit (VC) that saves
@@ -114,7 +127,7 @@ checkout is only "pending" and can be cancelled safely.
 - Player-to-player trading (needs two-side confirmation + anti-duplication)
 - Player shops / market with player-set prices
 - Houses to buy and decorate, cars
-- Levels / XP, phone UI, daily rewards
+- Levels / XP, more phone apps, daily rewards
 - Robux: game passes, cash packs
 
 ## 7. Still to decide (general)
@@ -132,3 +145,5 @@ checkout is only "pending" and can be cancelled safely.
 - 2026-12-01: VC works like dollars; bread = 8 VC.
 - 2026-12-01: VC whole numbers only; hunger 100% → 0% over 4 hours of play time.
 - 2026-12-01: Food refill tied to price; 0% hunger = walk very slowly; hunger saves; cashier pay stays 1 VC/buyer; draft grocery price list; 6 cashier counters, no self-checkout.
+
+- 2026-12-01: Every player has a phone with a JOB app to choose the job for the day.
