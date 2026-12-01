@@ -23,6 +23,14 @@ Core loop: **work → earn VC → buy / sell items → upgrade → earn more**
 
 ## 3. Currency
 - One main currency: **ViceCredit (VC)**
+- VC works **like real dollars** (realistic prices)
+- Price list (draft):
+
+  | Item | Price |
+  |---|---|
+  | Bread | 8 VC |
+
+- [ ] Does VC use cents (e.g. 2.50 VC) or whole numbers only?
 - Earned by working jobs; spent at shops
 - Saved per player with DataStores
 - Optional later: premium currency bought with Robux (keep it fair for free players)
@@ -63,7 +71,7 @@ checkout is only "pending" and can be cancelled safely.
 - [ ] Self-checkout backup when no cashier is working (slower or a bit pricier)? (**recommended: yes**)
 - [ ] Does the cashier get anything if the buyer leaves mid-checkout? (recommended: no)
 - [ ] Anti-farming: less urgent at 1 VC/buyer, but still check once item prices are set (a buyer could repeat 1-item purchases). Options if needed: minimum purchase, same-buyer cooldown, hourly cap
-- [ ] Item price scale: with cashier pay at 1 VC, how much should groceries cost (so the economy feels balanced)?
+- [ ] Balance: bread is 8 VC and cashier pay is 1 VC/buyer, so a cashier serves 8 buyers to afford 1 bread. Keep this (cashier = low starter job), or raise cashier pay / add other better-paid jobs?
 
 ## 4b. Hunger and groceries
 - Every player has a **hunger bar** that slowly goes down; eating groceries fills it
@@ -100,3 +108,4 @@ checkout is only "pending" and can be cancelled safely.
 - 2026-12-01: Currency **ViceCredit (VC)**; prices set by the game, cashier only scans; cashier paid 100 VC per buyer; cart max 15 items, 1 slot per item unit.
 - 2026-12-01: Cashier pay changed to **1 VC per buyer served** (was 100 VC).
 - 2026-12-01: "Cart full (15/15)" message; groceries used for hunger bar and as ingredients for other jobs (bakery idea).
+- 2026-12-01: VC works like dollars; bread = 8 VC.
