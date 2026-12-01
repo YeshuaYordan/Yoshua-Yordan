@@ -37,14 +37,14 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - Lobby also has: **role select** (pick or change your role), **role shop** (buy roles with gems),
   **cosmetic shop**, **leaderboard** (best wave), **daily rewards**.
 
-### 2.1.1 Lobby details — SUGGESTION (not confirmed yet)
+### 2.1.1 Lobby details ✅ confirmed
 
 **Layout** — a sci-fi lab hall, "Triad District Evacuation Center":
 ```
  ┌───────────────────────────────────────────────────┐
  │  [Leaderboards]        SPAWN          [Daily reward]│
  │                                                     │
- │  [Role terminal]                  [Cosmetic shop]   │
+ │  [Role terminal]   [SHOOTING RANGE] [Cosmetic shop] │
  │  (select + buy roles)             (coins / Robux)   │
  │                                                     │
  │   ┌────┐  ┌────┐  ┌────┐  ┌────┐  ┌────┐  ┌────┐    │
@@ -55,6 +55,16 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 ```
 - **6 elevators** (party rooms) along one wall. Each shows players (e.g. 2/4) and the countdown above the door.
 - **Solo play:** walk into an empty elevator alone → after the countdown you play solo.
+- ✅ **Elevators are always public**, but the **first player who enters chooses the size**:
+  when they touch the elevator, a **settings pop-up** appears → "How many players can join? 1 / 2 / 3 / 4".
+  - The door display then shows e.g. "1/3". Others can join until it's full.
+  - Choosing **1** = solo, nobody else can join.
+  - When the elevator empties, the setting resets for the next group.
+- ✅ **Shooting range:** a lane with targets and zombie dummies where players can **try every gun** while
+  waiting (shows damage numbers and headshots). Test guns only work in the range — no cash, no rewards.
+- ✅ **Tutorial** for new players (if possible): the first time a player joins, a short guided match (or
+  pop-up tips in their first real match) explains the wall, armory in the safe house, generator, turrets,
+  roles and dropping items.
 - **Role terminal:** pick/change your role; locked roles show their gem price and a Buy button.
 - **Cosmetic shop:** skins and effects (section F, later).
 - **Your stats panel** (in the menu): best wave, total kills, bosses killed, matches played.
@@ -85,10 +95,10 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - Game pass **2x Coins** doubles this.
 
 **Open questions about the lobby**
-- [ ] Use this layout, leaderboards, daily rewards and coin formula?
-- [ ] Can a party **lock** its elevator so only friends can join (e.g. a "Private" button)?
-- [ ] Add a short **tutorial** for new players (first match explains wall, armory, generator)?
-- [ ] Should the lobby have something fun to do while waiting (e.g. a shooting range to test guns)?
+- [x] Layout, leaderboards, daily rewards, coin formula confirmed ✅
+- [x] Elevators public; first player sets the max players (1–4) with a pop-up ✅
+- [x] Tutorial ✅ (if possible)
+- [x] Shooting range ✅
 
 ### 2.2 Teleport
 - Use **TeleportService** with a **reserved (private) server** for each party, so each group gets
