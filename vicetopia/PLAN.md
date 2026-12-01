@@ -30,7 +30,7 @@ Core loop: **work → earn VC → buy / sell items → upgrade → earn more**
   |---|---|
   | Bread | 8 VC |
 
-- [ ] Does VC use cents (e.g. 2.50 VC) or whole numbers only?
+- VC uses **whole numbers only** (no cents)
 - Earned by working jobs; spent at shops
 - Saved per player with DataStores
 - Optional later: premium currency bought with Robux (keep it fair for free players)
@@ -74,11 +74,13 @@ checkout is only "pending" and can be cancelled safely.
 - [ ] Balance: bread is 8 VC and cashier pay is 1 VC/buyer, so a cashier serves 8 buyers to afford 1 bread. Keep this (cashier = low starter job), or raise cashier pay / add other better-paid jobs?
 
 ## 4b. Hunger and groceries
-- Every player has a **hunger bar** that slowly goes down; eating groceries fills it
+- Every player has a **hunger bar** from **100% to 0%**; eating groceries fills it
+- Drops from 100% to 0% in **4 hours of play time** (about 1% every 2.4 minutes, 25% per hour)
+  - Reason: real people are active ~12 h/day and eat 3x/day → 12 ÷ 3 = 4 h per meal
+- [ ] How much does each food refill? (e.g. bread +25%, apple +5%)
 - Groceries can also be **ingredients** for jobs (e.g. bakery: flour + milk + eggs → bread/cake)
 - Open questions:
   - [ ] What happens when hunger reaches 0? (e.g. walk slower / can't work / slowly lose health)
-  - [ ] How fast does hunger drop? (e.g. full → empty in ~20–30 minutes of play)
   - [ ] Does hunger save when the player leaves?
 
 ## 5. First version (MVP) scope
@@ -109,3 +111,4 @@ checkout is only "pending" and can be cancelled safely.
 - 2026-12-01: Cashier pay changed to **1 VC per buyer served** (was 100 VC).
 - 2026-12-01: "Cart full (15/15)" message; groceries used for hunger bar and as ingredients for other jobs (bakery idea).
 - 2026-12-01: VC works like dollars; bread = 8 VC.
+- 2026-12-01: VC whole numbers only; hunger 100% → 0% over 4 hours of play time.
