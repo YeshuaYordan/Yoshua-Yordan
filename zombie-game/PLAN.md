@@ -1,0 +1,178 @@
+# Zombie Wave Survival — Roblox Game Plan
+
+> Status: **planning**. Nothing is built yet. Building starts only when the owner says "start".
+> Working title: *(not chosen yet)*
+
+## 1. Summary
+
+| | |
+|---|---|
+| **Platform** | Roblox |
+| **Genre** | Co-op wave survival shooter / base defense |
+| **Players per match** | 1–4 (one party room) |
+| **Style** | Sci-fi / lab |
+| **Earning** | Game passes, cosmetics/skins, developer products |
+
+Players gather in a lobby, join a party room (1–4 players), and get teleported together to a match.
+They defend a lab bunker against waves of zombies: shoot zombies, earn cash, buy ammo and weapons,
+and repair the walls that zombies try to break. Each player picks a role (Engineer, Soldier, Medic, Supplier).
+
+## 2. Game flow
+
+```
+LOBBY ──► Party room (1–4 players) ──► Countdown ──► Teleport to MATCH
+                                                          │
+      ◄──────── back to lobby (with coin rewards) ◄─── Game over
+```
+
+### 2.1 Lobby
+- Players spawn in a sci-fi lab hall.
+- Several **party rooms / elevators** ("boxes"). Walk in to join, walk out to leave.
+- Each room shows **player count (e.g. 2/4)** and a **countdown**:
+  - Room full (4/4) → teleport after 5 seconds.
+  - Not full → teleport after 20–30 seconds, so groups of 1–3 can still play.
+- Lobby also has: **cosmetic shop**, **leaderboard** (best wave), **daily rewards**.
+
+### 2.2 Teleport
+- Use **TeleportService** with a **reserved (private) server** for each party, so each group gets
+  its own match and strangers can't join.
+- The experience has **two places**: `Lobby` and `Match`.
+
+### 2.3 Match
+1. **Role select** at the start (see section 4).
+2. **Wave starts** — zombies come from vents and doors and attack walls and players.
+3. Kill zombies and repair walls to earn **cash**.
+4. **Break between waves (20–30 s)** — buy ammo, weapons, upgrades, and repair or upgrade walls.
+5. Each wave: more zombies, faster/stronger, new types. **Boss wave every 5 waves.**
+6. **Downed and revive:** at 0 HP a player is downed; a teammate holds **E** for a few seconds to revive.
+   After 30 s without a revive, the player dies.
+7. **Game over** when everyone is down/dead → coin rewards based on waves survived → back to lobby.
+
+## 3. Walls and barricades (base defense)
+
+- The team's **bunker** is surrounded by **walls/barricades** at doors, windows and vents.
+- Each wall has **HP**, shown with a health bar and visible cracks.
+- Zombies go to the **nearest wall** and attack it instead of always chasing players.
+- When a wall **breaks**, zombies get inside, which is much more dangerous.
+- Walls can be **repaired** any time (hold E) and **upgraded** with cash.
+
+### 3.1 Repairing
+- Walk to a damaged wall → **hold E** (or tap button on mobile) → progress bar → wall gains HP.
+- Repairing gives **cash**, so the Engineer can earn without many kills.
+- Repairing is **slower or blocked while taking damage**, so teammates must cover the repairer.
+- **Everyone can repair**, but the Engineer is much faster and is the only one who can upgrade.
+
+### 3.2 Wall upgrade levels (in-match cash)
+
+| Level | Wall | HP | Bonus |
+|---|---|---|---|
+| 1 | Wood barricade | 100 | — |
+| 2 | Metal plate | 250 | — |
+| 3 | Reinforced steel | 500 | Slows zombies |
+| 4 | Laser barrier | 800 | Damages zombies touching it |
+
+## 4. Roles
+
+| Role | Strengths | Weakness |
+|---|---|---|
+| 🔧 **Engineer (Fixer)** | Repairs walls 3x faster, only role that can upgrade walls, can place a turret | Weaker weapons, less HP |
+| 🔫 **Soldier** | More damage, bigger magazines, cheaper ammo | Repairs slowly |
+| 💉 **Medic** | Faster revive, heals teammates, places a health station | Low damage |
+| 📦 **Supplier** | Drops ammo crates for the team, earns extra cash | Average fighter |
+
+- Roles can **level up** with permanent coins (e.g. Engineer Lv 5 = cheaper repairs).
+- *Open question:* can several players pick the same role, or one of each per team?
+- *Open question:* all roles free, or some unlocked with coins?
+
+## 5. Zombies
+
+| Type | Behavior | Against walls |
+|---|---|---|
+| **Walker** | Slow, basic | Hits walls slowly |
+| **Runner** | Fast, low HP | Normal |
+| **Brute** | Slow, tanky, hits hard | Breaks walls very fast — priority target |
+| **Spitter** | Throws acid from range | Can hit players behind walls |
+| **Exploder** | Runs in and explodes | Blows a big hole in a wall |
+| **Crawler** | Small, quick | Goes through **vents**, skipping walls |
+| **Boss** (every 5 waves) | Big lab mutant, special attacks | Breaks a whole wall section |
+
+## 6. Weapons and in-match shop
+
+- **Pistol** — free starter, unlimited reserve ammo, slow reload.
+- **SMG, Shotgun, Rifle, Laser gun** — bought at wall terminals with cash.
+- **Ammo stations** — buy refills.
+- **Upgrades** — damage, magazine size, armor, health.
+- **Turret** (Engineer), **health station** (Medic), **ammo crate** (Supplier).
+
+## 7. Currencies
+
+| Currency | Earned from | Spent on | Saved? |
+|---|---|---|---|
+| **Cash** (in-match) | Killing zombies, repairing walls, clearing waves | Ammo, weapons, upgrades, wall upgrades | ❌ Resets every match |
+| **Coins** (permanent) | Match rewards (based on waves survived) | Skins, role levels, permanent unlocks | ✅ Saved (DataStore) |
+
+## 8. Monetization (Robux)
+
+Keep it **fair** — sell convenience and looks, not "win buttons".
+
+| Type | Examples |
+|---|---|
+| **Game passes** (one-time) | VIP (bonus coins + name tag), 2x Coins, extra weapon slot, start with better gun, Engineer Pro kit, unlock all roles early |
+| **Cosmetics** | Suits, role outfits, weapon skins, bullet trails, kill effects, turret skins, wall skins (neon/gold) |
+| **Developer products** (repeatable) | Self-revive, coin packs, team ammo crate, Emergency Shield (instantly repair all walls, once per match) |
+
+Cash-out note: Roblox pays real money only through **DevEx** (minimum earned Robux applies).
+Selling Robux to other players for real money is **against Roblox rules** and risks a ban — don't do it.
+
+## 9. Technical parts
+
+1. Two places: **Lobby** and **Match**.
+2. **Party room system** — zones, player count, countdown, reserved-server teleport.
+3. **Weapon system** — server checks every shot (anti-cheat).
+4. **Zombie AI** — pathfinding to nearest wall/player, attacks, spawning.
+5. **Wall system** — HP, damage states, repair (hold E), upgrades.
+6. **Role system** — role select, role abilities, role levels.
+7. **Wave manager** — counts, difficulty scaling, boss every 5 waves.
+8. **Cash + shop terminals** in the match.
+9. **Downed / revive** system.
+10. **DataStore** — coins, skins, role levels, best wave.
+11. **UI** — health, ammo, cash, wave counter, wall HP, shop menus, lobby menus (works on phone + PC).
+12. **Monetization** — game passes, developer products, cosmetic shop.
+
+### Anti-cheat rules for this game
+- Server decides damage, cash, coins and rewards — never trust the client.
+- Validate shots on the server (range, rate of fire, line of sight).
+- Every purchase/reward is handled once (unique IDs, no double-claims).
+- Use server time for daily rewards.
+
+## 10. Build order
+
+1. Lobby + party rooms + teleport (no gameplay yet)
+2. Basic gun with server-checked shooting
+3. One zombie type + wave spawning
+4. Walls with HP + zombies attacking walls + repair (hold E)
+5. Cash for kills/repairs + ammo station
+6. Downed / revive + game over + return to lobby
+7. Roles (Engineer first, then Soldier, Medic, Supplier)
+8. More zombie types, more weapons, wall upgrades, boss
+9. Saving coins + lobby cosmetic shop
+10. Game passes + developer products
+11. Map, UI and sound polish
+12. Test with friends → launch
+
+## 11. Open questions
+
+- [ ] **Camera:** first person, third person, or player chooses?
+- [ ] **Map:** one lab map first, or several maps to pick from?
+- [ ] **End:** endless waves (high score) or win at a set wave (e.g. 20) with an escape?
+- [ ] **Roles:** same role allowed multiple times, or one of each per team?
+- [ ] **Roles:** all free, or some unlocked with coins?
+- [ ] **Engineer:** only repair/upgrade existing walls, or also build new walls anywhere?
+- [ ] **Game name**
+- [ ] **Where to build:** laptop with Claude Code + Roblox Studio connected, or scripts written in a cloud session and pasted into Studio?
+
+## 12. Tools notes
+- **ForgeGUI** (AI art for thumbnails, icons, UI images) — maybe later for polish. It makes images, not working UI or gameplay.
+  Only download from the official site; the name is also used for exploit tools.
+- **Roblox Assistant** (built into Studio) — free AI help for scripts and building.
+- A custom **Roblox UI skill** for Claude (style rules + responsive UI patterns) can be created when we start the UI.
