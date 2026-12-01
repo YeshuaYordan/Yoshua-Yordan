@@ -16,7 +16,7 @@ Core loop: **work → earn VC → buy / sell items → upgrade → earn more**
 - In-game currency: **ViceCredit (VC)**, saved between visits (DataStores)
 - First job to build: **Mart cashier** (player-to-player checkout, see section 4)
 - Prices are **set by the game**; the cashier only scans
-- Cashier earns **100 VC per buyer served**
+- Cashier earns **1 VC per buyer served** (changed from 100 VC)
 - Buyer cart holds **max 15 items**; every single item uses 1 slot (2 bread = 2 slots)
 - All money and item changes happen **on the server only** — the client only *asks*
 
@@ -39,7 +39,7 @@ Core loop: **work → earn VC → buy / sell items → upgrade → earn more**
    - checks buyer has enough VC
    - removes VC from buyer
    - moves items from cart to buyer's inventory
-   - pays cashier **100 VC** for this buyer
+   - pays cashier **1 VC** for this buyer
    - saves
 6. Counter is free for the next customer
 
@@ -62,7 +62,8 @@ checkout is only "pending" and can be cancelled safely.
 - [ ] Self-checkout backup when no cashier is working (slower or a bit pricier)? (**recommended: yes**)
 - [ ] Does the cashier get anything if the buyer leaves mid-checkout? (recommended: no)
 - [ ] What bought items are for: food (hunger bar), resell, or ingredients for other jobs?
-- [ ] Anti-farming for the 100 VC/buyer pay (friends could buy 1 cheap item over and over). Options: minimum purchase (e.g. 3+ items or 50+ VC) to pay the cashier, same buyer only counts once every few minutes, and/or hourly cap on cashier earnings
+- [ ] Anti-farming: less urgent at 1 VC/buyer, but still check once item prices are set (a buyer could repeat 1-item purchases). Options if needed: minimum purchase, same-buyer cooldown, hourly cap
+- [ ] Item price scale: with cashier pay at 1 VC, how much should groceries cost (so the economy feels balanced)?
 
 ## 5. First version (MVP) scope
 1. 2–3 jobs (Mart cashier first)
@@ -89,3 +90,4 @@ checkout is only "pending" and can be cancelled safely.
   checkout at a mart; nothing moves until buyer pays; disconnect/AFK cases handled as above.
 - 2026-12-01: Game named **ViceTopia**.
 - 2026-12-01: Currency **ViceCredit (VC)**; prices set by the game, cashier only scans; cashier paid 100 VC per buyer; cart max 15 items, 1 slot per item unit.
+- 2026-12-01: Cashier pay changed to **1 VC per buyer served** (was 100 VC).
