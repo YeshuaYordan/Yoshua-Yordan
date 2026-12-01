@@ -1,4 +1,4 @@
-# City Life Game — Plan (working title)
+# ViceTopia — Game Plan
 
 Status: **planning** — nothing is built yet. Building starts only when the owner says "start".
 Last updated: 2026-12-01
@@ -11,6 +11,7 @@ and buy, use and sell items. The fun comes from players interacting with each ot
 Core loop: **work → earn Cash → buy / sell items → upgrade → earn more**
 
 ## 2. Decided so far
+- Game name: **ViceTopia**
 - Setting: **realistic modern city**
 - Own in-game currency (working name: **Cash**), saved between visits (DataStores)
 - First job to build: **Mart cashier** (player-to-player checkout, see section 4)
@@ -77,7 +78,6 @@ checkout is only "pending" and can be cancelled safely.
 - Robux: game passes, cash packs
 
 ## 7. Still to decide (general)
-- [ ] Game name
 - [ ] Players per server (suggested 20–30)
 - [ ] Platforms: PC only, or mobile too (needs touch buttons)?
 - [ ] Sell anything for Robux at launch?
@@ -85,3 +85,4 @@ checkout is only "pending" and can be cancelled safely.
 ## 8. Decision log
 - 2026-12-01: Realistic city life game; own currency; player cashier ↔ player buyer
   checkout at a mart; nothing moves until buyer pays; disconnect/AFK cases handled as above.
+- 2026-12-01: Game named **ViceTopia**.
