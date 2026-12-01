@@ -17,7 +17,8 @@ Core loop: **work → earn VC → buy / sell items → upgrade → earn more**
 - First job to build: **Mart cashier** (player-to-player checkout, see section 4)
 - Prices are **set by the game**; the cashier only scans
 - Cashier earns **1 VC per buyer served** (changed from 100 VC)
-- Buyer cart holds **max 15 items**; every single item uses 1 slot (2 bread = 2 slots)
+- Buyer cart holds **max 15 items**; every single item uses 1 slot (2 bread = 2 slots); full cart shows "Cart full (15/15)"
+- Groceries have **multiple uses**: eat to fill a **hunger bar**, and use as **ingredients for other jobs** (e.g. a future bakery job)
 - All money and item changes happen **on the server only** — the client only *asks*
 
 ## 3. Currency
@@ -30,7 +31,7 @@ Core loop: **work → earn VC → buy / sell items → upgrade → earn more**
 
 ### Checkout flow
 1. Buyer takes items from shelves → items go into their **cart** (not inventory yet).
-   Cart has **15 slots**; each item unit uses 1 slot (2 bread = 2 slots). A full cart can't take more.
+   Cart has **15 slots**; each item unit uses 1 slot (2 bread = 2 slots). A full cart can't take more and shows **"Cart full (15/15)"**.
 2. Buyer goes to a checkout counter
 3. Cashier (another player) scans each item (price comes from the game, cashier can't change it) → a **receipt screen** both players see
    shows the items and running total
@@ -61,9 +62,16 @@ checkout is only "pending" and can be cancelled safely.
 ### Open questions (to decide)
 - [ ] Self-checkout backup when no cashier is working (slower or a bit pricier)? (**recommended: yes**)
 - [ ] Does the cashier get anything if the buyer leaves mid-checkout? (recommended: no)
-- [ ] What bought items are for: food (hunger bar), resell, or ingredients for other jobs?
 - [ ] Anti-farming: less urgent at 1 VC/buyer, but still check once item prices are set (a buyer could repeat 1-item purchases). Options if needed: minimum purchase, same-buyer cooldown, hourly cap
 - [ ] Item price scale: with cashier pay at 1 VC, how much should groceries cost (so the economy feels balanced)?
+
+## 4b. Hunger and groceries
+- Every player has a **hunger bar** that slowly goes down; eating groceries fills it
+- Groceries can also be **ingredients** for jobs (e.g. bakery: flour + milk + eggs → bread/cake)
+- Open questions:
+  - [ ] What happens when hunger reaches 0? (e.g. walk slower / can't work / slowly lose health)
+  - [ ] How fast does hunger drop? (e.g. full → empty in ~20–30 minutes of play)
+  - [ ] Does hunger save when the player leaves?
 
 ## 5. First version (MVP) scope
 1. 2–3 jobs (Mart cashier first)
@@ -73,7 +81,7 @@ checkout is only "pending" and can be cancelled safely.
 5. Small town map (not a whole city)
 
 ## 6. Later ideas (not in first version)
-- More jobs: delivery driver, chef, miner, police, doctor
+- More jobs: **bakery** (uses groceries as ingredients — likely next job), delivery driver, chef, miner, police, doctor
 - Player-to-player trading (needs two-side confirmation + anti-duplication)
 - Player shops / market with player-set prices
 - Houses to buy and decorate, cars
@@ -91,3 +99,4 @@ checkout is only "pending" and can be cancelled safely.
 - 2026-12-01: Game named **ViceTopia**.
 - 2026-12-01: Currency **ViceCredit (VC)**; prices set by the game, cashier only scans; cashier paid 100 VC per buyer; cart max 15 items, 1 slot per item unit.
 - 2026-12-01: Cashier pay changed to **1 VC per buyer served** (was 100 VC).
+- 2026-12-01: "Cart full (15/15)" message; groceries used for hunger bar and as ingredients for other jobs (bakery idea).
