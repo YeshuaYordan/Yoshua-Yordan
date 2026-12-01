@@ -145,5 +145,4 @@ checkout is only "pending" and can be cancelled safely.
 - 2026-12-01: VC works like dollars; bread = 8 VC.
 - 2026-12-01: VC whole numbers only; hunger 100% → 0% over 4 hours of play time.
 - 2026-12-01: Food refill tied to price; 0% hunger = walk very slowly; hunger saves; cashier pay stays 1 VC/buyer; draft grocery price list; 6 cashier counters, no self-checkout.
-
 - 2026-12-01: Every player has a phone with a JOB app to choose the job for the day.
