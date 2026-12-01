@@ -14,8 +14,8 @@
 | **Earning** | Game passes, cosmetics/skins, developer products |
 
 Players gather in a lobby, join a party room (1–4 players), and get teleported together to a match.
-They defend a lab bunker against waves of zombies: shoot zombies, earn cash, buy ammo and weapons,
-and repair the walls that zombies try to break. Each player picks a role (Engineer, Soldier, Medic, Supplier).
+They stand **on top of a big concrete wall** and shoot the waves of zombies below: earn cash, buy ammo
+and weapons, and repair the wall segments that zombies try to break. Each player picks a role (Engineer, Soldier, Medic, Supplier).
 
 ## 2. Game flow
 
@@ -50,14 +50,33 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 
 ## 3. Walls and barricades (base defense)
 
-- The team's **bunker** is surrounded by **walls/barricades** at doors, windows and vents.
-- Each wall has **HP**, shown with a health bar and visible cracks.
-- Zombies go to the **nearest wall** and attack it instead of always chasing players.
-- When a wall **breaks**, zombies get inside, which is much more dangerous.
+### 3.0 Core idea: fight from on top of the wall ✅ decided
+- The base is protected by a **big concrete wall**. **Players stand on top of the wall** (a walkway
+  along the top) and **shoot zombies below** from above.
+- Zombies come from outside, run to the wall and **attack the wall base** to break through.
+- The wall is split into **segments** (e.g. left / center / right). Each segment has its own **HP**,
+  so players must watch every side.
+- Inside the wall: shop terminals, ammo station and stairs/ladders up to the walkway.
+
+### 3.0.1 Open questions about the wall
+- [ ] Shape: one **straight front wall** (zombies come from one side) or a **ring wall** around the base (zombies from all sides)?
+- [ ] What happens when a segment **breaks**: zombies pour into the inside area, or the game ends when the wall falls?
+- [ ] Can some zombies **climb** the wall or **jump up** onto the walkway?
+- [ ] Can players **fall off** the wall (knockback from big zombies)?
+
+### 3.0.2 Ideas that fit the "shoot from the wall" design
+- **Climber zombie** — climbs up the wall; must be shot before reaching the top.
+- **Spitter** — shoots acid up at players on the walkway.
+- **Brute / Exploder** — main threat to the wall itself.
+- **Wall defenses (Engineer):** mounted turret on the wall, spikes at the wall base, electric fence, oil/fire trap.
+- **Mounted heavy gun** on the wall that any player can use (cash to reload).
+
+- Each wall segment has **HP**, shown with a health bar and visible cracks.
+- When a segment **breaks**, the base is in danger (see open question above).
 - Walls can be **repaired** any time (hold E) and **upgraded** with cash.
 
 ### 3.1 Repairing
-- Walk to a damaged wall → **hold E** (or tap button on mobile) → progress bar → wall gains HP.
+- Stand at a damaged wall segment (on the walkway above it, or a repair panel) → **hold E** (or tap button on mobile) → progress bar → wall gains HP.
 - Repairing gives **cash**, so the Engineer can earn without many kills.
 - Repairing is **slower or blocked while taking damage**, so teammates must cover the repairer.
 - **Everyone can repair**, but the Engineer is much faster and is the only one who can upgrade.
@@ -94,6 +113,7 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 | **Spitter** | Throws acid from range | Can hit players behind walls |
 | **Exploder** | Runs in and explodes | Blows a big hole in a wall |
 | **Crawler** | Small, quick | Goes through **vents**, skipping walls |
+| **Climber** *(new idea)* | Climbs up the wall | Reaches players on the walkway if not shot |
 | **Boss** (every 5 waves) | Big lab mutant, special attacks | Breaks a whole wall section |
 
 ## 6. Weapons and in-match shop
