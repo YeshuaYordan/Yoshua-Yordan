@@ -128,9 +128,42 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 
 ### 3.3 Turrets ✅
 - **2 turrets are already on the wall**: one on the **left edge**, one on the **right edge**.
-- They **can't be used directly** — they need something first to activate them. *(Open question: what?)*
+- They **can't be used directly** — they need **power from a generator** first ✅ (see 3.4).
 - Turrets use **special turret ammo**, bought in the **armory**.
 - **Only the Engineer can reload** the turrets.
+
+### 3.4 Generator ✅
+The turrets only work after the **generator is fixed**.
+
+**Fixing rules**
+- Fixing takes a long time: **10 minutes** for 1 player (normal role).
+- While fixing, the player is **locked in**: they **can't shoot, move or do anything else**. Teammates must protect them.
+- **If everyone stops fixing, progress slowly goes back** — 1 minute of progress lost for every 1 minute nobody is fixing.
+  - Example: 1 player fixes for 2 min → 8 min left. They leave for 1 min → back to 9 min left.
+- **More players fixing = faster.** Each extra player takes **2 minutes off** the total time.
+- The **Engineer** fixes the generator much faster.
+
+**Total fix time (from 0%)**
+
+| Who is fixing | Total time |
+|---|---|
+| 1 player | 10 min |
+| 2 players | 8 min |
+| 3 players | 6 min |
+| 4 players | 4 min (following the same rule) |
+| 1 Engineer | 5 min |
+| 2 players with an Engineer | 3 min *(to confirm: Engineer + 1 other, or 2 Engineers?)* |
+
+**How it works in code (simple idea):** the generator has a progress bar from 0% to 100%. Every second, progress
+goes up by `100% ÷ (total time for the current group of fixers)`. When nobody is fixing, progress goes down at the
+1-player speed (10% per minute).
+
+**Open questions**
+- [ ] "2 players = 3 min with Engineer": is that Engineer + 1 normal player, or 2 Engineers?
+- [ ] Times for 3–4 players when an Engineer is among them (e.g. 3 → 1 min?), and for 2+ Engineers.
+- [ ] Once fixed, does the generator **stay on forever**, or can zombies/boss **break it** again?
+- [ ] Where is the generator: inside the yard, on the wall, or **outside** the wall (risky)?
+- [ ] Does progress carry over between waves (yes, unless decided otherwise)?
 
 ## 4. Roles
 
@@ -146,7 +179,8 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 ### 4.2 Open questions about skills
 - [x] Soldier: plain, no bonus ✅
 - [x] Turrets: 2 fixed on the wall (left + right edge), special ammo from the armory, only Engineer reloads ✅
-- [ ] Turrets: what is needed first to make them usable? Who shoots them — automatic, or a player sits in them?
+- [x] Turrets need power from the generator ✅ (3.4)
+- [ ] Turrets: automatic, or a player sits in them and aims?
 - [x] Medic: heals self and teammates, cooldown after each heal ✅
 - [ ] Medic: how much HP per heal, and how long is the cooldown? (Suggestion: 30 HP, 8 s cooldown)
 - [x] Supplier: can buy for teammates ✅
