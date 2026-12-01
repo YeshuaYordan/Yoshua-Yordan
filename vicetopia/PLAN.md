@@ -16,7 +16,7 @@ Core loop: **work → earn VC → buy / sell items → upgrade → earn more**
 - In-game currency: **ViceCredit (VC)**, saved between visits (DataStores)
 - First job to build: **Mart cashier** (player-to-player checkout, see section 4)
 - Prices are **set by the game**; the cashier only scans
-- VCier earns **100 VC per buyer served**
+- Cashier earns **100 VC per buyer served**
 - Buyer cart holds **max 15 items**; every single item uses 1 slot (2 bread = 2 slots)
 - All money and item changes happen **on the server only** — the client only *asks*
 
@@ -32,9 +32,9 @@ Core loop: **work → earn VC → buy / sell items → upgrade → earn more**
 1. Buyer takes items from shelves → items go into their **cart** (not inventory yet).
    Cart has **15 slots**; each item unit uses 1 slot (2 bread = 2 slots). A full cart can't take more.
 2. Buyer goes to a checkout counter
-3. VCier (another player) scans each item (price comes from the game, cashier can't change it) → a **receipt screen** both players see
+3. Cashier (another player) scans each item (price comes from the game, cashier can't change it) → a **receipt screen** both players see
    shows the items and running total
-4. VCier presses **Finish** → buyer gets popup: "Pay $X? [Pay] [Cancel]"
+4. Cashier presses **Finish** → buyer gets popup: "Pay X VC? [Pay] [Cancel]"
 5. Buyer presses Pay → server, in **one step**:
    - checks buyer has enough VC
    - removes VC from buyer
@@ -50,11 +50,11 @@ checkout is only "pending" and can be cancelled safely.
 ### Edge cases
 | Situation | What happens |
 |---|---|
-| VCier leaves/disconnects before payment | Checkout cancelled; buyer keeps basket and VC; message "Your cashier left — use another counter or self-checkout"; counter freed |
-| VCier leaves right after payment | Sale already complete; if cashier's wage save failed, save it when they rejoin |
+| Cashier leaves/disconnects before payment | Checkout cancelled; buyer keeps cart and VC; message "Your cashier left — use another counter or self-checkout"; counter freed |
+| Cashier leaves right after payment | Sale already complete; if cashier's wage save failed, save it when they rejoin |
 | Buyer leaves mid-checkout | Checkout cancelled, nothing charged, counter freed |
 | Buyer never presses Pay | Pay popup times out (~30 s) → checkout cancelled |
-| Buyer doesn't have enough VC | "Not enough cash"; cashier can remove items |
+| Buyer doesn't have enough VC | "Not enough VC"; cashier can remove items |
 | AFK cashier | No scan for ~60 s with a waiting customer → customer can "Leave line"; a few minutes idle → cashier auto taken off shift |
 | Server crash during payment | Payment is one server step, so no paying without items and no item duplication |
 
