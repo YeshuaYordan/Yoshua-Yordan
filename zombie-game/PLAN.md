@@ -309,15 +309,69 @@ All weapons are bought in the **armory** with in-match cash (Supplier pays 50%).
   price per level).
 - **First person** with hands and gun visible; aim down sights with right-click / aim button on mobile.
 
-### 6.3 Open questions about weapons
+### 6.3 Armory prices — SUGGESTION (not confirmed yet)
+
+Everything below is bought with in-match cash. **Supplier pays 50%** of every price.
+
+**Ammo** (full refill of reserve ammo for that gun)
+
+| Gun | Full refill |
+|---|---|
+| Pistol | Free (unlimited) |
+| SMG | $100 |
+| Shotgun | $150 |
+| Assault Rifle | $240 |
+| Marksman Rifle | $300 |
+| LMG | $500 |
+| Grenade Launcher | $600 |
+| Laser Rifle | $800 |
+| **Turret ammo** (200 rounds, only Engineer can load) | $300 |
+
+**Healing**
+
+| Item | Heals | Time to use | Price | Max carried |
+|---|---|---|---|---|
+| Bandage | 25 HP | 3 s | $50 | 5 |
+| Medkit | 75 HP | 5 s | $150 | 2 |
+
+**Armor and health** (lasts the whole match)
+
+| Item | Effect | Price |
+|---|---|---|
+| Light vest | 50 armor (takes damage before HP) | $400 |
+| Heavy vest | 100 armor | $900 |
+| Armor refill | Refills your vest | 50% of the vest price |
+| Max HP upgrade | +25 max HP (buy up to 2 times) | $1,000 each |
+
+**Wall, door and fence**
+
+| Item | Price |
+|---|---|
+| Repairing walls / door / fence / generator | **Free** — and repairing **gives** a little cash ($1 per 10 HP repaired) |
+| Wall segment → Lv 2 Metal (250 HP) | $300 |
+| Wall segment → Lv 3 Steel (500 HP) | $800 |
+| Wall segment → Lv 4 Laser (800 HP) | $1,500 |
+| Safe house door upgrade (+50% HP, 2 levels) | $500 / $1,000 |
+
+**Weapon upgrades:** 3 levels, each costs 50% of the gun's price (confirmed in 6.2).
+
+**Extra idea (optional):** Frag grenade — 100 splash damage, $150, carry max 3.
+
+**Open questions about the armory**
+- [ ] Use these prices, or change some?
+- [ ] Add frag grenades?
+- [ ] Is the armory in one place (the yard), or are there also small terminals on the wall walkway?
+
+### 6.4 Open questions about weapons
 - [x] Weapons and numbers confirmed ✅
 - [x] Slots: Pistol + 1 primary (2nd primary with game pass) ✅
 - [x] Cash is **personal** ✅ — you get cash for your own kills, so the best killer earns the most.
   **Helping teammates is important:** players with more cash buy items for others and give them with the
   drop item system.
 - [x] No melee — the unlimited-ammo pistol is enough ✅
-- [ ] Can players also **give cash directly** to a teammate, or only buy items and drop them?
-- [ ] Should **assists** give cash (e.g. you damaged a zombie but a teammate killed it)?
+- [x] Players can **drop cash** for teammates, as well as items ✅
+- [x] **Assists give cash** ✅ — suggestion: **half the kill reward** for players who did a lot of damage
+  (e.g. 25%+ of the zombie's HP) but didn't get the kill.
 
 ## 7. Currencies
 
