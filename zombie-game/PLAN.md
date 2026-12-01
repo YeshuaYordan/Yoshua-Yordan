@@ -284,6 +284,37 @@ Reference: **player HP = 100**. Roblox normal walk speed = 16. Wall segment HP =
 - **Upgrades** — damage, magazine size, armor, health.
 - **Turret ammo** (special) — only the Engineer can load it into the turrets.
 
+### 6.1 Weapon list — SUGGESTION (not confirmed yet)
+
+All weapons are bought in the **armory** with in-match cash (Supplier pays 50%). Ammo is bought separately (section C, later).
+**Headshots do 2x damage.** Reference: Walker = 100 HP at wave 1, ~190 HP at wave 10.
+
+| Weapon | Price | Damage | Fire rate | Magazine | Reserve ammo | Reload | Notes |
+|---|---|---|---|---|---|---|---|
+| **Pistol** | Free | 20 | 3 / s | 12 | Unlimited | 1.5 s | Starter, always owned |
+| **SMG** | $500 | 15 | 10 / s | 30 | 120 | 2 s | Cheap, fast, weak at range |
+| **Shotgun** | $750 | 8 pellets × 12 | 1.2 / s | 6 | 36 | 0.5 s per shell | Great for Climbers on the walkway and after a breach |
+| **Assault Rifle** | $1,200 | 30 | 8 / s | 30 | 180 | 2.2 s | All-round main gun |
+| **Marksman Rifle** | $1,500 | 150 | 1 / s | 5 | 40 | 2.5 s | **Pierces** up to 3 zombies in a line — strong from the wall |
+| **LMG** | $2,500 | 28 | 12 / s | 100 | 300 | 4.5 s | Holds the wall against big groups |
+| **Grenade Launcher** | $3,000 | 120 splash (radius 8) | 1 / s | 4 | 16 | 3 s | Groups, Brutes at the wall base. No self-damage |
+| **Laser Rifle** | $4,000 | 25 | 15 / s (beam) | 60 energy | 240 | 3 s | Sci-fi top gun, very high damage per second |
+
+**Turret (on the wall, needs generator power):** 40 damage, 10 shots/s, 200 rounds per load of turret ammo.
+
+### 6.2 Weapon rules — SUGGESTION
+- **Slots:** Pistol + **1 primary weapon**. The "Extra weapon slot" game pass gives a **2nd primary**.
+- Buying a new primary when your slot is full **drops** the old one (drop item system — a teammate can take it).
+- **Weapon upgrades** at the armory: 3 levels, each **+20% damage** and **+20% magazine** (price: 50% of the gun's
+  price per level).
+- **First person** with hands and gun visible; aim down sights with right-click / aim button on mobile.
+
+### 6.3 Open questions about weapons
+- [ ] Use these weapons and numbers, or change some?
+- [ ] Slots: Pistol + 1 primary (2nd primary with game pass) — okay?
+- [ ] Is cash **personal** (you get cash for your own kills) or **shared** by the team?
+- [ ] Any **melee** weapon (knife/bat) for when ammo runs out, or is the unlimited pistol enough?
+
 ## 7. Currencies
 
 | Currency | Earned from | Spent on | Saved? |
