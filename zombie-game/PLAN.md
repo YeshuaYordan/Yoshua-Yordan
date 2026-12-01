@@ -42,7 +42,8 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 1. **Role select** at the start (see section 4).
 2. **Wave starts** — zombies come from the **front** and attack the wall. If they break through, they hunt the players inside.
 3. Kill zombies and repair walls to earn **cash**.
-4. **Break between waves (20–30 s)** — buy ammo, weapons, upgrades, and repair or upgrade walls.
+4. **Break between waves (cooldown, 20–30 s)** — repair the walls, buy ammo, bandages, weapons and upgrades, get back on the wall.
+   If the wall broke, zombies inside must be killed (or survived in the safe house) before the wave ends.
 5. Each wave: more zombies, faster/stronger, new types. **Boss wave every 5 waves.**
 6. **Downed and revive:** at 0 HP a player is downed; a teammate holds **E** for a few seconds to revive.
    After 30 s without a revive, the player dies.
@@ -67,9 +68,30 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - Suggestion for later (not decided): from a certain wave or on boss waves, a few zombies could
   come around to the **sides**, so players can't stand only at the front.
 
-### 3.0.2 Open questions about the wall
-- [ ] Can some zombies **climb** the wall or **jump up** onto the walkway?
-- [ ] Can players **fall off** the wall (knockback from big zombies)?
+- ✅ **Climber zombie:** a special zombie type that **climbs up the wall** to reach players on the walkway.
+- ✅ **No falling:** players **cannot fall off** the wall (railing / invisible barrier on the outer edge).
+- ✅ **Stairs at the back of the wall** lead down into the base yard, where players buy ammo, bandages, etc.
+
+### 3.0.2 Base layout (inside the wall)
+```
+                 FRONT  (zombies come from here)
+   ┌──────────────[ wall walkway ]──────────────┐
+   │                                            │
+   │   [Shop: ammo / bandages / weapons]        │
+ wall          ┌──────────────┐               wall
+   │           │  SAFE HOUSE  │  (last hope)    │
+   │           └──────────────┘                 │
+   │      stairs ▲                ▲ stairs      │
+   └────────────────────────────────────────────┘
+                     BACK
+```
+- **Yard:** open area with shop terminals (ammo, bandages, weapons, upgrades) and stairs up to the walkway.
+- **Safe house ✅ (last hope):** a small building inside the base. When the wall breaks, or when players
+  feel they can't handle the wave, they **run into the safe house** and try to **survive until the wave ends**.
+  - Idea (not decided): it has a strong door/windows with HP that zombies attack; players shoot out
+    through windows; the Engineer can repair the door.
+- **Wave cooldown ✅:** after every wave there is a **break** where players **repair the walls**, restock,
+  and return to the walkway.
 
 ### 3.0.3 Ideas that fit the "shoot from the wall" design
 - **Climber zombie** — climbs up the wall; must be shot before reaching the top.
@@ -120,14 +142,15 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 | **Spitter** | Throws acid from range | Can hit players behind walls |
 | **Exploder** | Runs in and explodes | Blows a big hole in a wall |
 | **Crawler** | Small, quick | Goes through **vents**, skipping walls |
-| **Climber** *(new idea)* | Climbs up the wall | Reaches players on the walkway if not shot |
+| **Climber** ✅ | Climbs up the wall | Reaches players on the walkway if not shot |
 | **Boss** (every 5 waves) | Big lab mutant, special attacks | Breaks a whole wall section |
 
 ## 6. Weapons and in-match shop
 
 - **Pistol** — free starter, unlimited reserve ammo, slow reload.
 - **SMG, Shotgun, Rifle, Laser gun** — bought at wall terminals with cash.
-- **Ammo stations** — buy refills.
+- **Ammo stations** — buy refills (in the yard, down the stairs).
+- **Bandages / medkits** — heal yourself (bandage = small heal, medkit = big heal).
 - **Upgrades** — damage, magazine size, armor, health.
 - **Turret** (Engineer), **health station** (Medic), **ammo crate** (Supplier).
 
