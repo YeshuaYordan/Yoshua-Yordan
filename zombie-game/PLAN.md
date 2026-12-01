@@ -104,18 +104,18 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - **Climber zombie** — climbs up the wall; must be shot before reaching the top.
 - **Spitter** — shoots acid up at players on the walkway.
 - **Brute / Exploder** — main threat to the wall itself.
-- **Wall defenses (Engineer):** mounted turret on the wall, spikes at the wall base, electric fence, oil/fire trap.
-- **Mounted heavy gun** on the wall that any player can use (cash to reload).
+- Extra wall defense ideas (not decided): spikes at the wall base, electric fence, oil/fire trap.
+- Turrets: see 3.3.
 
 - Each wall segment has **HP**, shown with a health bar and visible cracks.
 - When a segment **breaks**, zombies get inside and hunt the players (see 3.0.1).
-- Walls can be **repaired** any time (hold E) and **upgraded** with cash.
+- Walls can be **repaired** any time (hold E) and **upgraded** with cash — by **every role** ✅.
 
 ### 3.1 Repairing
 - Stand at a damaged wall segment (on the walkway above it, or a repair panel) → **hold E** (or tap button on mobile) → progress bar → wall gains HP.
 - Repairing gives **cash**, so the Engineer can earn without many kills.
 - Repairing is **slower or blocked while taking damage**, so teammates must cover the repairer.
-- **Everyone can repair**, but the Engineer repairs **2x faster**. *(Who can upgrade walls: not decided.)*
+- ✅ **Every role can repair and upgrade walls.** The **Engineer does both 60% faster**.
 
 ### 3.2 Wall upgrade levels (in-match cash)
 
@@ -126,27 +126,39 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 | 3 | Reinforced steel | 500 | Slows zombies |
 | 4 | Laser barrier | 800 | Damages zombies touching it |
 
+### 3.3 Turrets ✅
+- **2 turrets are already on the wall**: one on the **left edge**, one on the **right edge**.
+- They **can't be used directly** — they need something first to activate them. *(Open question: what?)*
+- Turrets use **special turret ammo**, bought in the **armory**.
+- **Only the Engineer can reload** the turrets.
+
 ## 4. Roles
 
 ### 4.1 Role skills ✅ decided
 
 | Role | Price | Skill |
 |---|---|---|
-| 🔫 **Soldier** | Free | **No skill** — the basic starting role |
-| 🔧 **Engineer** | Gems | **Fixes things 2x faster** (walls, safe house door) and can **reload turrets** |
-| 💉 **Medic** | Gems | **Heals players without bandages, unlimited** |
-| 📦 **Supplier** | Gems | **Buys everything in the armory 50% cheaper** |
+| 🔫 **Soldier** | Free | **No skill** — plain, the first and lowest tier ✅ |
+| 🔧 **Engineer** | Gems | **Repairs and upgrades 60% faster** (walls, safe house door) and is the **only role that can reload turrets** |
+| 💉 **Medic** | Gems | **Heals without bandages, unlimited** — can heal **themself and teammates**, with a **cooldown** after each heal |
+| 📦 **Supplier** | Gems | **Buys everything in the armory 50% cheaper**, and can **buy items for teammates** (given through the drop item system) |
 
 ### 4.2 Open questions about skills
-- [ ] Soldier: truly nothing, or a small passive bonus so the free role still feels good?
-- [ ] Engineer: where do turrets come from — bought in the armory, or already placed on the wall?
-  Can other roles use turrets (only Engineer reloads them)?
-- [ ] Medic: can the Medic heal **themself**, and is there a **heal speed / cooldown** so it isn't too strong?
-- [ ] Supplier: can the Supplier **buy items for teammates** at the 50% price (team helper), or only for themself?
+- [x] Soldier: plain, no bonus ✅
+- [x] Turrets: 2 fixed on the wall (left + right edge), special ammo from the armory, only Engineer reloads ✅
+- [ ] Turrets: what is needed first to make them usable? Who shoots them — automatic, or a player sits in them?
+- [x] Medic: heals self and teammates, cooldown after each heal ✅
+- [ ] Medic: how much HP per heal, and how long is the cooldown? (Suggestion: 30 HP, 8 s cooldown)
+- [x] Supplier: can buy for teammates ✅
 - [ ] Are there **weaknesses** for the paid roles (e.g. less HP), or only bonuses?
 
-*(Old first-draft ideas, replaced by the table above: Engineer 3x repair + wall upgrades only; Soldier more damage;
-Medic health station; Supplier ammo crates + extra cash.)*
+### 4.3 Drop item system ✅
+- Players can **drop items** (ammo, bandages, weapons, etc.) on the ground for teammates to pick up.
+- This is how the **Supplier** gives cheap items to the team.
+- *Open questions:* can any player drop anything? Do dropped items disappear after some time?
+  Do zombies drop items when killed?
+
+
 
 - ✅ **Players pick their role in the lobby** and can change it there any time. It's their own decision.
 - ✅ **Same role allowed:** several players in one team can pick the same role (e.g. 4 Soldiers).
@@ -175,7 +187,7 @@ Medic health station; Supplier ammo crates + extra cash.)*
 - **Ammo stations** — buy refills (in the yard, down the stairs).
 - **Bandages / medkits** — heal yourself (bandage = small heal, medkit = big heal).
 - **Upgrades** — damage, magazine size, armor, health.
-- **Turrets** on the wall — only the Engineer can reload them.
+- **Turret ammo** (special) — only the Engineer can load it into the turrets.
 
 ## 7. Currencies
 
