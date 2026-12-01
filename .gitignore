@@ -1,0 +1,17 @@
+# Godot 4 generated files
+.godot/
+/android/
+*.tmp
+export_presets.cfg.bak
+build/
+/play-release/
+
+# signing secrets
+*.jks
+*.keystore
+app-android/keystore.properties
+app-android/local.properties
+app-android/UPLOAD_KEY_README.txt
+
+# third-party skill (proprietary license, not redistributed)
+.claude/skills/style-genie/
