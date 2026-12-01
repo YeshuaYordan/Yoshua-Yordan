@@ -566,9 +566,30 @@ and avoids Roblox's extra rules for paid random items).
 - [x] Emotes ✅
 - [x] Keep **all** game passes and developer products from the table above ✅
 
-### 8.2 Still to define
-- [ ] Robux prices for each game pass and developer product
-- [ ] What exactly is in the "Engineer Pro kit" and "start with a better gun" passes
+### 8.2 Robux prices — SUGGESTION (not confirmed yet)
+
+**Game passes (one-time)**
+
+| Pass | What it does | Price |
+|---|---|---|
+| VIP | +20% coins, VIP name tag, VIP chat color | 299 R$ |
+| 2x Coins | Doubles coins after every match | 399 R$ |
+| Extra Weapon Slot | Carry a 2nd primary weapon | 249 R$ |
+| Better Start | Start every match with an **SMG** instead of only the pistol | 199 R$ |
+| Engineer Pro Kit | Engineer only: exclusive Engineer outfit + 1 free turret ammo load per match | 149 R$ |
+| Unlock All Roles | Unlocks Engineer, Medic and Supplier at once (cheaper than buying 1,200 gems) | 349 R$ |
+
+**Developer products (can buy again)**
+
+| Product | What it does | Price |
+|---|---|---|
+| Gem packs | See 7.1 | 49–799 R$ |
+| Coin packs | 1,000 / 5,000 / 12,000 coins | 29 / 99 / 199 R$ |
+| Self-Revive | Get up by yourself when downed (once) | 25 R$ |
+| Team Ammo Crate | Full ammo refill for the whole team | 39 R$ |
+| Emergency Shield | Instantly repairs all walls (once per match) | 49 R$ |
+
+- [ ] Use these prices and pass contents?
 
 Cash-out note: Roblox pays real money only through **DevEx** (minimum earned Robux applies).
 Selling Robux to other players for real money is **against Roblox rules** and risks a ban — don't do it.
