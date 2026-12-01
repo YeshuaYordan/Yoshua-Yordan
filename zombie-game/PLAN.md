@@ -278,6 +278,52 @@ Reference: **player HP = 100**. Roblox normal walk speed = 16. Wall segment HP =
 - [x] Crawler removed ✅
 - [x] Zombies sometimes attack the side walls ✅
 
+### 5.5 Bosses — SUGGESTION (not confirmed yet)
+
+Idea: **"The Triad"** — three lab bosses that fit the game name *Triad District*. They take turns on boss waves:
+
+| Boss wave | Boss |
+|---|---|
+| Wave 5 | **The Abomination** |
+| Wave 10 | **Hive Mother** |
+| Wave 15 | **Specimen X** |
+| Wave 20, 25, 30… | The Triad repeats in the same order, stronger each time |
+
+**Boss HP:** 3,000 at wave 5, **+1,000 every boss wave** (confirmed in 5.1). Damage scales like other zombies.
+
+#### 1. The Abomination (wave 5) — the wall breaker
+A huge mutant made of failed experiments. Slow but hits the wall extremely hard.
+- **Ground Slam:** hits the wall base → **200 damage to that wall segment**; players standing above it take
+  20 damage and their screen shakes.
+- **Debris Throw:** throws a chunk of concrete at a player on the walkway → 30 damage.
+- **Enrage (below 30% HP):** moves 50% faster.
+- **Weak spot:** the glowing tumor on its back → 2x damage.
+
+#### 2. Hive Mother (wave 10) — the spawner
+A bloated creature covered in egg sacs.
+- **Spawn Brood:** every 15 s, bursts out 4 Runners.
+- **Acid Rain:** fires acid into the air that lands on the walkway → damage zone for 5 s (12 damage per second).
+- **Weak spots:** 4 egg sacs that take 3x damage. Each sac destroyed = fewer Runners spawned.
+
+#### 3. Specimen X (wave 15) — the armored hunter
+A tall armored test subject that escaped containment.
+- **Armor plates:** takes only 50% damage until its plates are shot off (Marksman / Grenade Launcher are best).
+- **Charge:** runs at the **generator fence** and breaks through it.
+- **EMP Roar:** turns off the **generator and turrets for 10 s**.
+- **Climb:** can climb the wall like a Climber when below 50% HP.
+
+#### Boss wave rules
+- Boss waves have the boss **plus 50% of the normal zombie count**.
+- A **big boss HP bar** shows at the top of everyone's screen, with the boss name.
+- **Boss music** and a warning siren when the boss wave starts.
+- **Reward:** every player still alive gets **$500 cash + 20 gems** when the boss dies (on top of the normal
+  5 gems for the wave).
+
+#### Open questions about bosses
+- [ ] Use "The Triad" idea (3 bosses that rotate), or one boss only?
+- [ ] Use these boss attacks, or change some?
+- [ ] Boss reward: $500 + 20 gems for every alive player — okay?
+
 ## 6. Weapons and in-match shop
 
 - **Pistol** — free starter, unlimited reserve ammo, slow reload.
