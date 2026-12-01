@@ -93,6 +93,20 @@ checkout is only "pending" and can be cancelled safely.
 - [ ] Does the cashier get anything if the buyer leaves mid-checkout? (recommended: no)
 - [ ] Anti-farming: less urgent at 1 VC/buyer, but still check once item prices are set (a buyer could repeat 1-item purchases). Options if needed: minimum purchase, same-buyer cooldown, hourly cap
 
+## 4a. Mart building and interior
+- The city map shows the **mart building outside**
+- Player clicks / touches the **door** → is moved to the **mart interior**
+- Leaving (exit door) → back to the city, in front of the mart
+- How (recommended, waiting for owner's OK): the interior is built **in the same place/server**,
+  hidden far away from the city (or underground). The door instantly moves the player there.
+  - Same server → cashiers and buyers are always together, no loading screen,
+    cart/VC don't need to be transferred, nothing lost on disconnect
+  - Not chosen: a **separate Roblox place** for the interior (TeleportService) → loading screen
+    every time, players split across different servers, cashier may not be in the same mart server
+    as the buyer, data must be saved/loaded on every trip
+- [ ] Can buyers leave the mart with unpaid items in the cart? (recommended: no — exit door
+      is blocked/asks to put items back or pay first)
+
 ## 4b. Hunger and groceries
 - Every player has a **hunger bar** from **100% to 0%**; eating groceries fills it
 - Drops from 100% to 0% in **4 hours of play time** (about 1% every 2.4 minutes, 25% per hour)
@@ -146,3 +160,4 @@ checkout is only "pending" and can be cancelled safely.
 - 2026-12-01: VC whole numbers only; hunger 100% → 0% over 4 hours of play time.
 - 2026-12-01: Food refill tied to price; 0% hunger = walk very slowly; hunger saves; cashier pay stays 1 VC/buyer; draft grocery price list; 6 cashier counters, no self-checkout.
 - 2026-12-01: Every player has a phone with a JOB app to choose the job for the day.
+- 2026-12-01: Mart shown outside in the city; door moves player to the mart interior and back (same server recommended).
