@@ -520,13 +520,13 @@ Everything below is bought with in-match cash. **Supplier pays 50%** of every pr
 
 Keep it **fair** — sell convenience and looks, not "win buttons".
 
-| Type | Examples |
+| Type | Examples ✅ all kept |
 |---|---|
 | **Game passes** (one-time) | VIP (bonus coins + name tag), 2x Coins, extra weapon slot, start with better gun, Engineer Pro kit, unlock all roles early |
 | **Cosmetics** | Suits, role outfits, weapon skins, bullet trails, kill effects, turret skins, wall skins (neon/gold) |
 | **Developer products** (repeatable) | **Gem packs** ✅, self-revive, coin packs, team ammo crate, Emergency Shield (instantly repair all walls, once per match) |
 
-### 8.1 Cosmetics — SUGGESTION (not confirmed yet)
+### 8.1 Cosmetics ✅ confirmed
 
 Cosmetics only change **looks** — never stats. Bought **directly** (no random loot boxes: simpler, fairer,
 and avoids Roblox's extra rules for paid random items).
@@ -561,11 +561,14 @@ and avoids Roblox's extra rules for paid random items).
 - **Earned-only items:** e.g. "Triad Slayer" title for killing all 3 bosses, special skin for reaching wave 30.
 
 **Open questions about cosmetics**
-- [ ] Use these rarities, prices and categories?
-- [ ] Daily rotating shop — yes or no?
-- [ ] Emotes — yes or no?
-- [ ] Which of the old game-pass/product ideas to keep? (VIP, 2x Coins, extra weapon slot, start with a better
-      gun, Engineer Pro kit, unlock all roles, self-revive, coin packs, team ammo crate, Emergency Shield)
+- [x] Rarities, prices and categories confirmed ✅
+- [x] Daily rotating shop ✅
+- [x] Emotes ✅
+- [x] Keep **all** game passes and developer products from the table above ✅
+
+### 8.2 Still to define
+- [ ] Robux prices for each game pass and developer product
+- [ ] What exactly is in the "Engineer Pro kit" and "start with a better gun" passes
 
 Cash-out note: Roblox pays real money only through **DevEx** (minimum earned Robux applies).
 Selling Robux to other players for real money is **against Roblox rules** and risks a ban — don't do it.
