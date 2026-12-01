@@ -284,7 +284,7 @@ Reference: **player HP = 100**. Roblox normal walk speed = 16. Wall segment HP =
 - **Upgrades** — damage, magazine size, armor, health.
 - **Turret ammo** (special) — only the Engineer can load it into the turrets.
 
-### 6.1 Weapon list — SUGGESTION (not confirmed yet)
+### 6.1 Weapon list ✅ confirmed
 
 All weapons are bought in the **armory** with in-match cash (Supplier pays 50%). Ammo is bought separately (section C, later).
 **Headshots do 2x damage.** Reference: Walker = 100 HP at wave 1, ~190 HP at wave 10.
@@ -302,7 +302,7 @@ All weapons are bought in the **armory** with in-match cash (Supplier pays 50%).
 
 **Turret (on the wall, needs generator power):** 40 damage, 10 shots/s, 200 rounds per load of turret ammo.
 
-### 6.2 Weapon rules — SUGGESTION
+### 6.2 Weapon rules ✅ confirmed
 - **Slots:** Pistol + **1 primary weapon**. The "Extra weapon slot" game pass gives a **2nd primary**.
 - Buying a new primary when your slot is full **drops** the old one (drop item system — a teammate can take it).
 - **Weapon upgrades** at the armory: 3 levels, each **+20% damage** and **+20% magazine** (price: 50% of the gun's
@@ -310,16 +310,20 @@ All weapons are bought in the **armory** with in-match cash (Supplier pays 50%).
 - **First person** with hands and gun visible; aim down sights with right-click / aim button on mobile.
 
 ### 6.3 Open questions about weapons
-- [ ] Use these weapons and numbers, or change some?
-- [ ] Slots: Pistol + 1 primary (2nd primary with game pass) — okay?
-- [ ] Is cash **personal** (you get cash for your own kills) or **shared** by the team?
-- [ ] Any **melee** weapon (knife/bat) for when ammo runs out, or is the unlimited pistol enough?
+- [x] Weapons and numbers confirmed ✅
+- [x] Slots: Pistol + 1 primary (2nd primary with game pass) ✅
+- [x] Cash is **personal** ✅ — you get cash for your own kills, so the best killer earns the most.
+  **Helping teammates is important:** players with more cash buy items for others and give them with the
+  drop item system.
+- [x] No melee — the unlimited-ammo pistol is enough ✅
+- [ ] Can players also **give cash directly** to a teammate, or only buy items and drop them?
+- [ ] Should **assists** give cash (e.g. you damaged a zombie but a teammate killed it)?
 
 ## 7. Currencies
 
 | Currency | Earned from | Spent on | Saved? |
 |---|---|---|---|
-| **Cash** (in-match) | Killing zombies, repairing walls, clearing waves | Ammo, weapons, upgrades, wall upgrades | ❌ Resets every match |
+| **Cash** (in-match, **personal** ✅) | Your own kills, repairing, clearing waves | Ammo, weapons, upgrades, wall upgrades | ❌ Resets every match |
 | **Coins** (permanent) | Match rewards (based on waves survived) | Skins, role levels, permanent unlocks | ✅ Saved (DataStore) |
 | **Gems** ✅ (premium) | Bought with **Robux**, and **5 gems for each wave survived** ✅ | **Roles**, premium items | ✅ Saved (DataStore) |
 
