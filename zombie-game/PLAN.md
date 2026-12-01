@@ -37,6 +37,59 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - Lobby also has: **role select** (pick or change your role), **role shop** (buy roles with gems),
   **cosmetic shop**, **leaderboard** (best wave), **daily rewards**.
 
+### 2.1.1 Lobby details — SUGGESTION (not confirmed yet)
+
+**Layout** — a sci-fi lab hall, "Triad District Evacuation Center":
+```
+ ┌───────────────────────────────────────────────────┐
+ │  [Leaderboards]        SPAWN          [Daily reward]│
+ │                                                     │
+ │  [Role terminal]                  [Cosmetic shop]   │
+ │  (select + buy roles)             (coins / Robux)   │
+ │                                                     │
+ │   ┌────┐  ┌────┐  ┌────┐  ┌────┐  ┌────┐  ┌────┐    │
+ │   │ E1 │  │ E2 │  │ E3 │  │ E4 │  │ E5 │  │ E6 │    │
+ │   └────┘  └────┘  └────┘  └────┘  └────┘  └────┘    │
+ │            ELEVATORS (party rooms, 1–4 players)     │
+ └───────────────────────────────────────────────────┘
+```
+- **6 elevators** (party rooms) along one wall. Each shows players (e.g. 2/4) and the countdown above the door.
+- **Solo play:** walk into an empty elevator alone → after the countdown you play solo.
+- **Role terminal:** pick/change your role; locked roles show their gem price and a Buy button.
+- **Cosmetic shop:** skins and effects (section F, later).
+- **Your stats panel** (in the menu): best wave, total kills, bosses killed, matches played.
+
+**Leaderboards** (big screens on the wall, updated every few minutes)
+
+| Board | Shows |
+|---|---|
+| Best wave | Highest wave reached (all time) |
+| Total kills | Most zombies killed (all time) |
+| Bosses killed | Most Triad bosses defeated |
+
+**Daily rewards** (7-day streak, server time; missing a day resets to Day 1)
+
+| Day | Reward |
+|---|---|
+| 1 | 100 coins |
+| 2 | 150 coins |
+| 3 | 10 gems |
+| 4 | 200 coins |
+| 5 | 15 gems |
+| 6 | 300 coins |
+| 7 | 50 gems + a special cosmetic (first time only) |
+
+**Coins after a match** (needed — not defined before)
+- **20 coins per wave survived** + **1 coin per kill** + **50 coins per boss killed**.
+- Example: reach wave 10 with 120 kills and 1 boss → 200 + 120 + 50 = **370 coins**.
+- Game pass **2x Coins** doubles this.
+
+**Open questions about the lobby**
+- [ ] Use this layout, leaderboards, daily rewards and coin formula?
+- [ ] Can a party **lock** its elevator so only friends can join (e.g. a "Private" button)?
+- [ ] Add a short **tutorial** for new players (first match explains wall, armory, generator)?
+- [ ] Should the lobby have something fun to do while waiting (e.g. a shooting range to test guns)?
+
 ### 2.2 Teleport
 - Use **TeleportService** with a **reserved (private) server** for each party, so each group gets
   its own match and strangers can't join.
