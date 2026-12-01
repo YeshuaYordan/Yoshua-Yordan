@@ -70,8 +70,7 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - ✅ **When a segment breaks:** zombies **pour inside** through the hole, **hunt the players inside the base**
   and try to kill everyone. Players must kill them inside and repair the hole to close the breach.
   If every player is down → game over.
-- Suggestion for later (not decided): from a certain wave or on boss waves, a few zombies could
-  come around to the **sides**, so players can't stand only at the front.
+- ✅ **Sometimes** zombies go around and attack the **side walls** (see 5.2), so players can't stand only at the front.
 
 - ✅ **Climber zombie:** a special zombie type that **climbs up the wall** to reach players on the walkway.
 - ✅ **No falling:** players **cannot fall off** the wall (railing / invisible barrier on the outer edge).
@@ -232,11 +231,10 @@ goes up by `100% ÷ (total time for the current group of fixers)`. When nobody i
 | **Brute** | Slow, tanky, hits hard | Breaks walls very fast — priority target |
 | **Spitter** | Throws acid from range | Can hit players behind walls |
 | **Exploder** | Runs in and explodes | Blows a big hole in a wall |
-| **Crawler** | Small, quick | Goes through **vents**, skipping walls |
 | **Climber** ✅ | Climbs up the wall | Reaches players on the walkway if not shot |
 | **Boss** (every 5 waves) | Big lab mutant, special attacks | Breaks a whole wall section |
 
-### 5.1 Zombie stats — SUGGESTION (not confirmed yet)
+### 5.1 Zombie stats ✅ confirmed
 
 Reference: **player HP = 100**. Roblox normal walk speed = 16. Wall segment HP = 100–800 (by upgrade level).
 
@@ -250,14 +248,16 @@ Reference: **player HP = 100**. Roblox normal walk speed = 16. Wall segment HP =
 | **Exploder** | 10 | 80 | 16 | 40 explosion (radius 10 studs) | **150 instantly** (dies) | $25 |
 | **Boss** | 5, 10, 15… | 3,000 (+1,000 each boss wave) | 7 | 50 per hit | Breaks a wall segment fast | $500 |
 
-### 5.2 What zombies target — SUGGESTION
+### 5.2 What zombies target ✅
 - Most zombies go to the **front wall** and attack it.
 - About **1 in 5 zombies goes to the generator** (fence first, then generator) — so someone must defend it.
 - **Climbers** go up the wall to attack players on the walkway.
 - **Spitters** stay back and shoot players on the wall.
+- ✅ **Sometimes zombies attack the side walls.** Suggestion for "sometimes": from **wave 10**, about **1 in 10**
+  zombies goes around to a side wall; on **boss waves** about **1 in 5**. (Numbers can be tuned in testing.)
 - After a **wall breach**, zombies inside **hunt the nearest player**.
 
-### 5.3 Wave scaling — SUGGESTION
+### 5.3 Wave scaling ✅ confirmed
 
 | Value | Formula | Wave 1 | Wave 5 | Wave 10 | Wave 20 |
 |---|---|---|---|---|---|
@@ -271,10 +271,9 @@ Reference: **player HP = 100**. Roblox normal walk speed = 16. Wall segment HP =
 - Wave mix: early waves mostly Walkers; new types join at their "first wave"; later waves have more Brutes/Exploders.
 
 ### 5.4 Open questions about zombies
-- [ ] Use these numbers, or change some?
-- [ ] **Crawler** (old idea: goes through vents) — doesn't fit the wall design well. Remove it, or change it
-  (e.g. small and fast, squeezes under the generator fence)?
-- [ ] Should zombies attack the **side walls** sometimes (e.g. on boss waves), or only the front?
+- [x] Numbers confirmed ✅
+- [x] Crawler removed ✅
+- [x] Zombies sometimes attack the side walls ✅
 
 ## 6. Weapons and in-match shop
 
