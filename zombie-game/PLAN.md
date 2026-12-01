@@ -40,7 +40,7 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 
 ### 2.3 Match
 1. **Role select** at the start (see section 4).
-2. **Wave starts** — zombies come from vents and doors and attack walls and players.
+2. **Wave starts** — zombies come from the **front** and attack the wall. If they break through, they hunt the players inside.
 3. Kill zombies and repair walls to earn **cash**.
 4. **Break between waves (20–30 s)** — buy ammo, weapons, upgrades, and repair or upgrade walls.
 5. Each wave: more zombies, faster/stronger, new types. **Boss wave every 5 waves.**
@@ -58,13 +58,20 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
   so players must watch every side.
 - Inside the wall: shop terminals, ammo station and stairs/ladders up to the walkway.
 
-### 3.0.1 Open questions about the wall
-- [ ] Shape: one **straight front wall** (zombies come from one side) or a **ring wall** around the base (zombies from all sides)?
-- [ ] What happens when a segment **breaks**: zombies pour into the inside area, or the game ends when the wall falls?
+### 3.0.1 Wall decisions
+- ✅ **Shape:** the wall goes **all the way around** the base (closed ring), but **zombies only come from the
+  front side**. The front segments take the attacks; the side/back walls keep the base closed.
+- ✅ **When a segment breaks:** zombies **pour inside** through the hole, **hunt the players inside the base**
+  and try to kill everyone. Players must kill them inside and repair the hole to close the breach.
+  If every player is down → game over.
+- Suggestion for later (not decided): from a certain wave or on boss waves, a few zombies could
+  come around to the **sides**, so players can't stand only at the front.
+
+### 3.0.2 Open questions about the wall
 - [ ] Can some zombies **climb** the wall or **jump up** onto the walkway?
 - [ ] Can players **fall off** the wall (knockback from big zombies)?
 
-### 3.0.2 Ideas that fit the "shoot from the wall" design
+### 3.0.3 Ideas that fit the "shoot from the wall" design
 - **Climber zombie** — climbs up the wall; must be shot before reaching the top.
 - **Spitter** — shoots acid up at players on the walkway.
 - **Brute / Exploder** — main threat to the wall itself.
@@ -72,7 +79,7 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - **Mounted heavy gun** on the wall that any player can use (cash to reload).
 
 - Each wall segment has **HP**, shown with a health bar and visible cracks.
-- When a segment **breaks**, the base is in danger (see open question above).
+- When a segment **breaks**, zombies get inside and hunt the players (see 3.0.1).
 - Walls can be **repaired** any time (hold E) and **upgraded** with cash.
 
 ### 3.1 Repairing
