@@ -115,7 +115,7 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - Stand at a damaged wall segment (on the walkway above it, or a repair panel) → **hold E** (or tap button on mobile) → progress bar → wall gains HP.
 - Repairing gives **cash**, so the Engineer can earn without many kills.
 - Repairing is **slower or blocked while taking damage**, so teammates must cover the repairer.
-- **Everyone can repair**, but the Engineer is much faster and is the only one who can upgrade.
+- **Everyone can repair**, but the Engineer repairs **2x faster**. *(Who can upgrade walls: not decided.)*
 
 ### 3.2 Wall upgrade levels (in-match cash)
 
@@ -128,21 +128,32 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 
 ## 4. Roles
 
-| Role | Strengths | Weakness |
+### 4.1 Role skills ✅ decided
+
+| Role | Price | Skill |
 |---|---|---|
-| 🔧 **Engineer (Fixer)** | Repairs walls 3x faster, only role that can upgrade walls, can place a turret | Weaker weapons, less HP |
-| 🔫 **Soldier** | More damage, bigger magazines, cheaper ammo | Repairs slowly |
-| 💉 **Medic** | Faster revive, heals teammates, places a health station | Low damage |
-| 📦 **Supplier** | Drops ammo crates for the team, earns extra cash | Average fighter |
+| 🔫 **Soldier** | Free | **No skill** — the basic starting role |
+| 🔧 **Engineer** | Gems | **Fixes things 2x faster** (walls, safe house door) and can **reload turrets** |
+| 💉 **Medic** | Gems | **Heals players without bandages, unlimited** |
+| 📦 **Supplier** | Gems | **Buys everything in the armory 50% cheaper** |
+
+### 4.2 Open questions about skills
+- [ ] Soldier: truly nothing, or a small passive bonus so the free role still feels good?
+- [ ] Engineer: where do turrets come from — bought in the armory, or already placed on the wall?
+  Can other roles use turrets (only Engineer reloads them)?
+- [ ] Medic: can the Medic heal **themself**, and is there a **heal speed / cooldown** so it isn't too strong?
+- [ ] Supplier: can the Supplier **buy items for teammates** at the 50% price (team helper), or only for themself?
+- [ ] Are there **weaknesses** for the paid roles (e.g. less HP), or only bonuses?
+
+*(Old first-draft ideas, replaced by the table above: Engineer 3x repair + wall upgrades only; Soldier more damage;
+Medic health station; Supplier ammo crates + extra cash.)*
 
 - ✅ **Players pick their role in the lobby** and can change it there any time. It's their own decision.
 - ✅ **Same role allowed:** several players in one team can pick the same role (e.g. 4 Soldiers).
 - ✅ **Roles are bought with gems** (see section 7).
 - Roles can **level up** with permanent coins (e.g. Engineer Lv 5 = cheaper repairs).
-- ✅ **Each role will have its own unique skill.** The role table above is a first draft; the exact
-  skills will be designed later.
-- ✅ **Soldier is free** for everyone. Engineer, Medic and Supplier are bought with gems.
-- *Open question:* role prices in gems.
+- ✅ **Each role has its own unique skill** (table 4.1).
+- ✅ **Soldier is free** for everyone. Engineer, Medic and Supplier are bought with gems (prices: section 7.1).
 
 ## 5. Zombies
 
@@ -164,7 +175,7 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - **Ammo stations** — buy refills (in the yard, down the stairs).
 - **Bandages / medkits** — heal yourself (bandage = small heal, medkit = big heal).
 - **Upgrades** — damage, magazine size, armor, health.
-- **Turret** (Engineer), **health station** (Medic), **ammo crate** (Supplier).
+- **Turrets** on the wall — only the Engineer can reload them.
 
 ## 7. Currencies
 
@@ -239,7 +250,7 @@ Selling Robux to other players for real money is **against Roblox rules** and ri
 4. Walls with HP + zombies attacking walls + repair (hold E)
 5. Cash for kills/repairs + ammo station
 6. Downed / revive + game over + return to lobby
-7. Roles (Engineer first, then Soldier, Medic, Supplier)
+7. Roles (Soldier = no skill, then Engineer, Medic, Supplier skills)
 8. More zombie types, more weapons, wall upgrades, boss
 9. Saving coins + lobby cosmetic shop
 10. Game passes + developer products
