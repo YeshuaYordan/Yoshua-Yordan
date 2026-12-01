@@ -99,7 +99,6 @@ checkout is only "pending" and can be cancelled safely.
   - Reason: real people are active ~12 h/day and eat 3x/day → 12 ÷ 3 = 4 h per meal
 - Food refill is tied to price (see price list): e.g. bread +25%, apple +5%, full meal +50%
 - Groceries can also be **ingredients** for jobs (e.g. bakery: flour + milk + eggs → bread/cake)
-- Open questions:
 - At **0% hunger the player walks very slowly** until they eat
 - Hunger **saves** when the player leaves
 
