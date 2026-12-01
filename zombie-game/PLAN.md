@@ -1,6 +1,7 @@
 # Triad District — Roblox Game Plan
 
-> Status: **planning**. Nothing is built yet. Building starts only when the owner says "start".
+> Status: **plan complete** ✅. Nothing is built yet. Building starts only when the owner says "start"
+> (on the laptop, with Claude Code + Roblox Studio MCP).
 > Game name: **Triad District** ✅
 
 ## 1. Summary
@@ -94,7 +95,7 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - Example: reach wave 10 with 120 kills and 1 boss → 200 + 120 + 50 = **370 coins**.
 - Game pass **2x Coins** doubles this.
 
-**Open questions about the lobby**
+**Decisions about the lobby**
 - [x] Layout, leaderboards, daily rewards, coin formula confirmed ✅
 - [x] Elevators public; first player sets the max players (1–4) with a pop-up ✅
 - [x] Tutorial ✅ (if possible)
@@ -239,7 +240,7 @@ zombies — they can break through it. Players must leave the safety of the wall
 goes up by `100% ÷ (total time for the current group of fixers)`. When nobody is fixing, progress goes down at the
 1-player speed (10% per minute).
 
-**Open questions**
+**Decisions**
 - [x] Engineer effect doesn't stack ✅
 - [x] Engineer + 2 players = 1 min ✅
 - [x] Minimum fix time 1 min ✅
@@ -260,7 +261,7 @@ goes up by `100% ÷ (total time for the current group of fixers)`. When nobody i
 | 💉 **Medic** | Gems | **Heals without bandages, unlimited** — can heal **themself and teammates**: **30 HP per heal, 10 s cooldown** ✅ |
 | 📦 **Supplier** | Gems | **Buys everything in the armory 50% cheaper**, and can **buy items for teammates** (given through the drop item system) |
 
-### 4.2 Open questions about skills
+### 4.2 Decisions about skills
 - [x] Soldier: plain, no bonus ✅
 - [x] Turrets: 2 fixed on the wall (left + right edge), special ammo from the armory, only Engineer reloads ✅
 - [x] Turrets need power from the generator ✅ (3.4)
@@ -336,7 +337,7 @@ Reference: **player HP = 100**. Roblox normal walk speed = 16. Wall segment HP =
 - Zombies spawn in groups from the front, not all at once.
 - Wave mix: early waves mostly Walkers; new types join at their "first wave"; later waves have more Brutes/Exploders.
 
-### 5.4 Open questions about zombies
+### 5.4 Decisions about zombies
 - [x] Numbers confirmed ✅
 - [x] Crawler removed ✅
 - [x] Zombies sometimes attack the side walls ✅
@@ -382,7 +383,7 @@ A tall armored test subject that escaped containment.
 - **Reward:** every player still alive gets **$500 cash + 20 gems** when the boss dies (on top of the normal
   5 gems for the wave).
 
-#### Open questions about bosses
+#### Decisions about bosses
 - [x] The Triad: 3 rotating bosses ✅
 - [x] Boss attacks confirmed ✅
 - [x] Boss reward $500 + 20 gems per alive player ✅
@@ -469,12 +470,12 @@ Everything below is bought with in-match cash. **Supplier pays 50%** of every pr
 
 **Throwable ✅:** Frag grenade — 100 splash damage, $150, carry max 3.
 
-**Open questions about the armory**
+**Decisions about the armory**
 - [x] Prices confirmed ✅
 - [x] Frag grenades added ✅
 - [x] Armory is inside the safe house ✅ (no terminals on the wall)
 
-### 6.4 Open questions about weapons
+### 6.4 Decisions about weapons
 - [x] Weapons and numbers confirmed ✅
 - [x] Slots: Pistol + 1 primary (2nd primary with game pass) ✅
 - [x] Cash is **personal** ✅ — you get cash for your own kills, so the best killer earns the most.
@@ -560,13 +561,13 @@ and avoids Roblox's extra rules for paid random items).
 - **Always available:** basic items + role outfits.
 - **Earned-only items:** e.g. "Triad Slayer" title for killing all 3 bosses, special skin for reaching wave 30.
 
-**Open questions about cosmetics**
+**Decisions about cosmetics**
 - [x] Rarities, prices and categories confirmed ✅
 - [x] Daily rotating shop ✅
 - [x] Emotes ✅
 - [x] Keep **all** game passes and developer products from the table above ✅
 
-### 8.2 Robux prices — SUGGESTION (not confirmed yet)
+### 8.2 Robux prices ✅ confirmed
 
 **Game passes (one-time)**
 
@@ -589,7 +590,7 @@ and avoids Roblox's extra rules for paid random items).
 | Team Ammo Crate | Full ammo refill for the whole team | 39 R$ |
 | Emergency Shield | Instantly repairs all walls (once per match) | 49 R$ |
 
-- [ ] Use these prices and pass contents?
+- [x] Prices and pass contents confirmed ✅
 
 Cash-out note: Roblox pays real money only through **DevEx** (minimum earned Robux applies).
 Selling Robux to other players for real money is **against Roblox rules** and risks a ban — don't do it.
@@ -630,7 +631,7 @@ Selling Robux to other players for real money is **against Roblox rules** and ri
 11. Map, UI and sound polish
 12. Test with friends → launch
 
-## 11. Open questions
+## 11. Decisions checklist
 
 - [x] **Camera:** first person with hands and gun visible ✅
 - [x] **Map:** 1 map to start ✅
