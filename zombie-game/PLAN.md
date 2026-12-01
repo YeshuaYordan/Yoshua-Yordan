@@ -12,6 +12,7 @@
 | **Players per match** | 1–4 (one party room) |
 | **Camera** | First person, with hands and gun visible ✅ |
 | **Mode** | Endless waves — survive as long as possible ✅ |
+| **Maps** | 1 map to start ✅ (more maps can come in later updates) |
 | **Style** | Sci-fi / lab |
 | **Earning** | Game passes, cosmetics/skins, developer products, gems (bought with Robux) |
 
@@ -138,6 +139,8 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
 - ✅ **Same role allowed:** several players in one team can pick the same role (e.g. 4 Soldiers).
 - ✅ **Roles are bought with gems** (see section 7).
 - Roles can **level up** with permanent coins (e.g. Engineer Lv 5 = cheaper repairs).
+- ✅ **Each role will have its own unique skill.** The role table above is a first draft; the exact
+  skills will be designed later.
 - ✅ **Soldier is free** for everyone. Engineer, Medic and Supplier are bought with gems.
 - *Open question:* role prices in gems.
 
@@ -176,7 +179,23 @@ LOBBY ──► Party room (1–4 players) ──► Countdown ──► Telepor
   - **Coins** (from playing): skins, role levels.
   - **Gems** (5 per wave, or bought with Robux): roles, premium items.
 - Note: with endless waves, a strong team can earn many gems (wave 30 = 150 gems). Role prices must be set with
-  this in mind (see open questions).
+  this in mind.
+
+### 7.1 Suggested prices (not confirmed yet)
+
+| Role | Price |
+|---|---|
+| Soldier | Free |
+| Supplier | 300 gems |
+| Medic | 400 gems |
+| Engineer | 500 gems |
+
+| Gem pack | Robux |
+|---|---|
+| 100 gems | 49 R$ |
+| 550 gems (+10%) | 199 R$ |
+| 1,200 gems (+20%) | 399 R$ |
+| 2,600 gems (+30%) | 799 R$ |
 
 ## 8. Monetization (Robux)
 
@@ -230,17 +249,17 @@ Selling Robux to other players for real money is **against Roblox rules** and ri
 ## 11. Open questions
 
 - [x] **Camera:** first person with hands and gun visible ✅
-- [ ] **Map:** one lab map first, or several maps to pick from?
+- [x] **Map:** 1 map to start ✅
 - [x] **End:** endless waves ✅
 - [x] **Roles:** same role allowed; chosen/changed in the lobby ✅
 - [x] **Roles:** bought with gems; gems bought with Robux ✅
 - [x] **Free role:** Soldier ✅
 - [x] **Gems from playing:** 5 gems per wave survived ✅
 - [x] **Currencies:** keep both coins and gems ✅
-- [ ] Role prices in gems, and gem pack prices in Robux
-- [ ] **Engineer:** only repair/upgrade existing walls, or also build new walls anywhere?
+- [ ] Confirm role prices and gem pack prices (suggestion in 7.1)
+- [ ] **Role skills:** each role gets a unique skill — design later ✅ (to do)
 - [x] **Game name:** Triad District ✅
-- [ ] **Where to build:** laptop with Claude Code + Roblox Studio connected, or scripts written in a cloud session and pasted into Studio?
+- [x] **Where to build:** laptop with Claude Code + Roblox Studio MCP connected ✅
 
 ## 12. Tools notes
 - **ForgeGUI** (AI art for thumbnails, icons, UI images) — maybe later for polish. It makes images, not working UI or gameplay.
