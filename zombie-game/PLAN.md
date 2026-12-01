@@ -182,7 +182,7 @@ goes up by `100% ÷ (total time for the current group of fixers)`. When nobody i
 - [x] Outside the wall, inside a weak steel wire fence ✅
 - [x] Re-fix after breaking: 50% faster, minimum 30 s ✅
 - [x] Fence can be repaired ✅
-- [ ] Does progress carry over between waves (yes, unless decided otherwise)?
+- [x] Generator progress **carries over between waves** ✅
 
 ## 4. Roles
 
@@ -236,6 +236,46 @@ goes up by `100% ÷ (total time for the current group of fixers)`. When nobody i
 | **Climber** ✅ | Climbs up the wall | Reaches players on the walkway if not shot |
 | **Boss** (every 5 waves) | Big lab mutant, special attacks | Breaks a whole wall section |
 
+### 5.1 Zombie stats — SUGGESTION (not confirmed yet)
+
+Reference: **player HP = 100**. Roblox normal walk speed = 16. Wall segment HP = 100–800 (by upgrade level).
+
+| Type | First wave | HP | Speed | Damage to players | Damage to walls / generator / fence | Cash reward |
+|---|---|---|---|---|---|---|
+| **Walker** | 1 | 100 | 8 | 10 per hit (1 hit/s) | 5 per second | $10 |
+| **Runner** | 3 | 60 | 20 | 8 per hit | 3 per second | $15 |
+| **Climber** | 5 | 80 | 12 (climbs wall in ~6 s) | 12 per hit | — (climbs instead) | $20 |
+| **Brute** | 7 | 600 | 6 | 30 per hit | **25 per second** | $60 |
+| **Spitter** | 8 | 120 | 10 | 15 per acid shot (every 3 s, range 60 studs) | — | $30 |
+| **Exploder** | 10 | 80 | 16 | 40 explosion (radius 10 studs) | **150 instantly** (dies) | $25 |
+| **Boss** | 5, 10, 15… | 3,000 (+1,000 each boss wave) | 7 | 50 per hit | Breaks a wall segment fast | $500 |
+
+### 5.2 What zombies target — SUGGESTION
+- Most zombies go to the **front wall** and attack it.
+- About **1 in 5 zombies goes to the generator** (fence first, then generator) — so someone must defend it.
+- **Climbers** go up the wall to attack players on the walkway.
+- **Spitters** stay back and shoot players on the wall.
+- After a **wall breach**, zombies inside **hunt the nearest player**.
+
+### 5.3 Wave scaling — SUGGESTION
+
+| Value | Formula | Wave 1 | Wave 5 | Wave 10 | Wave 20 |
+|---|---|---|---|---|---|
+| Zombies in the wave | 6 + 4 × wave | 10 | 26 | 46 | 86 |
+| Zombie HP | base × (1 + 0.10 × (wave − 1)) | ×1.0 | ×1.4 | ×1.9 | ×2.9 |
+| Zombie damage | base × (1 + 0.05 × (wave − 1)) | ×1.0 | ×1.2 | ×1.45 | ×1.95 |
+| Wave clear bonus (cash) | 50 + 10 × wave | $60 | $100 | $150 | $250 |
+
+- **Max zombies alive at once: 40** (more wait to spawn) — keeps the server fast.
+- Zombies spawn in groups from the front, not all at once.
+- Wave mix: early waves mostly Walkers; new types join at their "first wave"; later waves have more Brutes/Exploders.
+
+### 5.4 Open questions about zombies
+- [ ] Use these numbers, or change some?
+- [ ] **Crawler** (old idea: goes through vents) — doesn't fit the wall design well. Remove it, or change it
+  (e.g. small and fast, squeezes under the generator fence)?
+- [ ] Should zombies attack the **side walls** sometimes (e.g. on boss waves), or only the front?
+
 ## 6. Weapons and in-match shop
 
 - **Pistol** — free starter, unlimited reserve ammo, slow reload.
@@ -260,7 +300,7 @@ goes up by `100% ÷ (total time for the current group of fixers)`. When nobody i
 - Note: with endless waves, a strong team can earn many gems (wave 30 = 150 gems). Role prices must be set with
   this in mind.
 
-### 7.1 Suggested prices (not confirmed yet)
+### 7.1 Prices ✅ confirmed
 
 | Role | Price |
 |---|---|
@@ -335,7 +375,7 @@ Selling Robux to other players for real money is **against Roblox rules** and ri
 - [x] **Free role:** Soldier ✅
 - [x] **Gems from playing:** 5 gems per wave survived ✅
 - [x] **Currencies:** keep both coins and gems ✅
-- [ ] Confirm role prices and gem pack prices (suggestion in 7.1)
+- [x] Role prices and gem pack prices confirmed ✅ (7.1)
 - [x] **Role skills:** designed ✅ (section 4.1)
 - [x] **Game name:** Triad District ✅
 - [x] **Where to build:** laptop with Claude Code + Roblox Studio MCP connected ✅
