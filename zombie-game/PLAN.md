@@ -235,7 +235,7 @@ goes up by `100% ÷ (total time for the current group of fixers)`. When nobody i
 | **Spitter** | Throws acid from range | Can hit players behind walls |
 | **Exploder** | Runs in and explodes | Blows a big hole in a wall |
 | **Climber** ✅ | Climbs up the wall | Reaches players on the walkway if not shot |
-| **Boss** (every 5 waves) | Big lab mutant, special attacks | Breaks a whole wall section |
+| **Boss** (every 5 waves) | One of "The Triad" (see 5.5) | Breaks a wall section fast |
 
 ### 5.1 Zombie stats ✅ confirmed
 
@@ -278,7 +278,7 @@ Reference: **player HP = 100**. Roblox normal walk speed = 16. Wall segment HP =
 - [x] Crawler removed ✅
 - [x] Zombies sometimes attack the side walls ✅
 
-### 5.5 Bosses — SUGGESTION (not confirmed yet)
+### 5.5 Bosses — "The Triad" ✅ confirmed
 
 Idea: **"The Triad"** — three lab bosses that fit the game name *Triad District*. They take turns on boss waves:
 
@@ -320,9 +320,9 @@ A tall armored test subject that escaped containment.
   5 gems for the wave).
 
 #### Open questions about bosses
-- [ ] Use "The Triad" idea (3 bosses that rotate), or one boss only?
-- [ ] Use these boss attacks, or change some?
-- [ ] Boss reward: $500 + 20 gems for every alive player — okay?
+- [x] The Triad: 3 rotating bosses ✅
+- [x] Boss attacks confirmed ✅
+- [x] Boss reward $500 + 20 gems per alive player ✅
 
 ## 6. Weapons and in-match shop
 
