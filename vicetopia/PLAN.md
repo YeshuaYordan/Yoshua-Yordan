@@ -16,7 +16,8 @@ Core loop: **work → earn VC → buy / sell items → upgrade → earn more**
 - In-game currency: **ViceCredit (VC)**, saved between visits (DataStores)
 - First job to build: **Mart cashier** (player-to-player checkout, see section 4)
 - Prices are **set by the game**; the cashier only scans
-- Cashier earns **1 VC per buyer served** (changed from 100 VC)
+- Cashier earns **1 VC per buyer served** (changed from 100 VC) — kept on purpose: many buyers, many with only 1–2 items
+- Mart has **6 cashier counters**; **no self-checkout**. If a cashier leaves, buyers go to another counter
 - Buyer cart holds **max 15 items**; every single item uses 1 slot (2 bread = 2 slots); full cart shows "Cart full (15/15)"
 - Groceries have **multiple uses**: eat to fill a **hunger bar**, and use as **ingredients for other jobs** (e.g. a future bakery job)
 - All money and item changes happen **on the server only** — the client only *asks*
@@ -24,11 +25,32 @@ Core loop: **work → earn VC → buy / sell items → upgrade → earn more**
 ## 3. Currency
 - One main currency: **ViceCredit (VC)**
 - VC works **like real dollars** (realistic prices)
-- Price list (draft):
+- Grocery price list (draft — can be changed any time). Refill = how much hunger it fills.
+  "Ingredient only" items can't be eaten directly; they're for jobs like the bakery.
 
-  | Item | Price |
-  |---|---|
-  | Bread | 8 VC |
+  | Item | Price | Refill |
+  |---|---|---|
+  | Apple | 1 VC | +5% |
+  | Banana | 1 VC | +5% |
+  | Water bottle | 2 VC | +3% |
+  | Soda can | 2 VC | +3% |
+  | Chocolate bar | 2 VC | +6% |
+  | Instant noodles | 2 VC | +15% |
+  | Chips | 3 VC | +8% |
+  | Yogurt | 3 VC | +8% |
+  | Eggs (6) | 3 VC | ingredient only |
+  | Milk (1 L) | 4 VC | +10% |
+  | Sugar | 4 VC | ingredient only |
+  | Flour | 5 VC | ingredient only |
+  | Butter | 5 VC | ingredient only |
+  | Cheese | 6 VC | +10% |
+  | Cereal | 6 VC | +15% |
+  | Rice | 6 VC | ingredient only |
+  | Sandwich (ready-made) | 7 VC | +25% |
+  | Bread (loaf) | 8 VC | +25% |
+  | Meat (pack) | 10 VC | ingredient only |
+  | Frozen pizza | 12 VC | +50% (full meal) |
+  | Boxed meal | 12 VC | +50% (full meal) |
 
 - VC uses **whole numbers only** (no cents)
 - Earned by working jobs; spent at shops
@@ -59,7 +81,7 @@ checkout is only "pending" and can be cancelled safely.
 ### Edge cases
 | Situation | What happens |
 |---|---|
-| Cashier leaves/disconnects before payment | Checkout cancelled; buyer keeps cart and VC; message "Your cashier left — use another counter or self-checkout"; counter freed |
+| Cashier leaves/disconnects before payment | Checkout cancelled; buyer keeps cart and VC; message "Your cashier left — please go to another counter"; counter freed |
 | Cashier leaves right after payment | Sale already complete; if cashier's wage save failed, save it when they rejoin |
 | Buyer leaves mid-checkout | Checkout cancelled, nothing charged, counter freed |
 | Buyer never presses Pay | Pay popup times out (~30 s) → checkout cancelled |
@@ -68,20 +90,18 @@ checkout is only "pending" and can be cancelled safely.
 | Server crash during payment | Payment is one server step, so no paying without items and no item duplication |
 
 ### Open questions (to decide)
-- [ ] Self-checkout backup when no cashier is working (slower or a bit pricier)? (**recommended: yes**)
 - [ ] Does the cashier get anything if the buyer leaves mid-checkout? (recommended: no)
 - [ ] Anti-farming: less urgent at 1 VC/buyer, but still check once item prices are set (a buyer could repeat 1-item purchases). Options if needed: minimum purchase, same-buyer cooldown, hourly cap
-- [ ] Balance: bread is 8 VC and cashier pay is 1 VC/buyer, so a cashier serves 8 buyers to afford 1 bread. Keep this (cashier = low starter job), or raise cashier pay / add other better-paid jobs?
 
 ## 4b. Hunger and groceries
 - Every player has a **hunger bar** from **100% to 0%**; eating groceries fills it
 - Drops from 100% to 0% in **4 hours of play time** (about 1% every 2.4 minutes, 25% per hour)
   - Reason: real people are active ~12 h/day and eat 3x/day → 12 ÷ 3 = 4 h per meal
-- [ ] How much does each food refill? (e.g. bread +25%, apple +5%)
+- Food refill is tied to price (see price list): e.g. bread +25%, apple +5%, full meal +50%
 - Groceries can also be **ingredients** for jobs (e.g. bakery: flour + milk + eggs → bread/cake)
 - Open questions:
-  - [ ] What happens when hunger reaches 0? (e.g. walk slower / can't work / slowly lose health)
-  - [ ] Does hunger save when the player leaves?
+- At **0% hunger the player walks very slowly** until they eat
+- Hunger **saves** when the player leaves
 
 ## 5. First version (MVP) scope
 1. 2–3 jobs (Mart cashier first)
@@ -112,3 +132,4 @@ checkout is only "pending" and can be cancelled safely.
 - 2026-12-01: "Cart full (15/15)" message; groceries used for hunger bar and as ingredients for other jobs (bakery idea).
 - 2026-12-01: VC works like dollars; bread = 8 VC.
 - 2026-12-01: VC whole numbers only; hunger 100% → 0% over 4 hours of play time.
+- 2026-12-01: Food refill tied to price; 0% hunger = walk very slowly; hunger saves; cashier pay stays 1 VC/buyer; draft grocery price list; 6 cashier counters, no self-checkout.
