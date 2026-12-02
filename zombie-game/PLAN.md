@@ -646,6 +646,30 @@ Selling Robux to other players for real money is **against Roblox rules** and ri
 - [x] **Game name:** Triad District ✅
 - [x] **Where to build:** laptop with Claude Code + Roblox Studio MCP connected ✅
 
+## 11.5 Art and models plan
+
+- **Art can be added or upgraded at any time.** Start with simple grey-box parts so the gameplay can be built and
+  tested first, then swap in nicer models.
+- **Build so swapping is easy:** every placeholder gets a clear name (e.g. `Zombie_Walker`, `Gun_SMG`,
+  `Wall_Segment_Front_1`) and scripts find things by name/tag, not by shape. A nicer model then just replaces the
+  placeholder with the same name and structure.
+- **Suggested timing:** after build-order step 8 (core gameplay works), replace the most-seen things first:
+  1. Guns + first-person hands (seen all the time)
+  2. Zombies + the 3 Triad bosses
+  3. The wall, safe house, generator and fence
+  4. Lobby, elevators, shooting range
+  5. Icons, thumbnail and game icon (needed before launch)
+- **Where art can come from:**
+  - **Roblox Creator Store / Toolbox** — free and paid models, animations, sounds. Check every free model for
+    hidden scripts before using it (some contain backdoors/viruses).
+  - **Roblox's built-in AI tools in Studio** — e.g. generating materials/textures and simple 3D objects from text.
+  - **Asset packs** bought from creators (sci-fi lab packs, weapon packs, zombie packs).
+  - **Hired artists/modelers** via the Roblox Talent Hub (paid in Robux or money).
+  - **Blender** (free) — make your own models and import them as `.fbx`.
+  - **AI image tools** — for icons, thumbnails and UI images.
+- **Claude Code can:** place and set up models, make simple shapes/buildings, build UI, wire animations and sounds
+  into scripts. **It can't** sculpt detailed 3D models or draw high-quality art by itself.
+
 ## 12. Tools notes
 - **ForgeGUI** (AI art for thumbnails, icons, UI images) — maybe later for polish. It makes images, not working UI or gameplay.
   Only download from the official site; the name is also used for exploit tools.
