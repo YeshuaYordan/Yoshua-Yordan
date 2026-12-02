@@ -670,6 +670,32 @@ Selling Robux to other players for real money is **against Roblox rules** and ri
 - **Claude Code can:** place and set up models, make simple shapes/buildings, build UI, wire animations and sounds
   into scripts. **It can't** sculpt detailed 3D models or draw high-quality art by itself.
 
+### 11.6 First-person guns with real reload animations (goal ✅)
+
+Goal: detailed 3D guns (not blocky parts) with animations like **taking the magazine out and putting it back**.
+
+**What's needed for each gun**
+1. **A 3D model split into separate parts:** body, **magazine**, slide/bolt, trigger (minimum: body + magazine).
+   A single solid mesh can't move its magazine — it must be split (Blender) before importing.
+2. **First-person arms** (viewmodel) — hands that hold the gun.
+3. **A rig:** arms + gun parts joined with `Motor6D`s so each part can move.
+4. **Animations:** idle, fire, **reload** (mag out → new mag in → pull slide), equip, aim. Made in the Roblox
+   Animation Editor or **Moon Animator** (plugin), or in Blender, then uploaded to Roblox.
+5. **Script hooks:** animation events (KeyframeMarkers) like `MagOut`, `MagIn`, `SlideRelease` play sounds at the
+   right moment; ammo refills only when the reload animation finishes (server checks the timing).
+
+**Where to get it**
+| Option | Notes |
+|---|---|
+| FPS gun packs with arms + animations (Creator Store / asset stores) | Fastest. Check free kits for hidden scripts |
+| Meshy (or similar) model → split magazine in Blender → animate | Unique look, more work |
+| Hire a modeler/animator (Roblox Talent Hub) | Best quality, costs money |
+
+**Who does what**
+- **You / an artist:** get or make the models, split the magazine, make (or buy) the animations, upload them.
+- **Claude Code:** set up the viewmodel camera, rig with Motor6Ds, load and play animations, sync sounds and
+  ammo with animation events, weapon sway/recoil, make it work on phone and PC.
+
 ## 12. Tools notes
 - **ForgeGUI** (AI art for thumbnails, icons, UI images) — maybe later for polish. It makes images, not working UI or gameplay.
   Only download from the official site; the name is also used for exploit tools.
