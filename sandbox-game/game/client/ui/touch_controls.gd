@@ -88,3 +88,11 @@ static func _jump_texture() -> Texture2D:
 		img.fill_rect(Rect2i(SIZE / 2 - i, y, i * 2, 1), Color.WHITE)
 	img.fill_rect(Rect2i(SIZE / 2 - 10, SIZE / 2 + 10, 20, 18), Color.WHITE)
 	return ImageTexture.create_from_image(img)
+
+
+## True if a screen position is on (or right next to) one of the buttons.
+func covers(pos: Vector2) -> bool:
+	for b in [left, right, jump]:
+		if b and Rect2(b.position - Vector2(20, 20), Vector2(SIZE + 40, SIZE + 40)).has_point(pos):
+			return true
+	return false

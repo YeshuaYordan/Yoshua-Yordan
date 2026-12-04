@@ -8,6 +8,9 @@ const WorldGen := preload("res://shared/world_gen.gd")
 const PlayerPhysics := preload("res://shared/player_physics.gd")
 const TileArt := preload("res://client/world/tile_art.gd")
 const PlayerArt := preload("res://client/world/player_art.gd")
+const Tiles := preload("res://shared/tiles.gd")
+const Items := preload("res://shared/items.gd")
+const Rules := preload("res://shared/rules.gd")
 
 ## Zoom uses fixed steps where 1 art pixel = a whole number of screen pixels,
 ## so the pixel art stays sharp. Only steps showing this many tiles across are allowed.
@@ -36,6 +39,16 @@ var _base_scale := 1.0           # screen pixels per game unit (from window stre
 var _send_timer := 0.0
 var _last_sent := Vector2.INF
 var _anim_time := 0.0
+var _bg := PackedByteArray()
+var remotes := {}          # account id -> {"node", "sprite", "target"}
+var trees := {}            # tile index (int) -> {"seed", "t"}
+var _tree_nodes := {}      # tile index -> Sprite2D
+var _cracks := {}          # "layer:idx" -> {"node", "t"}
+var _bubbles := {}         # account id (or "me") -> {"node", "t"}
+var _server_offset := 0.0  # server time - local time
+var _tree_timer := 0.0
+var my_id := ""
+var input_enabled := true
 
 
 func build(tiles: Dictionary) -> bool:
@@ -46,6 +59,7 @@ func build(tiles: Dictionary) -> bool:
 	_h = int(data["h"])
 	_fg = data["fg"]
 	var bg: PackedByteArray = data["bg"]
+	_bg = bg
 	spawn = data["spawn"]
 
 	bg_layer = TileMapLayer.new()
@@ -63,6 +77,9 @@ func build(tiles: Dictionary) -> bool:
 			if bg[i] != 0:
 				bg_layer.set_cell(Vector2i(x, y), 0, Vector2i(bg[i], 0))
 	world_size_px = Vector2(_w, _h) * TileArt.S
+	for k in data["trees"]:
+		trees[int(k)] = data["trees"][k]
+		_update_tree_node(int(k))
 
 	player = Node2D.new()
 	player.name = "Player"
@@ -72,6 +89,7 @@ func build(tiles: Dictionary) -> bool:
 	player_sprite.centered = false
 	player_sprite.position = Vector2((PlayerPhysics.BOX.x - 32.0) / 2.0, PlayerPhysics.BOX.y - 32.0)
 	player.add_child(player_sprite)
+	player.add_child(_name_label(str(Net.account.get("name", "")), Color(1, 0.95, 0.6)))
 	player_pos = PlayerPhysics.spawn_pos(spawn)
 	player.position = player_pos
 
@@ -144,8 +162,8 @@ func snap_to(pos: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
-	var input_x := Input.get_axis("move_left", "move_right")
-	var jump := Input.is_action_pressed("jump")
+	var input_x := Input.get_axis("move_left", "move_right") if input_enabled else 0.0
+	var jump := Input.is_action_pressed("jump") and input_enabled
 	var r := PlayerPhysics.step(_fg, _w, _h, player_pos, player_vel, input_x, jump, on_floor, delta)
 	player_pos = r["pos"]
 	player_vel = r["vel"]
@@ -162,6 +180,8 @@ func _physics_process(delta: float) -> void:
 		player_sprite.position.y = PlayerPhysics.BOX.y - 32.0
 
 	_update_camera()
+	_update_remotes(delta)
+	_update_effects(delta)
 
 	_send_timer += delta
 	if _send_timer >= SEND_INTERVAL:
@@ -182,3 +202,227 @@ func _update_camera() -> void:
 func _snap(p: Vector2) -> Vector2:
 	var px := camera.zoom.x * _base_scale
 	return (p * px).round() / px
+
+
+# ================================================================= world changes from the server
+
+func set_server_time(server_now: float) -> void:
+	_server_offset = server_now - Time.get_unix_time_from_system()
+
+
+func apply_event(ev: Dictionary) -> void:
+	match str(ev.get("e", "")):
+		"tile":
+			set_tile(int(ev["x"]), int(ev["y"]), str(ev["layer"]), int(ev["id"]), ev.get("tree", {}))
+		"hit":
+			_show_crack(int(ev["x"]), int(ev["y"]), str(ev["layer"]), float(ev["hits"]) / float(ev["max"]))
+		"player_enter":
+			add_remote(ev)
+		"player_move":
+			if remotes.has(ev["id"]):
+				var r: Dictionary = remotes[ev["id"]]
+				r["target"] = Vector2(float(ev["x"]), float(ev["y"]))
+				r["sprite"].flip_h = bool(ev.get("f", false))
+		"player_leave":
+			if remotes.has(ev["id"]):
+				remotes[ev["id"]]["node"].queue_free()
+				remotes.erase(ev["id"])
+		"chat":
+			show_bubble(str(ev["id"]), str(ev["text"]))
+
+
+func set_tile(x: int, y: int, layer: String, id: int, tree: Variant = {}) -> void:
+	var idx := y * _w + x
+	if layer == "fg":
+		_fg[idx] = id
+		if id == Tiles.AIR or id == Tiles.TREE:
+			fg_layer.erase_cell(Vector2i(x, y))
+		else:
+			fg_layer.set_cell(Vector2i(x, y), 0, Vector2i(id, 0))
+		if id == Tiles.TREE and tree is Dictionary and not tree.is_empty():
+			trees[idx] = tree
+		elif trees.has(idx):
+			trees.erase(idx)
+		_update_tree_node(idx)
+	else:
+		_bg[idx] = id
+		if id == Tiles.AIR:
+			bg_layer.erase_cell(Vector2i(x, y))
+		else:
+			bg_layer.set_cell(Vector2i(x, y), 0, Vector2i(id, 0))
+	var key := "%s:%d" % [layer, idx]
+	if _cracks.has(key):
+		_cracks[key]["node"].queue_free()
+		_cracks.erase(key)
+
+
+func fg_at(t: Vector2i) -> int:
+	if t.x < 0 or t.y < 0 or t.x >= _w or t.y >= _h:
+		return Tiles.BEDROCK
+	return _fg[t.y * _w + t.x]
+
+
+func bg_at(t: Vector2i) -> int:
+	if t.x < 0 or t.y < 0 or t.x >= _w or t.y >= _h:
+		return Tiles.AIR
+	return _bg[t.y * _w + t.x]
+
+
+func tile_at_screen(screen_pos: Vector2) -> Vector2i:
+	var p := get_viewport().canvas_transform.affine_inverse() * screen_pos
+	return Vector2i(floori(p.x / TileArt.S), floori(p.y / TileArt.S))
+
+
+func in_reach(t: Vector2i) -> bool:
+	var center := player_pos + PlayerPhysics.BOX / 2.0
+	var tc := (Vector2(t) + Vector2(0.5, 0.5)) * TileArt.S
+	return center.distance_to(tc) <= Rules.REACH_TILES * TileArt.S
+
+
+func server_now() -> float:
+	return Time.get_unix_time_from_system() + _server_offset
+
+
+# ================================================================= other players
+
+func add_remote(ev: Dictionary) -> void:
+	var id := str(ev["id"])
+	if id == my_id or remotes.has(id):
+		return
+	var node := Node2D.new()
+	var sprite := Sprite2D.new()
+	sprite.texture = PlayerArt.texture()
+	sprite.centered = false
+	sprite.position = Vector2((PlayerPhysics.BOX.x - 32.0) / 2.0, PlayerPhysics.BOX.y - 32.0)
+	sprite.modulate = Color.from_hsv(float(abs(id.hash()) % 1000) / 1000.0, 0.35, 1.0)
+	sprite.flip_h = bool(ev.get("f", false))
+	node.add_child(sprite)
+	node.add_child(_name_label(str(ev.get("name", "?")), Color.WHITE))
+	var pos := Vector2(float(ev["x"]), float(ev["y"]))
+	node.position = pos
+	add_child(node)
+	if player:
+		move_child(player, -1)  # keep yourself drawn on top
+	remotes[id] = {"node": node, "sprite": sprite, "target": pos, "name": str(ev.get("name", "?")),
+		"bot": bool(ev.get("bot", false))}
+
+
+func _update_remotes(delta: float) -> void:
+	for id in remotes:
+		var r: Dictionary = remotes[id]
+		var node: Node2D = r["node"]
+		var target: Vector2 = r["target"]
+		if node.position.distance_to(target) > 96.0:
+			node.position = target
+		else:
+			node.position = node.position.lerp(target, minf(1.0, delta * 12.0))
+
+
+func _name_label(text: String, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 8)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 3)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.size = Vector2(80, 12)
+	l.position = Vector2(PlayerPhysics.BOX.x / 2.0 - 40.0, -14.0)
+	return l
+
+
+func show_bubble(id: String, text: String) -> void:
+	var holder: Node2D = null
+	if id == my_id:
+		holder = player
+	elif remotes.has(id):
+		holder = remotes[id]["node"]
+	if holder == null:
+		return
+	if _bubbles.has(id) and is_instance_valid(_bubbles[id]["node"]):
+		_bubbles[id]["node"].queue_free()
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 8)
+	l.add_theme_color_override("font_color", Color(0.1, 0.1, 0.15))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.92)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 3
+	sb.content_margin_right = 3
+	l.add_theme_stylebox_override("normal", sb)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(90, 0)
+	l.size = Vector2(90, 0)
+	l.position = Vector2(PlayerPhysics.BOX.x / 2.0 - 45.0, -30.0)
+	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	holder.add_child(l)
+	_bubbles[id] = {"node": l, "t": 5.0}
+
+
+# ================================================================= trees, cracks
+
+func _update_tree_node(idx: int) -> void:
+	if not trees.has(idx):
+		if _tree_nodes.has(idx):
+			_tree_nodes[idx].queue_free()
+			_tree_nodes.erase(idx)
+		return
+	var tree: Dictionary = trees[idx]
+	var block := int(tree["seed"])
+	var age := server_now() - float(tree["t"])
+	var grow := Items.grow_time(block)
+	var stage := 0 if age < grow * 0.5 else (1 if age < grow else 2)
+	var spr: Sprite2D = _tree_nodes.get(idx)
+	if spr == null:
+		spr = Sprite2D.new()
+		spr.centered = false
+		spr.position = Vector2(idx % _w, idx / _w) * TileArt.S
+		add_child(spr)
+		if player:
+			move_child(player, -1)
+		_tree_nodes[idx] = spr
+	spr.texture = TileArt.tree_texture(block, stage)
+
+
+func tree_info(t: Vector2i) -> Dictionary:
+	var idx := t.y * _w + t.x
+	if not trees.has(idx):
+		return {}
+	var tree: Dictionary = trees[idx]
+	var left := Items.grow_time(int(tree["seed"])) - (server_now() - float(tree["t"]))
+	return {"block": int(tree["seed"]), "seconds_left": maxf(0.0, left)}
+
+
+func _show_crack(x: int, y: int, layer: String, amount: float) -> void:
+	var key := "%s:%d" % [layer, y * _w + x]
+	var c: Dictionary = _cracks.get(key, {})
+	if c.is_empty():
+		var spr := Sprite2D.new()
+		spr.texture = TileArt.crack_texture()
+		spr.centered = false
+		spr.position = Vector2(x, y) * TileArt.S
+		add_child(spr)
+		c = {"node": spr}
+		_cracks[key] = c
+	c["t"] = 4.0
+	c["node"].modulate = Color(1, 1, 1, clampf(amount, 0.25, 1.0))
+
+
+func _update_effects(delta: float) -> void:
+	for key in _cracks.keys():
+		_cracks[key]["t"] = float(_cracks[key]["t"]) - delta
+		if float(_cracks[key]["t"]) <= 0.0:
+			_cracks[key]["node"].queue_free()
+			_cracks.erase(key)
+	for id in _bubbles.keys():
+		_bubbles[id]["t"] = float(_bubbles[id]["t"]) - delta
+		if float(_bubbles[id]["t"]) <= 0.0 or not is_instance_valid(_bubbles[id]["node"]):
+			if is_instance_valid(_bubbles[id]["node"]):
+				_bubbles[id]["node"].queue_free()
+			_bubbles.erase(id)
+	_tree_timer += delta
+	if _tree_timer >= 1.0:
+		_tree_timer = 0.0
+		for idx in trees:
+			_update_tree_node(idx)

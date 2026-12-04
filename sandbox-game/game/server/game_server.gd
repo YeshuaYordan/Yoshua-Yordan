@@ -86,6 +86,8 @@ func handle(token: String, msg: Variant) -> Dictionary:
 			return _lock_settings(s, msg, req_type)
 		"world_kick", "world_ban", "world_unban", "world_mute":
 			return _moderate(s, msg, req_type)
+		"world_bans":
+			return _ban_list(s)
 		"report":
 			return _report(s, msg)
 		"device_report":
@@ -697,6 +699,22 @@ func _moderate(s: Dictionary, msg: Dictionary, kind: String) -> Dictionary:
 			_push(target_session["token"], {"e": "notice", "text": "You were muted in this world for 10 minutes."})
 	_save()
 	return {"ok": true}
+
+
+## Owner only: who is banned from this world right now.
+func _ban_list(s: Dictionary) -> Dictionary:
+	if s["world"] == "":
+		return _err("not_in_world")
+	var wrec := _wrec(s["world"])
+	if wrec["owner_id"] != s["account_id"]:
+		return _err("not_owner")
+	var now := _now()
+	var list := []
+	for id in wrec["bans"]:
+		var until := float(wrec["bans"][id])
+		if (until < 0.0 or until > now) and _accounts.has(id):
+			list.append({"id": id, "name": _accounts[id]["name"], "until": until})
+	return {"ok": true, "bans": list}
 
 
 func _force_leave(ts: Dictionary, reason: String) -> void:

@@ -8,6 +8,7 @@ const WorldGen := preload("res://shared/world_gen.gd")
 const TileArt := preload("res://client/world/tile_art.gd")
 const PlayerPhysics := preload("res://shared/player_physics.gd")
 const Items := preload("res://shared/items.gd")
+const DeviceGuard := preload("res://client/device_guard.gd")
 
 var failures := 0
 var clock := [1000000.0]
@@ -519,6 +520,7 @@ func test_ui() -> void:
 	var cam_target: Vector2 = view.player_pos + PlayerPhysics.BOX / 2.0
 	check(view.camera.position.distance_to(cam_target) < 1.0, "camera follows the player")
 	check(not view.camera.position_smoothing_enabled, "no camera smoothing (sharp pixels)")
+	await test_ui_world(main.current)
 	await get_tree().create_timer(1.2).timeout
 	main.current.exit_requested.emit()
 	await get_tree().process_frame
@@ -526,3 +528,154 @@ func test_ui() -> void:
 	check(main.current.name == "LobbyScreen", "back to lobby after Exit")
 	check(get_viewport().canvas_transform == Transform2D.IDENTITY, "lobby not moved by world camera")
 	check(main.current.recent_list.get_child_count() >= 1, "recent list filled")
+
+	# Leaving because of a hooking tool ends the session and shows the login screen.
+	main.current.world_edit.text = "UITEST"
+	main.current.enter_button.pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(main.current.name == "WorldScreen", "can enter the world again")
+	main.current.apply_guard_result({"hook": true})
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(main.current.name == "LoginScreen", "hooking tool found -> back to login")
+	check(main.current.error_label.text.contains("cheating"), "login explains why")
+	check(Net.token == "", "logged out after hooking tool")
+	main.queue_free()
+
+
+func screen_of(t: Vector2i) -> Vector2:
+	return get_viewport().canvas_transform * ((Vector2(t) + Vector2(0.5, 0.5)) * TileArt.S)
+
+
+func find_air(view) -> Vector2i:
+	var c := Vector2i(((view.player_pos + PlayerPhysics.BOX / 2.0) / TileArt.S).floor())
+	for dy in [0, -1, 1, -2]:
+		for dx in [2, -2, 3, -3]:
+			var t: Vector2i = c + Vector2i(dx, dy)
+			if view.fg_at(t) == Tiles.AIR and view.in_reach(t) and view.trees.get(t.y * view._w + t.x) == null:
+				return t
+	return Vector2i(-1, -1)
+
+
+func punch_until_gone(ws, t: Vector2i) -> void:
+	ws.select_item(0)
+	for i in 14:
+		if ws.world_view.fg_at(t) == Tiles.AIR:
+			return
+		ws._hold_first = true
+		ws.act_at(screen_of(t))
+		await get_tree().create_timer(0.22).timeout
+
+
+func test_ui_world(ws) -> void:
+	print("UI: building, bag, chat, lock, players, cheat checks")
+	var view = ws.world_view
+	for i in 30:
+		await get_tree().physics_frame
+	check(ws.hotbar.get_child_count() >= 2, "hotbar shows fist + items + bag")
+	check(ws.item_count(Tiles.WOOD_PLANK) == 30, "starter planks in inventory")
+
+	# Place a plank, then break it again.
+	var t := find_air(view)
+	check(t.x >= 0, "found an empty tile in reach")
+	ws.select_item(Tiles.WOOD_PLANK)
+	check(view.tile_at_screen(screen_of(t)) == t, "screen tap maps to the right tile")
+	var r: Dictionary = ws.act_at(screen_of(t))
+	check(r.get("ok", false), "tap places the held block (%s)" % str(r))
+	check(view.fg_at(t) == Tiles.WOOD_PLANK and view.fg_layer.get_cell_source_id(t) != -1, "placed block is drawn")
+	check(ws.item_count(Tiles.WOOD_PLANK) == 29, "placing uses one plank")
+	check(ws.hotbar_items().has(Tiles.WOOD_PLANK), "plank is in the hotbar")
+	await get_tree().create_timer(0.3).timeout
+	await punch_until_gone(ws, t)
+	check(view.fg_at(t) == Tiles.AIR and view.fg_layer.get_cell_source_id(t) == -1, "punching breaks the block on screen")
+	check(ws.item_count(Tiles.WOOD_PLANK) == 30, "broken plank goes back into the bag")
+	check(int(Net.you.get("xp", 0)) >= 2, "building gives xp")
+	var far := Vector2i(t.x, t.y - 8)
+	ws._hold_first = true
+	check(ws.act_at(screen_of(far)).is_empty() and ws.last_message == Rules.error_text("too_far"), "far tiles are not sent")
+
+	# Bag
+	ws.open_panel("bag")
+	await get_tree().process_frame
+	check(ws.modal.visible and ws.panel_body.get_child(0).get_child_count() == ws.owned_items().size() + 1, "bag lists every item")
+	check(ws.over_ui(Vector2(5, 5)), "taps are blocked while a panel is open")
+	ws.close_panel()
+
+	# Chat
+	ws.open_chat()
+	ws.chat_edit.text = "hello world"
+	ws.send_chat()
+	await get_tree().process_frame
+	var last: Label = ws.chat_log.get_child(ws.chat_log.get_child_count() - 1)
+	check(last.text.contains("hello world"), "chat shows in the chat log")
+	check(view._bubbles.has(view.my_id), "speech bubble over your head")
+	check(not ws.chat_bar.visible, "chat box closes after sending")
+	ws.open_chat()
+	ws.chat_edit.text = "visit www.spam.com"
+	ws.send_chat()
+	last = ws.chat_log.get_child(ws.chat_log.get_child_count() - 1)
+	check(last.text == Rules.error_text("no_links"), "blocked chat shows the reason")
+	ws.close_chat()
+
+	# World Lock
+	await get_tree().create_timer(0.3).timeout
+	t = find_air(view)
+	ws.select_item(Tiles.WORLD_LOCK)
+	r = ws.act_at(screen_of(t))
+	check(r.get("ok", false), "World Lock placed (%s)" % str(r))
+	check(ws.is_owner() and ws.owner_label.text.contains("UiTester"), "you own the world now")
+	check(ws.selected == 0, "hand empties when the last item is used")
+	ws.open_panel("world")
+	await get_tree().process_frame
+	check(ws.panel_body.get_child_count() >= 5, "owner sees lock settings")
+	ws._lock_request({"type": "lock_set_public", "public": true})
+	check(bool(ws.info.get("public", false)) and ws.owner_label.text.contains("public"), "public build toggle works")
+	ws._lock_request({"type": "lock_set_public", "public": false})
+	ws.close_panel()
+
+	# Test bots + moderation from the Players panel
+	await get_tree().create_timer(0.3).timeout
+	ws._spawn_bots(10)
+	await get_tree().process_frame
+	check(view.remotes.size() == 10, "10 bots appear as other players")
+	ws.open_panel("players")
+	await get_tree().process_frame
+	check(ws.panel_body.get_child_count() == 12, "players panel lists everyone")
+	var bot_id: String = view.remotes.keys()[0]
+	ws._moderate("world_kick", bot_id, 0)
+	await get_tree().process_frame
+	check(not view.remotes.has(bot_id), "kicked bot disappears")
+	await get_tree().create_timer(0.3).timeout
+	Net.request({"type": "dev_clear_bots"})
+	await get_tree().process_frame
+	check(view.remotes.is_empty(), "bots removed")
+	ws.close_panel()
+
+	# Unlock again: break the World Lock (owner only), it returns to the bag.
+	await punch_until_gone(ws, t)
+	check(ws.item_count(Tiles.WORLD_LOCK) == 1 and not ws.is_owner(), "owner can break the lock and get it back")
+
+	# Trees and cracks are drawn.
+	var tt := find_air(view)
+	view.set_tile(tt.x, tt.y, "fg", Tiles.TREE, {"seed": Tiles.DIRT, "t": view.server_now()})
+	var idx: int = tt.y * view._w + tt.x
+	check(view._tree_nodes.has(idx) and float(view.tree_info(tt)["seconds_left"]) > 25.0, "young tree drawn with a timer")
+	view.set_tile(tt.x, tt.y, "fg", Tiles.TREE, {"seed": Tiles.DIRT, "t": view.server_now() - 999.0})
+	check(float(view.tree_info(tt)["seconds_left"]) == 0.0, "grown tree is ready")
+	view.set_tile(tt.x, tt.y, "fg", Tiles.AIR)
+	check(not view._tree_nodes.has(idx), "tree sprite removed")
+	view.apply_event({"e": "hit", "x": tt.x, "y": tt.y, "layer": "fg", "hits": 1, "max": 3})
+	check(view._cracks.size() == 1, "crack shown on a damaged block")
+
+	# Phone cheat checks
+	check(DeviceGuard.find_clicker("com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService") == "", "TalkBack is not an auto-clicker")
+	check(DeviceGuard.find_clicker("a.b/.X:com.truedevelopersstudio.automatictap.autoclicker/.services.AutoClickService") != "", "known auto-clicker found")
+	check(DeviceGuard.find_clicker("com.foo.supermacro/.Svc") != "", "macro app found by name")
+	check(DeviceGuard.maps_have_hook("/data/local/tmp/re.frida.server/frida-agent-64.so"), "frida found in memory map")
+	check(not DeviceGuard.maps_have_hook("/system/lib64/libc.so\n/apex/com.android.art/lib64/libart.so"), "normal memory map is clean")
+	check(DeviceGuard.scan()["clicker"] == "", "scan is empty on a computer")
+	ws.apply_guard_result({"clicker": "com.x.autoclicker"})
+	check(ws.guard_overlay.visible and not view.input_enabled and ws.over_ui(Vector2(640, 300)), "auto-clicker blocks the game")
+	ws.apply_guard_result({})
+	check(not ws.guard_overlay.visible and view.input_enabled, "game continues after it is turned off")

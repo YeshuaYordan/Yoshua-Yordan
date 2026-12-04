@@ -144,3 +144,100 @@ static func _speckle(img: Image, rng: RandomNumberGenerator, base: Color, amount
 static func _border(img: Image, c: Color) -> void:
 	img.fill_rect(Rect2i(0, S - 1, S, 1), c)
 	img.fill_rect(Rect2i(S - 1, 0, 1, S), c)
+
+
+static var _icons := {}
+static var _extra := {}
+
+
+## Icon for an inventory item (0 = fist).
+static func icon(item_id: int) -> Texture2D:
+	if _icons.has(item_id):
+		return _icons[item_id]
+	var img: Image
+	if item_id == 0:
+		img = Image.create(S, S, false, Image.FORMAT_RGBA8)
+		var skin := Color(0.96, 0.78, 0.62)
+		img.fill_rect(Rect2i(8, 9, 17, 15), Color(0.1, 0.08, 0.08))
+		img.fill_rect(Rect2i(9, 10, 15, 13), skin)
+		for x in [12, 16, 20]:
+			img.fill_rect(Rect2i(x, 10, 1, 6), skin.darkened(0.3))
+		img.fill_rect(Rect2i(5, 14, 5, 7), Color(0.1, 0.08, 0.08))
+		img.fill_rect(Rect2i(6, 15, 4, 5), skin)
+	elif item_id > 100:
+		img = seed_image(item_id - 100)
+	else:
+		img = draw_tile(item_id)
+	var tex := ImageTexture.create_from_image(img)
+	_icons[item_id] = tex
+	return tex
+
+
+## Average colour of a block, used for seeds and tree fruit.
+static func block_color(block: int) -> Color:
+	var img := draw_tile(block)
+	var c := Color(0, 0, 0, 0)
+	var n := 0
+	for y in range(0, S, 4):
+		for x in range(0, S, 4):
+			var p := img.get_pixel(x, y)
+			if p.a > 0.5:
+				c += p
+				n += 1
+	return (c / max(n, 1)) if n > 0 else Color.GRAY
+
+
+static func seed_image(block: int) -> Image:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var c := block_color(block)
+	img.fill_rect(Rect2i(10, 9, 12, 16), Color(0.1, 0.08, 0.08))
+	img.fill_rect(Rect2i(8, 12, 16, 10), Color(0.1, 0.08, 0.08))
+	img.fill_rect(Rect2i(11, 10, 10, 14), c)
+	img.fill_rect(Rect2i(9, 13, 14, 8), c)
+	img.fill_rect(Rect2i(12, 11, 3, 3), c.lightened(0.4))
+	return img
+
+
+## stage: 0 = sapling, 1 = growing, 2 = grown (with fruit of that block).
+static func tree_texture(block: int, stage: int) -> Texture2D:
+	var key := "tree_%d_%d" % [block, stage]
+	if _extra.has(key):
+		return _extra[key]
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var trunk := Color(0.45, 0.3, 0.16)
+	var leaf := Color(0.25, 0.62, 0.22)
+	if stage == 0:
+		img.fill_rect(Rect2i(15, 20, 2, 12), trunk)
+		img.fill_rect(Rect2i(10, 16, 6, 5), leaf)
+		img.fill_rect(Rect2i(17, 13, 6, 5), leaf.lightened(0.1))
+	else:
+		var top := 2 if stage == 2 else 10
+		img.fill_rect(Rect2i(14, 18, 4, 14), trunk)
+		img.fill_rect(Rect2i(5, top, 22, 20 - top + 2), leaf.darkened(0.2))
+		img.fill_rect(Rect2i(6, top + 1, 20, 20 - top), leaf)
+		img.fill_rect(Rect2i(8, top + 2, 6, 3), leaf.lightened(0.2))
+		if stage == 2:
+			var fruit := block_color(block)
+			for p in [Vector2i(8, 6), Vector2i(19, 5), Vector2i(13, 12), Vector2i(21, 14)]:
+				img.fill_rect(Rect2i(p.x - 1, p.y - 1, 6, 6), Color(0.1, 0.08, 0.08))
+				img.fill_rect(Rect2i(p.x, p.y, 4, 4), fruit)
+	var tex := ImageTexture.create_from_image(img)
+	_extra[key] = tex
+	return tex
+
+
+static func crack_texture() -> Texture2D:
+	if _extra.has("crack"):
+		return _extra["crack"]
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var c := Color(0, 0, 0, 0.85)
+	var lines := [[16, 16, 4, 3], [16, 16, 28, 6], [16, 16, 6, 28], [16, 16, 27, 26], [16, 16, 16, 2]]
+	for l in lines:
+		var a := Vector2(l[0], l[1])
+		var b := Vector2(l[2], l[3])
+		for i in 24:
+			var p := a.lerp(b, i / 23.0)
+			img.fill_rect(Rect2i(int(p.x), int(p.y), 2, 2), c)
+	var tex := ImageTexture.create_from_image(img)
+	_extra["crack"] = tex
+	return tex
