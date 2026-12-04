@@ -242,6 +242,8 @@ func _build_hud() -> void:
 
 
 func _refresh_owner() -> void:
+	if world_view:
+		_sync_marks()
 	var owner_name := str(info.get("owner_name", ""))
 	if owner_name == "":
 		owner_label.text = "No owner · anyone can build"
@@ -292,6 +294,23 @@ func hotbar_items() -> Array[int]:
 	return list
 
 
+## World Lock rules for you, mirrored from the server (only used for the placement marks).
+func can_build_here() -> bool:
+	var owner_id := str(info.get("owner_id", ""))
+	if owner_id == "" or owner_id == world_view.my_id or bool(info.get("public", false)):
+		return true
+	for f in info.get("friends", []):
+		if str(f.get("id", "")) == world_view.my_id:
+			return true
+	return false
+
+
+func _sync_marks() -> void:
+	world_view.place_item = selected
+	world_view.can_build = can_build_here()
+	world_view.lock_allowed = str(info.get("owner_id", "")) == ""
+
+
 func select_item(id: int) -> void:
 	selected = id
 	if id != 0:
@@ -302,6 +321,7 @@ func select_item(id: int) -> void:
 
 
 func _rebuild_hotbar() -> void:
+	_sync_marks()
 	for c in hotbar.get_children():
 		c.queue_free()
 	for id in hotbar_items():

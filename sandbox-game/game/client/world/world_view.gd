@@ -49,6 +49,12 @@ var _server_offset := 0.0  # server time - local time
 var _tree_timer := 0.0
 var my_id := ""
 var input_enabled := true
+## Placement marks: white squares on every tile in reach where the held item can go.
+var place_item := 0              # item in hand (0 = fist, no marks)
+var can_build := true            # world lock allows you to build here
+var lock_allowed := true         # nobody owns the world yet (World Lock can be placed)
+var marks: Array[Vector2i] = []
+var _marks_node: Node2D
 
 
 func build(tiles: Dictionary) -> bool:
@@ -80,6 +86,11 @@ func build(tiles: Dictionary) -> bool:
 	for k in data["trees"]:
 		trees[int(k)] = data["trees"][k]
 		_update_tree_node(int(k))
+
+	_marks_node = Node2D.new()
+	_marks_node.name = "PlaceMarks"
+	_marks_node.draw.connect(_draw_marks)
+	add_child(_marks_node)
 
 	player = Node2D.new()
 	player.name = "Player"
@@ -182,6 +193,7 @@ func _physics_process(delta: float) -> void:
 	_update_camera()
 	_update_remotes(delta)
 	_update_effects(delta)
+	update_marks()
 
 	_send_timer += delta
 	if _send_timer >= SEND_INTERVAL:
@@ -426,3 +438,58 @@ func _update_effects(delta: float) -> void:
 		_tree_timer = 0.0
 		for idx in trees:
 			_update_tree_node(idx)
+
+
+# ================================================================= placement marks
+
+## Same rules the server uses, so a mark means "the server will accept it".
+func can_place(item: int, t: Vector2i) -> bool:
+	if item == 0 or t.x < 0 or t.y < 0 or t.x >= _w or t.y >= _h or not in_reach(t):
+		return false
+	if Items.is_seed(item):
+		return can_build and fg_at(t) == Tiles.AIR and t.y + 1 < _h \
+			and PlayerPhysics.is_solid(_fg, _w, _h, t.x, t.y + 1)
+	if not Tiles.DEFS.has(item):
+		return false
+	var def: Dictionary = Tiles.DEFS[item]
+	if item == Tiles.WORLD_LOCK:
+		if not lock_allowed:
+			return false
+	elif not can_build:
+		return false
+	if def["layer"] == "fg":
+		if fg_at(t) != Tiles.AIR:
+			return false
+		if def["solid"]:
+			var tile := Rect2(Vector2(t) * TileArt.S, Vector2.ONE * TileArt.S)
+			if Rect2(player_pos, PlayerPhysics.BOX).intersects(tile):
+				return false
+			for id in remotes:
+				if Rect2(remotes[id]["target"], PlayerPhysics.BOX).intersects(tile):
+					return false
+		return true
+	return bg_at(t) == Tiles.AIR
+
+
+func update_marks() -> void:
+	if _marks_node == null:
+		return
+	var found: Array[Vector2i] = []
+	if place_item != 0:
+		var c := Vector2i(((player_pos + PlayerPhysics.BOX / 2.0) / TileArt.S).floor())
+		var r := ceili(Rules.REACH_TILES)
+		for y in range(c.y - r, c.y + r + 1):
+			for x in range(c.x - r, c.x + r + 1):
+				if can_place(place_item, Vector2i(x, y)):
+					found.append(Vector2i(x, y))
+	if found != marks:
+		marks = found
+		_marks_node.queue_redraw()
+
+
+func _draw_marks() -> void:
+	var s := float(TileArt.S)
+	for t in marks:
+		var r := Rect2(Vector2(t) * s + Vector2(2, 2), Vector2(s - 4, s - 4))
+		_marks_node.draw_rect(r, Color(1, 1, 1, 0.16), true)
+		_marks_node.draw_rect(r, Color(1, 1, 1, 0.85), false, 2.0)

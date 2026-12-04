@@ -580,6 +580,15 @@ func test_ui_world(ws) -> void:
 	var t := find_air(view)
 	check(t.x >= 0, "found an empty tile in reach")
 	ws.select_item(Tiles.WOOD_PLANK)
+	await get_tree().physics_frame
+	check(view.marks.has(t), "white placement marks show where the plank can go (%d marks)" % view.marks.size())
+	var feet := Vector2i(((view.player_pos + PlayerPhysics.BOX / 2.0) / TileArt.S).floor())
+	check(not view.marks.has(feet), "no mark on the tile you stand in")
+	var far_mark := false
+	for m in view.marks:
+		if not view.in_reach(m) or view.fg_at(m) != Tiles.AIR:
+			far_mark = true
+	check(not far_mark, "marks only on empty tiles in reach")
 	check(view.tile_at_screen(screen_of(t)) == t, "screen tap maps to the right tile")
 	var r: Dictionary = ws.act_at(screen_of(t))
 	check(r.get("ok", false), "tap places the held block (%s)" % str(r))
@@ -587,7 +596,11 @@ func test_ui_world(ws) -> void:
 	check(ws.item_count(Tiles.WOOD_PLANK) == 29, "placing uses one plank")
 	check(ws.hotbar_items().has(Tiles.WOOD_PLANK), "plank is in the hotbar")
 	await get_tree().create_timer(0.3).timeout
+	await get_tree().physics_frame
+	check(not view.marks.has(t), "mark disappears once the block is placed")
 	await punch_until_gone(ws, t)
+	await get_tree().physics_frame
+	check(view.marks.is_empty(), "no marks while holding the fist")
 	check(view.fg_at(t) == Tiles.AIR and view.fg_layer.get_cell_source_id(t) == -1, "punching breaks the block on screen")
 	check(ws.item_count(Tiles.WOOD_PLANK) == 30, "broken plank goes back into the bag")
 	check(int(Net.you.get("xp", 0)) >= 2, "building gives xp")
