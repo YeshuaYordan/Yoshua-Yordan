@@ -671,7 +671,7 @@ func _moderate(s: Dictionary, msg: Dictionary, kind: String) -> Dictionary:
 		return _err("cant_target")
 	var now := _now()
 	var target_session := _session_of(target)
-	var in_world := not target_session.is_empty() and target_session["world"] == s["world"]
+	var in_world: bool = not target_session.is_empty() and target_session["world"] == s["world"]
 	var tname := str(_accounts[target]["name"])
 	match kind:
 		"world_kick":
