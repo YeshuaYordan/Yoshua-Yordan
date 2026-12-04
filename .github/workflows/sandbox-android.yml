@@ -1,4 +1,4 @@
-name: Sandbox game - Android test APK
+name: ViceTopia - Android test APK
 
 on:
   push:
@@ -74,23 +74,23 @@ jobs:
           cd sandbox-game/game
           mkdir -p build
           godot --headless --import || true
-          godot --headless --verbose --export-release "Android" "build/sandbox-v${APP_VERSION}.apk"
+          godot --headless --verbose --export-release "Android" "build/vicetopia-v${APP_VERSION}.apk"
           ls -la build
-          test -s "build/sandbox-v${APP_VERSION}.apk"
+          test -s "build/vicetopia-v${APP_VERSION}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: sandbox-v${{ env.APP_VERSION }}
+          name: vicetopia-v${{ env.APP_VERSION }}
           path: sandbox-game/game/build/*.apk
 
       - name: Publish test release (easy phone download)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: sandbox-build-${{ github.run_number }}
-          name: Sandbox test build v${{ env.APP_VERSION }}
+          tag_name: vicetopia-build-${{ github.run_number }}
+          name: ViceTopia test build v${{ env.APP_VERSION }}
           target_commitish: ${{ github.sha }}
           prerelease: true
           body: |
-            Test APK for the 2D sandbox game (branch `${{ github.ref_name }}`).
+            Test APK for ViceTopia (branch `${{ github.ref_name }}`).
             On your phone: tap the .apk below → Download → Install.
           files: sandbox-game/game/build/*.apk

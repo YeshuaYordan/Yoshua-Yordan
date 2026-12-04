@@ -1,8 +1,8 @@
-# 2D Sandbox World Game — Plan
+# ViceTopia — 2D Sandbox World Game Plan
 
 > Status: **plan draft**: waiting for the owner to check it. Nothing is built yet.
 > Building starts only when the owner says **"start"**.
-> Game name: **decided later** (placeholder: "Sandbox").
+> Game name: **ViceTopia** ✅ (Android package ID: `com.vicetopia.game`)
 
 ## 1. Summary
 
@@ -279,7 +279,6 @@ Each stage ends with an APK the owner tests on the phone before the next stage s
 - Nothing is needed for Phase 1 except a GitHub account (already have) and the phone.
 
 ## 9. Open questions (to decide later)
-- Game name.
 - Character look and customization.
 - Currency, shop, trading rules and how money is made (cosmetics, etc.).
 - What happens on a failed Play Integrity check: block or limited mode.

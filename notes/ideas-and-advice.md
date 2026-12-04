@@ -7,7 +7,7 @@ Notes from planning talks. The main game plan is in [`../zombie-game/PLAN.md`](.
   - New personal developer accounts need **12+ testers opted in for 14 days in a row** before applying for production.
   - Keep testers active, ship 2–3 updates during the test, and write down feedback (Google asks about it).
   - Earning ideas: starter bundle + rewarded ads + cosmetics first; season pass later; card packs need visible drop odds.
-- **2D sandbox world game** (name TBD) — Android, Godot 4, build/farm in 100×100 player worlds, strong anti-bot design. Plan: [`../sandbox-game/PLAN.md`](../sandbox-game/PLAN.md).
+- **ViceTopia** (2D sandbox world game) — Android, Godot 4, build/farm in 100×100 player worlds, strong anti-bot design. Plan: [`../sandbox-game/PLAN.md`](../sandbox-game/PLAN.md).
 
 ## 2. App / game ideas for Google Play
 **Games**

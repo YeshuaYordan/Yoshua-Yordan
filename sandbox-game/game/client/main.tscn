@@ -57,7 +57,7 @@ theme_override_colors/font_color = Color(1, 0.95, 0.6, 1)
 theme_override_colors/font_outline_color = Color(0.25, 0.15, 0.05, 1)
 theme_override_constants/outline_size = 16
 theme_override_font_sizes/font_size = 96
-text = "SANDBOX"
+text = "VICETOPIA"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="."]
