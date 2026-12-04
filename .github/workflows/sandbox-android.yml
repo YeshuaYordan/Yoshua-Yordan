@@ -74,7 +74,7 @@ jobs:
           cd sandbox-game/game
           mkdir -p build
           godot --headless --import || true
-          godot --headless --export-release "Android" "build/sandbox-v${APP_VERSION}.apk"
+          godot --headless --verbose --export-release "Android" "build/sandbox-v${APP_VERSION}.apk"
           ls -la build
           test -s "build/sandbox-v${APP_VERSION}.apk"
 
