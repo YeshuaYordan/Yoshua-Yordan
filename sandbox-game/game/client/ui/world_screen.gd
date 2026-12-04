@@ -12,30 +12,32 @@ var world_view: WorldView
 var controls: TouchControls
 var rejected_moves := 0
 var _touches := {}
+var _pinch := 1.0
 
 
 func _ready() -> void:
 	name = "WorldScreen"
 	UI.full_rect(self)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(UI.full_rect(UI.color_rect(Color(0.45, 0.75, 0.97))))
+	# Sky behind everything (its own layer so the camera doesn't move it).
+	var sky_layer := CanvasLayer.new()
+	sky_layer.layer = -10
+	add_child(sky_layer)
+	sky_layer.add_child(UI.full_rect(UI.color_rect(Color(0.45, 0.75, 0.97))))
 
-	var container := SubViewportContainer.new()
-	container.stretch = true
-	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(UI.full_rect(container))
-	var vp := SubViewport.new()
-	vp.transparent_bg = true
-	container.add_child(vp)
+	# The world is drawn directly to the screen (sharp pixels, no double scaling).
 	world_view = WorldView.new()
-	vp.add_child(world_view)
+	add_child(world_view)
 	var built := world_view.build(world.get("tiles", {}))
 	world_view.player_moved.connect(_on_player_moved)
 
-	# HUD
+	# HUD on its own layer so it stays still while the camera moves.
+	var hud_layer := CanvasLayer.new()
+	hud_layer.layer = 1
+	add_child(hud_layer)
 	var hud := MarginContainer.new()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(UI.full_rect(hud))
+	hud_layer.add_child(UI.full_rect(hud))
 	UI.apply_safe_margins(hud, 20)
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -83,6 +85,11 @@ func _ready() -> void:
 	add_child(controls)
 
 
+func _exit_tree() -> void:
+	# Leaving the world: reset the camera so the lobby is drawn normally.
+	get_viewport().canvas_transform = Transform2D.IDENTITY
+
+
 func _on_player_moved(pos: Vector2, vel: Vector2) -> void:
 	var r := Net.request({"type": "move", "x": pos.x, "y": pos.y, "vx": vel.x, "vy": vel.y})
 	if not r.get("ok", false) and r.get("error", "") == "bad_move":
@@ -100,6 +107,7 @@ func _input(event: InputEvent) -> void:
 			_touches[event.index] = event.position
 		elif not event.pressed:
 			_touches.erase(event.index)
+			_pinch = 1.0
 	elif event is InputEventScreenDrag and _touches.has(event.index):
 		var prev: Vector2 = _touches[event.index]
 		_touches[event.index] = event.position
@@ -111,7 +119,10 @@ func _input(event: InputEvent) -> void:
 			var old_d := prev.distance_to(other_pos)
 			var new_d: float = event.position.distance_to(other_pos)
 			if old_d > 10.0:
-				world_view.zoom_by(new_d / old_d)
+				_pinch *= new_d / old_d
+				if _pinch > 1.3 or _pinch < 1.0 / 1.3:
+					world_view.zoom_by(_pinch)
+					_pinch = 1.0
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			world_view.zoom_by(1.1)

@@ -289,15 +289,20 @@ func test_ui() -> void:
 	check(view.on_floor, "lands again after jump")
 	await get_tree().create_timer(0.3).timeout
 	check(main.current.rejected_moves == 0, "server accepted all real moves")
-	view.zoom_by(0.001)
-	check(is_equal_approx(view._zoom_tiles, view.MAX_TILES_ACROSS), "can't zoom out too far")
-	view.zoom_by(1000.0)
-	check(is_equal_approx(view._zoom_tiles, view.MIN_TILES_ACROSS), "can't zoom in too far")
+	check(not view.zoom_steps.is_empty(), "zoom steps exist (%s)" % str(view.zoom_steps))
+	for i in 10:
+		view.zoom_by(0.5)
+	check(view.zoom_index == 0 and view.tiles_across() <= view.MAX_TILES_ACROSS + 0.01, "can't zoom out too far (%.1f tiles)" % view.tiles_across())
+	for i in 10:
+		view.zoom_by(2.0)
+	check(view.zoom_index == view.zoom_steps.size() - 1 and view.tiles_across() >= view.MIN_TILES_ACROSS - 0.01, "can't zoom in too far (%.1f tiles)" % view.tiles_across())
 	var cam_target: Vector2 = view.player_pos + PlayerPhysics.BOX / 2.0
 	check(view.camera.position.distance_to(cam_target) < 1.0, "camera follows the player")
+	check(not view.camera.position_smoothing_enabled, "no camera smoothing (sharp pixels)")
 	await get_tree().create_timer(1.2).timeout
 	main.current.exit_requested.emit()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(main.current.name == "LobbyScreen", "back to lobby after Exit")
+	check(get_viewport().canvas_transform == Transform2D.IDENTITY, "lobby not moved by world camera")
 	check(main.current.recent_list.get_child_count() >= 1, "recent list filled")

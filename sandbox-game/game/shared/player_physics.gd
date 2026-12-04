@@ -5,7 +5,7 @@ extends RefCounted
 const Tiles := preload("res://shared/tiles.gd")
 
 const TILE := 32
-const BOX := Vector2(22, 60)        # hitbox: a bit under 1 x 2 tiles so 2-high gaps fit
+const BOX := Vector2(20, 30)        # hitbox: a bit under 1 x 1 tile so 1-block gaps fit
 const WALK_SPEED := 160.0           # px/s = 5 tiles per second
 const GRAVITY := 1800.0
 const JUMP_VELOCITY := -610.0       # jump height ~3.2 tiles
