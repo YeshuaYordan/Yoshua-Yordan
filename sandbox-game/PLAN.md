@@ -260,14 +260,14 @@ Each stage ends with an APK the owner tests on the phone before the next stage s
 | 0 ✅ | Project setup + GitHub Actions APK build (Gradle build; works on ROG Phone 8, Android 16) | An empty app with a version number installs on the phone |
 | 1 ✅ | Login (dev login) + lobby screen + world list | Type a name, see the lists |
 | 2 ✅ | World creation + drawing the 100×100 world + camera | Enter a world and look around |
-| 3 | Character (1×2) movement + multi-touch controls + camera follows player, limited zoom (20–35 tiles across) + server move checks | Walk, jump, collisions |
-| 4 | Breaking and placing blocks + inventory + hotbar (server-checked) | Build things |
-| 5 | Saving worlds + My Worlds and Recently Visited | Close the app, come back, the world is still there |
-| 6 | World Lock + friends + kick, ban, mute | Ownership rules |
-| 7 | Chat + spam limits + report button | Chat rules |
-| 8 | Fake "bot players" for testing 100 players in a world | Performance with a crowd |
-| 9 | Android plugin: device checks (auto-clicker, signature, hooks) | Warning screens |
-| 10 | Farming (seeds, real-time growing, harvest, daily caps) | Farming |
+| 3 ✅ | Character (1×1) movement + multi-touch controls + camera follows player, limited zoom (20–35 tiles across) + server move checks | Walk, jump, collisions |
+| 4 ✅ | Breaking and placing blocks + inventory + hotbar (server-checked) | Build things |
+| 5 ✅ | Saving worlds + My Worlds and Recently Visited | Close the app, come back, the world is still there |
+| 6 ✅ | World Lock + friends + kick, ban, mute | Ownership rules |
+| 7 ✅ | Chat + spam limits + report button | Chat rules |
+| 8 ✅ | Fake "bot players" for testing 100 players in a world | Performance with a crowd |
+| 9 ✅ | Device checks (auto-clicker, hooks, root; APK signature check comes with Play Integrity online) | Warning screens |
+| 10 ✅ | Farming (seeds, real-time growing, harvest, daily caps) | Farming |
 | — | **Online phase:** server hosting, Google login, Play Integrity, account limits, admin panel, auto-farm detection, Play internal testing | Real multiplayer with friends |
 
 ## 8. What the owner needs to set up (later, with step-by-step help)
