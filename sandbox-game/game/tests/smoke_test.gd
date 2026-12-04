@@ -1,0 +1,143 @@
+extends Node
+## Runs on GitHub before every APK build. Prints "ALL TESTS PASSED" or fails the build.
+
+const GameServer := preload("res://server/game_server.gd")
+const Rules := preload("res://shared/rules.gd")
+
+var failures := 0
+var clock := [1000000.0]
+
+
+func _ready() -> void:
+	await get_tree().process_frame
+	test_rules()
+	test_server()
+	await test_ui()
+	if failures == 0:
+		print("ALL TESTS PASSED")
+		get_tree().quit(0)
+	else:
+		print("TESTS FAILED: %d" % failures)
+		get_tree().quit(1)
+
+
+func check(cond: bool, what: String) -> void:
+	if cond:
+		print("  ok   ", what)
+	else:
+		failures += 1
+		print("  FAIL ", what)
+
+
+func test_rules() -> void:
+	print("Rules")
+	check(Rules.validate_world_name("ABC") == "", "valid world name")
+	check(Rules.validate_world_name("AB") == "name_too_short", "world name too short")
+	check(Rules.validate_world_name("A".repeat(25)) == "name_too_long", "world name too long")
+	check(Rules.validate_world_name("MY WORLD") == "name_bad_chars", "world name with space")
+	check(Rules.validate_world_name("WWWSHOP") == "name_blocked", "blocked world name")
+	check(Rules.validate_player_name("Yoshua_1") == "", "valid player name")
+	check(Rules.validate_player_name("SuperAdmin") == "name_blocked", "impersonation blocked")
+	check(Rules.normalize_world_name("  home1 ") == "HOME1", "world name upper-cased")
+
+
+func fresh_server() -> GameServer:
+	var dir := "user://test_server_%d" % randi()
+	return GameServer.new(dir, func() -> float: return clock[0])
+
+
+func tick(seconds: float = 1.1) -> void:
+	clock[0] += seconds
+
+
+func test_server() -> void:
+	print("Server")
+	var sv := fresh_server()
+	check(sv.handle("", {"type": "lobby"}).get("error") == "not_logged_in", "lobby needs login")
+	check(sv.handle("", "junk").get("error") == "bad_request", "junk request rejected")
+	check(sv.handle("", {"type": "login_dev", "name": "x", "device_id": "D1"}).get("error") == "name_too_short", "bad name rejected")
+
+	var r := sv.handle("", {"type": "login_dev", "name": "Alice", "device_id": "D1"})
+	check(r.get("ok", false), "login works")
+	var t := str(r.get("token", ""))
+
+	# Max 3 accounts per device
+	check(sv.handle("", {"type": "login_dev", "name": "Bob", "device_id": "D1"}).get("ok", false), "2nd account on device")
+	check(sv.handle("", {"type": "login_dev", "name": "Carl", "device_id": "D1"}).get("ok", false), "3rd account on device")
+	check(sv.handle("", {"type": "login_dev", "name": "Dave", "device_id": "D1"}).get("error") == "device_limit", "4th account on device blocked")
+	check(sv.handle("", {"type": "login_dev", "name": "Dave", "device_id": "D2"}).get("ok", false), "other device still works")
+	# Existing account logging in again on its own device is fine
+	r = sv.handle("", {"type": "login_dev", "name": "alice", "device_id": "D1"})
+	check(r.get("ok", false) and r["account"]["name"] == "Alice", "re-login same account (case-insensitive)")
+	check(sv.handle(t, {"type": "lobby"}).get("error") == "not_logged_in", "old session kicked on new login")
+	t = str(r["token"])
+
+	tick()
+	check(sv.handle(t, {"type": "enter_world", "name": "a b"}).get("error") == "name_bad_chars", "bad world name rejected")
+	r = sv.handle(t, {"type": "enter_world", "name": "home"})
+	check(r.get("ok", false) and r["world"]["name"] == "HOME" and r["world"]["created"] == true, "new world created")
+	r = sv.handle(t, {"type": "enter_world", "name": "HOME"})
+	check(r.get("ok", false) and r["world"]["created"] == false, "existing world entered")
+
+	# 5 new worlds per day
+	for i in 4:
+		tick()
+		sv.handle(t, {"type": "enter_world", "name": "WORLD%d" % i})
+	tick()
+	check(sv.handle(t, {"type": "enter_world", "name": "SIXTH"}).get("error") == "world_limit", "6th new world today blocked")
+	tick()
+	check(sv.handle(t, {"type": "enter_world", "name": "HOME"}).get("ok", false), "existing world still enterable")
+	tick(86400.0)
+	check(sv.handle(t, {"type": "enter_world", "name": "SIXTH"}).get("ok", false), "new day resets world limit")
+
+	tick()
+	var lobby := sv.handle(t, {"type": "lobby"})
+	check(lobby.get("ok", false), "lobby works")
+	check(lobby["recent"].size() == 6 and lobby["recent"][0]["name"] == "SIXTH", "recent worlds newest first")
+	check(lobby["top"][0]["name"] == "SIXTH" and lobby["top"][0]["players"] == 1, "top worlds shows player count")
+	check(lobby["mine"].is_empty(), "no owned worlds before World Lock")
+
+	# Rate limit (anti-bot layer 1)
+	tick()
+	var blocked := 0
+	for i in 20:
+		if sv.handle(t, {"type": "lobby"}).get("error") == "too_fast":
+			blocked += 1
+	check(blocked == 20 - Rules.MAX_REQUESTS_PER_SEC, "too-fast requests blocked")
+
+	# Saved to disk and loaded again
+	var sv2 := GameServer.new(sv._dir, func() -> float: return clock[0])
+	r = sv2.handle("", {"type": "login_dev", "name": "Alice", "device_id": "D1"})
+	tick()
+	lobby = sv2.handle(str(r["token"]), {"type": "lobby"})
+	check(lobby.get("ok", false) and lobby["recent"].size() == 6, "data survives restart")
+	check(sv2.handle("", {"type": "login_dev", "name": "Eve", "device_id": "D1"}).get("error") == "device_limit", "device limit survives restart")
+
+	sv.allow_dev_login = false
+	check(sv.handle("", {"type": "login_dev", "name": "Zed", "device_id": "D9"}).get("error") == "dev_login_disabled", "dev login can be turned off")
+
+
+func test_ui() -> void:
+	print("UI")
+	var main: Node = load("res://client/main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	var login: Node = main.current
+	check(login != null and login.name == "LoginScreen", "login screen shown")
+	login.name_edit.text = "UiTester"
+	login.play_button.pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var lobby: Node = main.current
+	check(lobby.name == "LobbyScreen", "lobby shown after login")
+	lobby.world_edit.text = "UITEST"
+	lobby.enter_button.pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(main.current.name == "WorldScreen", "world screen shown after Enter World")
+	await get_tree().create_timer(1.2).timeout
+	main.current.exit_requested.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(main.current.name == "LobbyScreen", "back to lobby after Exit")
+	check(main.current.recent_list.get_child_count() >= 1, "recent list filled")

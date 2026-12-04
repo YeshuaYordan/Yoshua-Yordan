@@ -8,6 +8,11 @@ config/name="ViceTopia"
 config/version="0.0.0"
 run/main_scene="res://client/main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
+config/quit_on_go_back=false
+
+[autoload]
+
+Net="*res://client/net.gd"
 
 [display]
 
