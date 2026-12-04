@@ -6,6 +6,7 @@ const Rules := preload("res://shared/rules.gd")
 const Tiles := preload("res://shared/tiles.gd")
 const WorldGen := preload("res://shared/world_gen.gd")
 const TileArt := preload("res://client/world/tile_art.gd")
+const PlayerPhysics := preload("res://shared/player_physics.gd")
 
 var failures := 0
 var clock := [1000000.0]
@@ -15,6 +16,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	test_rules()
 	test_world_gen()
+	test_physics()
 	test_server()
 	await test_ui()
 	if failures == 0:
@@ -87,6 +89,57 @@ func test_world_gen() -> void:
 	check(ts != null and ts.get_source_count() == 1, "tile art builds")
 
 
+## Small 10x10 test map: floor on row 8, a wall at x=6 (rows 5-7), platform at (2,5).
+func test_map() -> PackedByteArray:
+	var fg := PackedByteArray()
+	fg.resize(100)
+	for x in 10:
+		fg[8 * 10 + x] = Tiles.DIRT
+		fg[9 * 10 + x] = Tiles.BEDROCK
+	for y in range(5, 8):
+		fg[y * 10 + 6] = Tiles.ROCK
+	fg[5 * 10 + 2] = Tiles.PLATFORM
+	return fg
+
+
+func simulate(fg: PackedByteArray, pos: Vector2, input_x: float, jump: bool, frames: int) -> Dictionary:
+	var vel := Vector2.ZERO
+	var grounded := false
+	var top := pos.y
+	for i in frames:
+		var r := PlayerPhysics.step(fg, 10, 10, pos, vel, input_x, jump, grounded, 1.0 / 60.0)
+		pos = r["pos"]
+		vel = r["vel"]
+		grounded = r["on_floor"]
+		top = minf(top, pos.y)
+	return {"pos": pos, "on_floor": grounded, "top": top}
+
+
+func test_physics() -> void:
+	print("Player physics")
+	var fg := test_map()
+	var start := Vector2(1 * 32 + 5, 1 * 32)
+	var r := simulate(fg, start, 0.0, false, 120)
+	var floor_y := 8 * 32 - PlayerPhysics.BOX.y
+	check(r["on_floor"] and absf(r["pos"].y - floor_y) < 1.0, "falls and lands on the floor")
+	check(not PlayerPhysics.box_hits_solid(fg, 10, 10, r["pos"]), "never inside a block")
+	var stand: Vector2 = r["pos"]
+	r = simulate(fg, stand, 1.0, false, 120)
+	check(r["pos"].x + PlayerPhysics.BOX.x <= 6 * 32 + 0.5, "wall stops walking")
+	r = simulate(fg, stand, 0.0, true, 30)
+	var rise: float = (stand.y - r["top"]) / 32.0
+	check(rise > 2.9 and rise < 3.5, "jump height ~3 tiles (%.2f)" % rise)
+	r = simulate(fg, Vector2(2 * 32 + 5, 1 * 32), 0.0, false, 90)
+	check(r["on_floor"] and absf(r["pos"].y - (5 * 32 - PlayerPhysics.BOX.y)) < 1.0, "lands on platform from above")
+	r = simulate(fg, stand + Vector2(32, 0), 0.0, true, 25)
+	check(r["top"] < 5 * 32 - PlayerPhysics.BOX.y, "can jump up through a platform")
+	r = simulate(fg, stand, -1.0, false, 120)
+	check(r["pos"].x >= -0.5, "world edge stops the player")
+	var a := Vector2(5 * 32 - 30, floor_y)
+	check(not PlayerPhysics.path_clear(fg, 10, 10, a, a + Vector2(64, 0)), "path through wall is blocked")
+	check(PlayerPhysics.path_clear(fg, 10, 10, a, a + Vector2(-20, -30)), "free path is clear")
+
+
 func fresh_server() -> GameServer:
 	var dir := "user://test_server_%d" % randi()
 	return GameServer.new(dir, func() -> float: return clock[0])
@@ -146,6 +199,31 @@ func test_server() -> void:
 	check(lobby["top"][0]["name"] == "SIXTH" and lobby["top"][0]["players"] == 1, "top worlds shows player count")
 	check(lobby["mine"].is_empty(), "no owned worlds before World Lock")
 
+	# Movement checks (anti-cheat layer 1)
+	tick()
+	var spawn_pos := PlayerPhysics.spawn_pos(home_tiles["spawn"])
+	r = sv.handle(t, {"type": "enter_world", "name": "HOME"})
+	tick(0.1)
+	r = sv.handle(t, {"type": "move", "x": spawn_pos.x + 15, "y": spawn_pos.y})
+	check(r.get("ok", false), "normal walk accepted")
+	tick(0.1)
+	r = sv.handle(t, {"type": "move", "x": spawn_pos.x + 500, "y": spawn_pos.y})
+	check(r.get("error") == "bad_move" and absf(float(r["x"]) - (spawn_pos.x + 15)) < 0.1, "teleport rejected, snapped back")
+	tick(0.1)
+	r = sv.handle(t, {"type": "move", "x": spawn_pos.x + 15, "y": spawn_pos.y + 40})
+	check(r.get("error") == "bad_move", "moving into the ground rejected")
+	tick(5.0)
+	r = sv.handle(t, {"type": "move", "x": spawn_pos.x + 15 + 150, "y": spawn_pos.y})
+	check(r.get("error") == "bad_move", "big jump after standing still rejected")
+	r = sv.handle(t, {"type": "move", "x": "abc", "y": null})
+	check(r.get("error") == "bad_move", "junk move rejected")
+	tick()
+	var too_fast := 0
+	for i in 20:
+		if sv.handle(t, {"type": "move", "x": spawn_pos.x + 15, "y": spawn_pos.y}).get("error") == "too_fast":
+			too_fast += 1
+	check(too_fast == 5, "move spam limited")
+
 	# Rate limit (anti-bot layer 1)
 	tick()
 	var blocked := 0
@@ -191,10 +269,32 @@ func test_ui() -> void:
 	check(main.current.name == "WorldScreen", "world screen shown after Enter World")
 	var view = main.current.world_view
 	check(view != null and view.fg_layer != null and view.fg_layer.get_used_cells().size() > 4000, "world tiles drawn")
-	view.pan(Vector2(-100000, -100000))
-	check(view.camera.position.x <= view.world_size_px.x and view.camera.position.y <= view.world_size_px.y, "camera stays inside world")
-	view.zoom_by(100.0)
-	check(is_equal_approx(view.camera.zoom.x, view.ZOOM_MAX), "zoom is limited")
+	check(view.player != null, "player exists")
+	for i in 40:
+		await get_tree().physics_frame
+	check(view.on_floor, "player stands on the ground at spawn")
+	var start_x: float = view.player_pos.x
+	Input.action_press("move_right")
+	for i in 30:
+		await get_tree().physics_frame
+	Input.action_release("move_right")
+	check(view.player_pos.x > start_x + 20 or view.player_pos.x >= view.world_size_px.x - 40, "walking right moves the player")
+	Input.action_press("jump")
+	for i in 10:
+		await get_tree().physics_frame
+	Input.action_release("jump")
+	check(not view.on_floor, "jump leaves the ground")
+	for i in 90:
+		await get_tree().physics_frame
+	check(view.on_floor, "lands again after jump")
+	await get_tree().create_timer(0.3).timeout
+	check(main.current.rejected_moves == 0, "server accepted all real moves")
+	view.zoom_by(0.001)
+	check(is_equal_approx(view._zoom_tiles, view.MAX_TILES_ACROSS), "can't zoom out too far")
+	view.zoom_by(1000.0)
+	check(is_equal_approx(view._zoom_tiles, view.MIN_TILES_ACROSS), "can't zoom in too far")
+	var cam_target: Vector2 = view.player_pos + PlayerPhysics.BOX / 2.0
+	check(view.camera.position.distance_to(cam_target) < 1.0, "camera follows the player")
 	await get_tree().create_timer(1.2).timeout
 	main.current.exit_requested.emit()
 	await get_tree().process_frame

@@ -1,14 +1,16 @@
 extends Control
-## In-world screen: the world view plus the HUD (world name, exit, zoom).
-## Stage 2: look around only. Character + building come in Stage 3-4.
+## In-world screen: the world view, the player, touch controls and the HUD.
 
 signal exit_requested
 
 const UI := preload("res://client/ui/ui_kit.gd")
 const WorldView := preload("res://client/world/world_view.gd")
+const TouchControls := preload("res://client/ui/touch_controls.gd")
 
 var world: Dictionary = {}
 var world_view: WorldView
+var controls: TouchControls
+var rejected_moves := 0
 var _touches := {}
 
 
@@ -28,6 +30,7 @@ func _ready() -> void:
 	world_view = WorldView.new()
 	vp.add_child(world_view)
 	var built := world_view.build(world.get("tiles", {}))
+	world_view.player_moved.connect(_on_player_moved)
 
 	# HUD
 	var hud := MarginContainer.new()
@@ -48,44 +51,59 @@ func _ready() -> void:
 	exit.pressed.connect(func() -> void: exit_requested.emit())
 	top.add_child(exit)
 
-	var bottom := HBoxContainer.new()
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.size_flags_vertical = Control.SIZE_SHRINK_END
-	bottom.add_theme_constant_override("separation", 12)
-	hud.add_child(bottom)
-	var hint_text := "Drag to look around · pinch to zoom"
+	var hint_text := "◀ ▶ walk · jump button · pinch or +/− to zoom"
 	if world.get("created", false):
-		hint_text = "New world created! " + hint_text
+		hint_text = "New world created!  " + hint_text
 	if not built:
 		hint_text = "Could not load this world."
-	bottom.add_child(UI.label(hint_text, 24, Color(1, 1, 1, 0.85)))
-	var spacer2 := Control.new()
-	spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_child(spacer2)
+	var hint := UI.label(hint_text, 22, Color(1, 1, 1, 0.85))
+	var hint_box := VBoxContainer.new()
+	hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 64)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_box.add_child(gap)
+	hint_box.add_child(hint)
+	hud.add_child(hint_box)
+
+	var zoom_row := HBoxContainer.new()
+	zoom_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zoom_row.alignment = BoxContainer.ALIGNMENT_END
+	zoom_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	zoom_row.add_theme_constant_override("separation", 12)
+	hud.add_child(zoom_row)
 	var zoom_out := UI.button(" − ", UI.COLOR_SLATE, 34)
-	zoom_out.pressed.connect(func() -> void: world_view.zoom_by(1.0 / 1.25))
-	bottom.add_child(zoom_out)
+	zoom_out.pressed.connect(func() -> void: world_view.zoom_by(1.0 / 1.2))
+	zoom_row.add_child(zoom_out)
 	var zoom_in := UI.button(" + ", UI.COLOR_SLATE, 34)
-	zoom_in.pressed.connect(func() -> void: world_view.zoom_by(1.25))
-	bottom.add_child(zoom_in)
+	zoom_in.pressed.connect(func() -> void: world_view.zoom_by(1.2))
+	zoom_row.add_child(zoom_in)
+
+	controls = TouchControls.new()
+	add_child(controls)
 
 
-## Touch: one finger drags the camera, two fingers pinch-zoom. Mouse wheel zooms (desktop).
+func _on_player_moved(pos: Vector2, vel: Vector2) -> void:
+	var r := Net.request({"type": "move", "x": pos.x, "y": pos.y, "vx": vel.x, "vy": vel.y})
+	if not r.get("ok", false) and r.get("error", "") == "bad_move":
+		rejected_moves += 1
+		world_view.snap_to(Vector2(float(r["x"]), float(r["y"])))
+
+
+## Pinch with two fingers (in the upper part of the screen, away from the
+## walk/jump buttons) to zoom. Mouse wheel zooms on a computer.
 func _input(event: InputEvent) -> void:
 	if world_view == null or world_view.camera == null:
 		return
 	if event is InputEventScreenTouch:
-		if event.pressed:
+		if event.pressed and event.position.y < get_viewport_rect().size.y * 0.65:
 			_touches[event.index] = event.position
-		else:
+		elif not event.pressed:
 			_touches.erase(event.index)
-	elif event is InputEventScreenDrag:
-		var prev: Vector2 = _touches.get(event.index, event.position - event.relative)
+	elif event is InputEventScreenDrag and _touches.has(event.index):
+		var prev: Vector2 = _touches[event.index]
 		_touches[event.index] = event.position
-		if _touches.size() == 1:
-			world_view.pan(event.relative)
-		elif _touches.size() == 2:
+		if _touches.size() == 2:
 			var other_pos := Vector2.ZERO
 			for k in _touches:
 				if k != event.index:

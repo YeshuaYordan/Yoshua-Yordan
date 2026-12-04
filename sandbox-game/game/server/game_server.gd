@@ -5,6 +5,10 @@ extends RefCounted
 
 const Rules := preload("res://shared/rules.gd")
 const WorldGen := preload("res://shared/world_gen.gd")
+const PlayerPhysics := preload("res://shared/player_physics.gd")
+
+const MAX_MOVES_PER_SEC := 15
+const MOVE_TOLERANCE := 12.0
 
 var allow_dev_login := true
 
@@ -36,6 +40,8 @@ func handle(token: String, msg: Variant) -> Dictionary:
 	if not _sessions.has(token):
 		return _err("not_logged_in")
 	var s: Dictionary = _sessions[token]
+	if req_type == "move":
+		return _move(s, msg)
 	if not _allow_request(s):
 		return _err("too_fast")
 	match req_type:
@@ -98,6 +104,11 @@ func _login_dev(msg: Dictionary) -> Dictionary:
 		"world": "",
 		"window_start": _now(),
 		"window_count": 0,
+		"pos": Vector2.ZERO,
+		"move_time": _now(),
+		"move_window_start": _now(),
+		"move_count": 0,
+		"bad_moves": 0,
 	}
 	var acc: Dictionary = _accounts[account_id]
 	return {"ok": true, "token": token, "account": {"id": account_id, "name": acc["name"]}}
@@ -164,8 +175,49 @@ func _enter_world(s: Dictionary, msg: Dictionary) -> Dictionary:
 	recent.push_front(name)
 	acc["recent"] = recent.slice(0, Rules.RECENT_WORLDS_MAX)
 	_save()
-	var tiles := WorldGen.encode(_tiles_for(name))
+	var data := _tiles_for(name)
+	s["pos"] = PlayerPhysics.spawn_pos(data["spawn"])
+	s["move_time"] = _now()
+	var tiles := WorldGen.encode(data)
 	return {"ok": true, "world": {"name": name, "created": created, "owner_id": w["owner_id"], "tiles": tiles}}
+
+
+## Anti-cheat layer 1: the app moves the player, the server checks every move
+## (speed limit, no teleports, no walking through blocks). Bad move = snap back.
+func _move(s: Dictionary, msg: Dictionary) -> Dictionary:
+	if s["world"] == "":
+		return _err("not_in_world")
+	var now := _now()
+	if now - float(s["move_window_start"]) >= 1.0:
+		s["move_window_start"] = now
+		s["move_count"] = 0
+	s["move_count"] = int(s["move_count"]) + 1
+	if int(s["move_count"]) > MAX_MOVES_PER_SEC:
+		return _err("too_fast")
+
+	var xv: Variant = msg.get("x")
+	var yv: Variant = msg.get("y")
+	var numbers := (xv is float or xv is int) and (yv is float or yv is int)
+	var nx := float(xv) if numbers else NAN
+	var ny := float(yv) if numbers else NAN
+	var old: Vector2 = s["pos"]
+	if numbers and is_finite(nx) and is_finite(ny):
+		var dt := clampf(now - float(s["move_time"]), 0.05, 0.25)
+		var dx := nx - old.x
+		var dy := ny - old.y
+		var ok := absf(dx) <= PlayerPhysics.WALK_SPEED * dt + MOVE_TOLERANCE \
+			and dy >= PlayerPhysics.JUMP_VELOCITY * dt - MOVE_TOLERANCE \
+			and dy <= PlayerPhysics.MAX_FALL * dt + MOVE_TOLERANCE
+		if ok:
+			var data := _tiles_for(s["world"])
+			ok = PlayerPhysics.path_clear(data["fg"], int(data["w"]), int(data["h"]), old, Vector2(nx, ny))
+		if ok:
+			s["pos"] = Vector2(nx, ny)
+			s["move_time"] = now
+			return {"ok": true}
+	s["bad_moves"] = int(s["bad_moves"]) + 1
+	s["move_time"] = now
+	return {"ok": false, "error": "bad_move", "x": old.x, "y": old.y}
 
 
 func _leave_world(s: Dictionary) -> Dictionary:

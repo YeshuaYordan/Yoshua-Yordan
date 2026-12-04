@@ -258,9 +258,9 @@ Each stage ends with an APK the owner tests on the phone before the next stage s
 | # | Stage | What you can test |
 |---|---|---|
 | 0 ✅ | Project setup + GitHub Actions APK build (Gradle build; works on ROG Phone 8, Android 16) | An empty app with a version number installs on the phone |
-| 1 | Login (dev login) + lobby screen + world list | Type a name, see the lists |
-| 2 | World creation + drawing the 100×100 world + camera | Enter a world and look around |
-| 3 | Character movement + touch controls | Walk, jump, collisions |
+| 1 ✅ | Login (dev login) + lobby screen + world list | Type a name, see the lists |
+| 2 ✅ | World creation + drawing the 100×100 world + camera | Enter a world and look around |
+| 3 | Character (1×2) movement + multi-touch controls + camera follows player, limited zoom (20–35 tiles across) + server move checks | Walk, jump, collisions |
 | 4 | Breaking and placing blocks + inventory + hotbar (server-checked) | Build things |
 | 5 | Saving worlds + My Worlds and Recently Visited | Close the app, come back, the world is still there |
 | 6 | World Lock + friends + kick, ban, mute | Ownership rules |
