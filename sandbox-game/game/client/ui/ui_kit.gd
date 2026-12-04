@@ -75,3 +75,28 @@ static func color_rect(color: Color) -> ColorRect:
 	r.color = color
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+
+## Keeps UI away from the phone's camera cutout / rounded corners (Android "safe area").
+static func apply_safe_margins(margin: MarginContainer, base: int) -> void:
+	var m := safe_area_insets(margin)
+	margin.add_theme_constant_override("margin_left", base + int(m.x))
+	margin.add_theme_constant_override("margin_top", base + int(m.y))
+	margin.add_theme_constant_override("margin_right", base + int(m.z))
+	margin.add_theme_constant_override("margin_bottom", base + int(m.w))
+
+
+## Returns (left, top, right, bottom) insets in game units.
+static func safe_area_insets(node: Control) -> Vector4:
+	var win := Vector2(DisplayServer.window_get_size())
+	var safe := DisplayServer.get_display_safe_area()
+	if win.x <= 0 or win.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0:
+		return Vector4.ZERO
+	var vp := node.get_viewport().get_visible_rect().size
+	var sx := vp.x / win.x
+	var sy := vp.y / win.y
+	return Vector4(
+		maxf(0.0, safe.position.x * sx),
+		maxf(0.0, safe.position.y * sy),
+		maxf(0.0, (win.x - safe.end.x) * sx),
+		maxf(0.0, (win.y - safe.end.y) * sy))

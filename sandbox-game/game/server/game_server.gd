@@ -4,6 +4,7 @@ extends RefCounted
 ## The client NEVER decides results. It sends requests; this code checks them and answers.
 
 const Rules := preload("res://shared/rules.gd")
+const WorldGen := preload("res://shared/world_gen.gd")
 
 var allow_dev_login := true
 
@@ -15,6 +16,7 @@ var _device_accounts := {}  # device_id -> Array of account_ids
 var _worlds := {}           # WORLD NAME -> world Dictionary
 var _sessions := {}         # token -> session Dictionary
 var _sort_counts := {}
+var _world_tiles := {}      # WORLD NAME -> decoded world data (loaded worlds)
 
 
 func _init(save_dir: String, now_func: Callable = Callable()) -> void:
@@ -147,6 +149,7 @@ func _enter_world(s: Dictionary, msg: Dictionary) -> Dictionary:
 			"created_by": acc["id"],
 			"created_at": _now(),
 			"last_active": _now(),
+			"seed": (name + str(_now())).hash(),
 		}
 		created = true
 	elif s["world"] != name and int(_player_counts().get(name, 0)) >= Rules.MAX_PLAYERS_PER_WORLD:
@@ -161,7 +164,8 @@ func _enter_world(s: Dictionary, msg: Dictionary) -> Dictionary:
 	recent.push_front(name)
 	acc["recent"] = recent.slice(0, Rules.RECENT_WORLDS_MAX)
 	_save()
-	return {"ok": true, "world": {"name": name, "created": created, "owner_id": w["owner_id"]}}
+	var tiles := WorldGen.encode(_tiles_for(name))
+	return {"ok": true, "world": {"name": name, "created": created, "owner_id": w["owner_id"], "tiles": tiles}}
 
 
 func _leave_world(s: Dictionary) -> Dictionary:
@@ -179,6 +183,34 @@ func _allow_request(s: Dictionary) -> bool:
 		s["window_count"] = 0
 	s["window_count"] = int(s["window_count"]) + 1
 	return int(s["window_count"]) <= Rules.MAX_REQUESTS_PER_SEC
+
+
+## Loads a world's tiles (memory -> file -> generate new).
+func _tiles_for(name: String) -> Dictionary:
+	if _world_tiles.has(name):
+		return _world_tiles[name]
+	var path := _dir.path_join("worlds").path_join(name + ".json")
+	var data := {}
+	if FileAccess.file_exists(path):
+		data = WorldGen.decode(JSON.parse_string(FileAccess.get_file_as_string(path)))
+		if data.is_empty():
+			push_error("World file damaged: " + name)
+	if data.is_empty():
+		var w: Dictionary = _worlds[name]
+		if not w.has("seed"):
+			w["seed"] = name.hash()
+		data = WorldGen.generate(int(w["seed"]))
+		_save_tiles(name, data)
+	_world_tiles[name] = data
+	return data
+
+
+func _save_tiles(name: String, data: Dictionary) -> void:
+	var folder := _dir.path_join("worlds")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	var f := FileAccess.open(folder.path_join(name + ".json"), FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(WorldGen.encode(data)))
 
 
 func _top_sort(a: Dictionary, b: Dictionary) -> bool:

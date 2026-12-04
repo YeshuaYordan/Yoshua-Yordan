@@ -3,6 +3,9 @@ extends Node
 
 const GameServer := preload("res://server/game_server.gd")
 const Rules := preload("res://shared/rules.gd")
+const Tiles := preload("res://shared/tiles.gd")
+const WorldGen := preload("res://shared/world_gen.gd")
+const TileArt := preload("res://client/world/tile_art.gd")
 
 var failures := 0
 var clock := [1000000.0]
@@ -11,6 +14,7 @@ var clock := [1000000.0]
 func _ready() -> void:
 	await get_tree().process_frame
 	test_rules()
+	test_world_gen()
 	test_server()
 	await test_ui()
 	if failures == 0:
@@ -39,6 +43,48 @@ func test_rules() -> void:
 	check(Rules.validate_player_name("Yoshua_1") == "", "valid player name")
 	check(Rules.validate_player_name("SuperAdmin") == "name_blocked", "impersonation blocked")
 	check(Rules.normalize_world_name("  home1 ") == "HOME1", "world name upper-cased")
+
+
+func count_tile(arr: PackedByteArray, id: int) -> int:
+	var n := 0
+	for b in arr:
+		if b == id:
+			n += 1
+	return n
+
+
+func test_world_gen() -> void:
+	print("World generation")
+	var a := WorldGen.generate(12345)
+	var b := WorldGen.generate(12345)
+	var c := WorldGen.generate(999)
+	var fg: PackedByteArray = a["fg"]
+	var W := WorldGen.W
+	check(fg.size() == 100 * 100, "world is 100x100")
+	check(fg == b["fg"] and a["spawn"] == b["spawn"], "same seed = same world")
+	check(fg != c["fg"], "different seed = different world")
+	var bottom_ok := true
+	for x in W:
+		if fg[(WorldGen.H - 1) * W + x] != Tiles.BEDROCK:
+			bottom_ok = false
+	check(bottom_ok, "bottom row is bedrock")
+	check(count_tile(fg, Tiles.SPAWN_DOOR) == 1, "exactly one spawn door")
+	var sp: Vector2i = a["spawn"]
+	check(fg[sp.y * W + sp.x] == Tiles.SPAWN_DOOR, "spawn position is the door")
+	check(fg[(sp.y + 1) * W + sp.x] == Tiles.GRASS, "door stands on grass")
+	check(fg[(sp.y - 1) * W + sp.x] == Tiles.AIR, "air above door")
+	var cave_air := 0
+	for i in range((WorldGen.SURFACE + 5) * W, (WorldGen.H - 4) * W):
+		if fg[i] == Tiles.AIR:
+			cave_air += 1
+	check(cave_air > 50, "caves exist (%d air tiles underground)" % cave_air)
+	check(count_tile(fg, Tiles.GLOW_ORE) > 5, "ores exist")
+	check(count_tile(fg.slice(0, WorldGen.SURFACE * W), Tiles.AIR) == WorldGen.SURFACE * W - 1, "sky is empty except the door")
+	var round_trip := WorldGen.decode(JSON.parse_string(JSON.stringify(WorldGen.encode(a))))
+	check(not round_trip.is_empty() and round_trip["fg"] == fg and round_trip["bg"] == a["bg"] and round_trip["spawn"] == sp, "encode/decode round trip")
+	check(WorldGen.decode({"w": 100}).is_empty(), "damaged data rejected")
+	var ts := TileArt.tileset()
+	check(ts != null and ts.get_source_count() == 1, "tile art builds")
 
 
 func fresh_server() -> GameServer:
@@ -76,8 +122,11 @@ func test_server() -> void:
 	check(sv.handle(t, {"type": "enter_world", "name": "a b"}).get("error") == "name_bad_chars", "bad world name rejected")
 	r = sv.handle(t, {"type": "enter_world", "name": "home"})
 	check(r.get("ok", false) and r["world"]["name"] == "HOME" and r["world"]["created"] == true, "new world created")
+	var home_tiles := WorldGen.decode(r["world"]["tiles"])
+	check(not home_tiles.is_empty(), "world tiles sent on enter")
 	r = sv.handle(t, {"type": "enter_world", "name": "HOME"})
 	check(r.get("ok", false) and r["world"]["created"] == false, "existing world entered")
+	check(WorldGen.decode(r["world"]["tiles"])["fg"] == home_tiles["fg"], "same world tiles on re-enter")
 
 	# 5 new worlds per day
 	for i in 4:
@@ -111,6 +160,11 @@ func test_server() -> void:
 	tick()
 	lobby = sv2.handle(str(r["token"]), {"type": "lobby"})
 	check(lobby.get("ok", false) and lobby["recent"].size() == 6, "data survives restart")
+	tick()
+	var t2 := str(sv2.handle("", {"type": "login_dev", "name": "Alice", "device_id": "D1"})["token"])
+	tick()
+	r = sv2.handle(t2, {"type": "enter_world", "name": "HOME"})
+	check(r.get("ok", false) and WorldGen.decode(r["world"]["tiles"])["fg"] == home_tiles["fg"], "world tiles survive restart")
 	check(sv2.handle("", {"type": "login_dev", "name": "Eve", "device_id": "D1"}).get("error") == "device_limit", "device limit survives restart")
 
 	sv.allow_dev_login = false
@@ -135,6 +189,12 @@ func test_ui() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(main.current.name == "WorldScreen", "world screen shown after Enter World")
+	var view = main.current.world_view
+	check(view != null and view.fg_layer != null and view.fg_layer.get_used_cells().size() > 4000, "world tiles drawn")
+	view.pan(Vector2(-100000, -100000))
+	check(view.camera.position.x <= view.world_size_px.x and view.camera.position.y <= view.world_size_px.y, "camera stays inside world")
+	view.zoom_by(100.0)
+	check(is_equal_approx(view.camera.zoom.x, view.ZOOM_MAX), "zoom is limited")
 	await get_tree().create_timer(1.2).timeout
 	main.current.exit_requested.emit()
 	await get_tree().process_frame

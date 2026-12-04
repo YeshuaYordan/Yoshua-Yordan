@@ -23,9 +23,8 @@ func _ready() -> void:
 	add_child(UI.full_rect(UI.color_rect(Color(0.1, 0.2, 0.3))))
 
 	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 28)
 	add_child(UI.full_rect(margin))
+	UI.apply_safe_margins(margin, 28)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 14)
 	margin.add_child(col)
