@@ -58,7 +58,7 @@ static func generate(seed_value: int) -> Dictionary:
 	# Spawn door on the surface.
 	var sx := rng.randi_range(10, W - 11)
 	fg[(SURFACE - 1) * W + sx] = Tiles.SPAWN_DOOR
-	return {"w": W, "h": H, "fg": fg, "bg": bg, "spawn": Vector2i(sx, SURFACE - 1)}
+	return {"w": W, "h": H, "fg": fg, "bg": bg, "spawn": Vector2i(sx, SURFACE - 1), "trees": {}}
 
 
 ## World data -> plain Dictionary (compressed, base64) for JSON files and network.
@@ -73,6 +73,7 @@ static func encode(data: Dictionary) -> Dictionary:
 		"fg": Marshalls.raw_to_base64(fg.compress(FileAccess.COMPRESSION_DEFLATE)),
 		"bg": Marshalls.raw_to_base64(bg.compress(FileAccess.COMPRESSION_DEFLATE)),
 		"spawn": [spawn.x, spawn.y],
+		"trees": data.get("trees", {}),
 	}
 
 
@@ -89,4 +90,7 @@ static func decode(d: Variant) -> Dictionary:
 	if fg.size() != w * h or bg.size() != w * h:
 		return {}
 	var sp: Array = d["spawn"]
-	return {"w": w, "h": h, "fg": fg, "bg": bg, "spawn": Vector2i(int(sp[0]), int(sp[1]))}
+	var trees: Variant = d.get("trees", {})
+	if not (trees is Dictionary):
+		trees = {}
+	return {"w": w, "h": h, "fg": fg, "bg": bg, "spawn": Vector2i(int(sp[0]), int(sp[1])), "trees": trees}

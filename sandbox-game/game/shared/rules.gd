@@ -13,6 +13,19 @@ const MAX_PLAYERS_PER_WORLD := 100
 const RECENT_WORLDS_MAX := 10
 const TOP_WORLDS_MAX := 8
 const MAX_REQUESTS_PER_SEC := 10          # anti-bot layer 1 (per session)
+const MAX_ACTIONS_PER_SEC := 6            # punch/place (the app does 5 per second)
+const REACH_TILES := 4.5
+const CHAT_MAX_LEN := 120
+const CHAT_RATE_COUNT := 3                # max 3 messages ...
+const CHAT_RATE_WINDOW := 5.0             # ... per 5 seconds
+const MAX_FRIENDS := 20
+
+## New accounts are limited until BOTH are reached (anti-bot layer 2).
+const ESTABLISHED_PLAYTIME := 3 * 3600
+const ESTABLISHED_LEVEL := 5
+## Daily caps (anti-bot layer 2): breaks per day before rewards shrink.
+const DAILY_FULL_REWARDS := 1500
+const DAILY_HALF_REWARDS := 3000
 
 ## Placeholder list. Words are matched inside names (after upper-casing).
 const BLOCKED_WORDS := [
@@ -36,11 +49,68 @@ const ERROR_TEXT := {
 	"bad_request": "Something went wrong.",
 	"unknown_request": "Something went wrong.",
 	"dev_login_disabled": "Test login is turned off.",
+	"not_in_world": "You are not in a world.",
+	"too_far": "Too far away.",
+	"out_of_world": "That's outside the world.",
+	"no_permission": "This world is locked.",
+	"unbreakable": "This can't be broken.",
+	"no_item": "You don't have that item.",
+	"occupied": "Something is already there.",
+	"needs_ground": "Seeds need a block under them.",
+	"cant_place": "That can't be placed.",
+	"already_locked": "This world already has a lock.",
+	"player_in_the_way": "A player is in the way.",
+	"inventory_full": "Your bag is full.",
+	"banned_from_world": "You are banned from this world.",
+	"muted": "You are muted.",
+	"muted_here": "You are muted in this world.",
+	"spam_muted": "Too many messages. You are muted for a bit.",
+	"duplicate": "Don't repeat the same message.",
+	"no_links": "Links are not allowed in chat.",
+	"bad_message": "Message is empty or too long.",
+	"no_such_player": "Player not found.",
+	"not_owner": "Only the world owner can do that.",
+	"cant_target": "You can't do that to this player.",
+	"friends_full": "Friend list is full.",
+	"already_reported": "You already reported this player.",
+	"dev_only": "Test tool only.",
 }
 
 
 static func error_text(code: String) -> String:
 	return ERROR_TEXT.get(code, "Error: " + code)
+
+
+static func level_for_xp(xp: int) -> int:
+	return 1 + int(sqrt(xp / 20.0))
+
+
+static func xp_for_level(level: int) -> int:
+	return (level - 1) * (level - 1) * 20
+
+
+## Links and ads are not allowed in chat.
+static func has_link(text: String) -> bool:
+	var re := RegEx.create_from_string("(?i)(https?://|www\\.|discord\\.gg|\\b[a-z0-9-]{2,}\\s*(\\.|dot)\\s*(com|net|org|id|gg|io|xyz|me|co|ly|link|site|shop)\\b)")
+	return re.search(text) != null
+
+
+## Replaces blocked words with stars.
+static func mask_bad_words(text: String) -> String:
+	var upper := text.to_upper()
+	var out := text
+	for w in BLOCKED_WORDS:
+		var word := str(w)
+		if word in ["HTTP", "WWW", "DOTCOM"]:
+			continue
+		var from := 0
+		while true:
+			var at := upper.find(word, from)
+			if at == -1:
+				break
+			out = out.substr(0, at) + "*".repeat(word.length()) + out.substr(at + word.length())
+			from = at + word.length()
+	return out
 
 
 static func normalize_world_name(raw: String) -> String:

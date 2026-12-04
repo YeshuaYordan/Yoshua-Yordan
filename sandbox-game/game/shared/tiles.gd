@@ -15,7 +15,8 @@ const SPAWN_DOOR := 10
 const WORLD_LOCK := 11
 const CAVE_WALL := 12
 const WALLPAPER := 13
-const COUNT := 14
+const TREE := 14          # a planted seed (sapling / grown tree), drawn separately
+const COUNT := 15
 
 ## hits = punches to break (0 = can't be broken). layer = "fg" or "bg".
 const DEFS := {
@@ -32,4 +33,5 @@ const DEFS := {
 	WORLD_LOCK: {"name": "World Lock", "layer": "fg", "hits": 8, "solid": true},
 	CAVE_WALL: {"name": "Cave Wall", "layer": "bg", "hits": 2, "solid": false},
 	WALLPAPER: {"name": "Wallpaper", "layer": "bg", "hits": 2, "solid": false},
+	TREE: {"name": "Tree", "layer": "fg", "hits": 1, "solid": false},
 }

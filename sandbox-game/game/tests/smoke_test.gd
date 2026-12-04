@@ -7,6 +7,7 @@ const Tiles := preload("res://shared/tiles.gd")
 const WorldGen := preload("res://shared/world_gen.gd")
 const TileArt := preload("res://client/world/tile_art.gd")
 const PlayerPhysics := preload("res://shared/player_physics.gd")
+const Items := preload("res://shared/items.gd")
 
 var failures := 0
 var clock := [1000000.0]
@@ -18,6 +19,7 @@ func _ready() -> void:
 	test_world_gen()
 	test_physics()
 	test_server()
+	test_gameplay()
 	await test_ui()
 	if failures == 0:
 		print("ALL TESTS PASSED")
@@ -247,6 +249,224 @@ func test_server() -> void:
 
 	sv.allow_dev_login = false
 	check(sv.handle("", {"type": "login_dev", "name": "Zed", "device_id": "D9"}).get("error") == "dev_login_disabled", "dev login can be turned off")
+
+
+func events_of(sv: GameServer, token: String) -> Array:
+	var kinds := []
+	for ev in sv.take_events(token):
+		kinds.append(ev["e"])
+	return kinds
+
+
+func act(sv: GameServer, token: String, kind: String, x: int, y: int, item: int = 0) -> Dictionary:
+	tick(0.2)
+	return sv.handle(token, {"type": kind, "x": x, "y": y, "item": item})
+
+
+func chat(sv: GameServer, token: String, text: String) -> Dictionary:
+	tick(2.0)
+	return sv.handle(token, {"type": "chat", "text": text})
+
+
+func test_gameplay() -> void:
+	print("Gameplay (server)")
+	var sv := fresh_server()
+	sv.rng.seed = 42
+	var ta := str(sv.handle("", {"type": "login_dev", "name": "Ann", "device_id": "PA"})["token"])
+	var tb := str(sv.handle("", {"type": "login_dev", "name": "Ben", "device_id": "PB"})["token"])
+	var a_id: String = sv._sessions[ta]["account_id"]
+	var b_id: String = sv._sessions[tb]["account_id"]
+	var ann: Dictionary = sv._accounts[a_id]
+	check(sv._inv_count(ann, Tiles.WORLD_LOCK) == 1 and sv._inv_count(ann, Tiles.WOOD_PLANK) == 30, "starter items given")
+	tick()
+	sv.handle(ta, {"type": "enter_world", "name": "PLAY"})
+	tick()
+	var r := sv.handle(tb, {"type": "enter_world", "name": "PLAY"})
+	check(r["world"]["players"].size() == 1, "sees the other player on enter")
+	check(events_of(sv, ta).has("player_enter"), "other player told about new player")
+	var sx: int = sv._tiles_for("PLAY")["spawn"].x
+
+	# Breaking
+	r = act(sv, ta, "punch", sx + 1, 50)
+	check(r.get("hit") == 1 and r.get("max") == 3, "first punch damages grass")
+	check(events_of(sv, tb).has("hit"), "others see the hit")
+	act(sv, ta, "punch", sx + 1, 50)
+	r = act(sv, ta, "punch", sx + 1, 50)
+	check(r.get("broken", false) and int(r["drops"].get(str(Tiles.DIRT), 0)) == 1, "3rd punch breaks grass, gives dirt")
+	check(sv._tiles_for("PLAY")["fg"][50 * 100 + sx + 1] == Tiles.AIR, "tile is now air")
+	check(events_of(sv, tb).has("tile"), "others see the broken tile")
+	check(events_of(sv, ta).has("you"), "inventory update sent")
+	check(act(sv, ta, "punch", sx + 10, 50).get("error") == "too_far", "can't reach far tiles")
+	check(act(sv, ta, "punch", sx, 49).get("error") == "unbreakable", "spawn door can't be broken")
+	check(act(sv, ta, "punch", -1, 50).get("error") == "out_of_world", "outside world rejected")
+
+	# Placing
+	r = act(sv, ta, "place", sx + 1, 50, Tiles.WOOD_PLANK)
+	check(r.get("ok", false) and sv._inv_count(ann, Tiles.WOOD_PLANK) == 29, "place plank uses 1 plank")
+	check(act(sv, ta, "place", sx + 1, 50, Tiles.WOOD_PLANK).get("error") == "occupied", "can't place on a block")
+	check(act(sv, ta, "place", sx + 1, 49, Tiles.BEDROCK).get("error") == "no_item", "can't place items you don't have")
+	r = act(sv, ta, "place", sx - 1, 49, Tiles.WALLPAPER)
+	check(r.get("ok", false) and sv._tiles_for("PLAY")["bg"][49 * 100 + sx - 1] == Tiles.WALLPAPER, "wallpaper goes in background")
+	tick(0.1)
+	sv.handle(tb, {"type": "move", "x": sv._sessions[tb]["pos"].x - 15, "y": sv._sessions[tb]["pos"].y})
+	tick(0.1)
+	sv.handle(tb, {"type": "move", "x": sv._sessions[tb]["pos"].x - 15, "y": sv._sessions[tb]["pos"].y})
+	check(act(sv, ta, "place", sx - 1, 49, Tiles.BRICK).get("error") == "player_in_the_way", "can't place a block on a player")
+	tick()
+	var fast := 0
+	for i in 8:
+		if sv.handle(ta, {"type": "punch", "x": sx + 20, "y": 50}).get("error") == "too_fast":
+			fast += 1
+	check(fast == 8 - Rules.MAX_ACTIONS_PER_SEC, "punch spam limited")
+	tick(5.0)
+
+	# World Lock
+	r = act(sv, ta, "place", sx + 2, 49, Tiles.WORLD_LOCK)
+	check(r.get("ok", false) and sv._worlds["PLAY"]["owner_id"] == a_id, "World Lock makes you the owner")
+	check(act(sv, tb, "punch", sx - 2, 50).get("error") == "no_permission", "others can't break in locked world")
+	check(act(sv, tb, "place", sx - 2, 48, Tiles.WOOD_PLANK).get("error") == "no_permission", "others can't build in locked world")
+	check(act(sv, tb, "punch", sx + 2, 49).get("error") == "no_permission", "others can't break the lock")
+	tick()
+	var lob := sv.handle(ta, {"type": "lobby"})
+	check(lob["mine"].size() == 1 and lob["mine"][0]["name"] == "PLAY", "locked world in My Worlds")
+	tick()
+	check(sv.handle(ta, {"type": "lock_add_friend", "name": "ben"}).get("ok", false), "add friend")
+	check(act(sv, tb, "punch", sx - 2, 50).get("ok", false), "friend can build")
+	tick()
+	sv.handle(ta, {"type": "lock_remove_friend", "id": b_id})
+	check(act(sv, tb, "punch", sx - 2, 50).get("error") == "no_permission", "removed friend can't build")
+	tick()
+	sv.handle(ta, {"type": "lock_set_public", "public": true})
+	check(act(sv, tb, "punch", sx - 2, 50).get("ok", false), "public build lets anyone build")
+	tick()
+	sv.handle(ta, {"type": "lock_set_public", "public": false})
+	tick()
+	check(sv.handle(tb, {"type": "lock_add_friend", "name": "Ben"}).get("error") == "not_owner", "only owner changes lock")
+	for i in 8:
+		r = act(sv, ta, "punch", sx + 2, 49)
+	check(r.get("broken", false) and sv._worlds["PLAY"]["owner_id"] == "" and sv._inv_count(ann, Tiles.WORLD_LOCK) == 1, "owner breaks lock, gets it back")
+	act(sv, ta, "place", sx + 2, 49, Tiles.WORLD_LOCK)
+
+	# Moderation
+	tick()
+	check(sv.handle(tb, {"type": "world_kick", "id": a_id}).get("error") == "not_owner", "only owner can kick")
+	tick()
+	sv.handle(ta, {"type": "world_mute", "id": b_id})
+	check(chat(sv, tb, "hi").get("error") == "muted_here", "muted player can't chat here")
+	sv.take_events(tb)
+	tick()
+	check(sv.handle(ta, {"type": "world_kick", "id": b_id}).get("ok", false), "owner kicks player")
+	check(events_of(sv, tb).has("kicked") and sv._sessions[tb]["world"] == "", "kicked player is removed")
+	tick()
+	check(sv.handle(tb, {"type": "enter_world", "name": "PLAY"}).get("error") == "banned_from_world", "kicked player waits before coming back")
+	tick(61.0)
+	check(sv.handle(tb, {"type": "enter_world", "name": "PLAY"}).get("ok", false), "can come back after a minute")
+	tick()
+	sv.handle(ta, {"type": "world_ban", "id": b_id, "seconds": -1})
+	tick(100000.0)
+	check(sv.handle(tb, {"type": "enter_world", "name": "PLAY"}).get("error") == "banned_from_world", "forever ban lasts")
+	tick()
+	sv.handle(ta, {"type": "world_unban", "id": b_id})
+	tick()
+	check(sv.handle(tb, {"type": "enter_world", "name": "PLAY"}).get("ok", false), "unban works")
+	sv.take_events(tb)
+
+	# Chat
+	check(chat(sv, ta, "hello everyone").get("ok", false), "chat works")
+	check(events_of(sv, tb).has("chat"), "others receive chat")
+	check(chat(sv, ta, "visit www.example.com").get("error") == "no_links", "links blocked")
+	check(chat(sv, ta, "join abc dot com now").get("error") == "no_links", "sneaky links blocked")
+	sv.take_events(tb)
+	chat(sv, ta, "you anjing")
+	var masked := ""
+	for ev in sv.take_events(tb):
+		if ev["e"] == "chat":
+			masked = ev["text"]
+	check(masked == "you ******", "bad words masked (%s)" % masked)
+	chat(sv, ta, "same")
+	chat(sv, ta, "same")
+	check(chat(sv, ta, "same").get("error") == "duplicate", "repeated message blocked")
+	tick(10.0)
+	sv.handle(ta, {"type": "chat", "text": "a1"})
+	sv.handle(ta, {"type": "chat", "text": "a2"})
+	sv.handle(ta, {"type": "chat", "text": "a3"})
+	check(sv.handle(ta, {"type": "chat", "text": "a4"}).get("error") == "spam_muted", "chat spam gets muted")
+	check(chat(sv, ta, "still here?").get("error") == "muted", "muted for a while")
+	tick(60.0)
+	check(chat(sv, ta, "back").get("ok", false), "mute ends")
+
+	# Reports
+	var reporters := []
+	for n in ["Rex", "Sam", "Tom"]:
+		var tr := str(sv.handle("", {"type": "login_dev", "name": n, "device_id": "R" + n})["token"])
+		reporters.append(tr)
+	tick()
+	sv.handle(reporters[0], {"type": "report", "id": b_id, "reason": "spam"})
+	tick()
+	check(sv.handle(reporters[0], {"type": "report", "id": b_id}).get("error") == "already_reported", "can't report twice")
+	tick()
+	sv.handle(reporters[1], {"type": "report", "id": b_id})
+	sv.handle(reporters[2], {"type": "report", "id": b_id})
+	check(float(sv._accounts[b_id]["muted_until"]) < sv._now(), "reports from new accounts don't auto-mute")
+	for i in 3:
+		var tr := str(sv.handle("", {"type": "login_dev", "name": "Vet%d" % i, "device_id": "V%d" % i})["token"])
+		var vacc: Dictionary = sv._accounts[sv._sessions[tr]["account_id"]]
+		vacc["playtime"] = 4 * 3600.0
+		vacc["xp"] = 500
+		tick()
+		sv.handle(tr, {"type": "report", "id": b_id})
+	check(float(sv._accounts[b_id]["muted_until"]) > sv._now(), "3 trusted reports auto-mute")
+
+	# Farming
+	sv._inv_add(ann, Items.seed_of(Tiles.DIRT), 5)
+	tick(5.0)
+	check(act(sv, ta, "place", sx + 1, 46, Items.seed_of(Tiles.DIRT)).get("error") == "needs_ground", "seed needs ground")
+	r = act(sv, ta, "place", sx + 1, 49, Items.seed_of(Tiles.DIRT))
+	check(r.get("ok", false) and sv._tiles_for("PLAY")["fg"][49 * 100 + sx + 1] == Tiles.TREE, "seed planted")
+	r = act(sv, ta, "punch", sx + 1, 49)
+	check(r.get("broken", false) and r["drops"].is_empty(), "young tree gives nothing")
+	act(sv, ta, "place", sx + 1, 49, Items.seed_of(Tiles.DIRT))
+	tick(31.0)
+	var dirt_before := sv._inv_count(ann, Tiles.DIRT)
+	r = act(sv, ta, "punch", sx + 1, 49)
+	check(r.get("broken", false) and sv._inv_count(ann, Tiles.DIRT) > dirt_before, "grown tree gives blocks")
+	ann["break_day"] = Time.get_date_string_from_unix_time(int(sv._now()))
+	ann["breaks_today"] = 5000
+	check(is_equal_approx(sv._reward_factor(ann), 0.1), "daily cap shrinks rewards")
+
+	# Saving
+	sv.save_all()
+	var sv2 := GameServer.new(sv._dir, func() -> float: return clock[0])
+	check(sv2._worlds["PLAY"]["owner_id"] == a_id, "owner saved")
+	check(sv2._tiles_for("PLAY")["fg"][50 * 100 + sx + 1] == Tiles.WOOD_PLANK, "placed blocks saved")
+	check(sv2._accounts[a_id]["inventory"].get(str(Tiles.WOOD_PLANK)) == 29, "inventory saved")
+
+	# Test bots (100 players)
+	tick()
+	r = sv.handle(ta, {"type": "dev_spawn_bots", "count": 98})
+	check(r.get("spawned") == 98, "98 test bots spawned")
+	tick()
+	check(sv.handle(tb, {"type": "lobby"})["top"][0]["players"] == 100, "world shows 100 players")
+	sv.take_events(ta)
+	for i in 30:
+		tick(0.1)
+		sv.update()
+	var bad := 0
+	for t in sv._sessions:
+		if sv._sessions[t].get("bot", false):
+			bad += int(sv._sessions[t]["bad_moves"])
+	check(bad == 0, "bot moves all pass the server checks (%d bad)" % bad)
+	check(events_of(sv, ta).has("player_move"), "players see bots moving")
+	tick()
+	check(sv.handle(tb, {"type": "dev_clear_bots"}).get("ok", false), "bots removed")
+	sv.allow_dev_login = false
+	tick()
+	check(sv.handle(ta, {"type": "dev_spawn_bots", "count": 5}).get("error") == "dev_only", "bots are test-only")
+
+	# Device checks
+	tick()
+	check(sv.handle(tb, {"type": "device_report", "flags": {"hook": true}}).get("error") == "cheat_tool", "cheat tool ends session")
+	check(not sv._sessions.has(tb), "cheater logged out")
 
 
 func test_ui() -> void:
