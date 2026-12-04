@@ -78,6 +78,17 @@ jobs:
           ls -la build
           test -s "build/vicetopia-v${APP_VERSION}.apk"
 
+      - name: Make "-alt" copy signed with v1+v2+v3 (install test)
+        run: |
+          BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
+          cd sandbox-game/game/build
+          "$BT/apksigner" sign --ks ../../android/test.keystore --ks-pass pass:testpass123 \
+            --ks-key-alias sandboxtest --key-pass pass:testpass123 \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --min-sdk-version 21 \
+            --out "vicetopia-v${APP_VERSION}-alt.apk" "vicetopia-v${APP_VERSION}.apk"
+          "$BT/apksigner" verify -v "vicetopia-v${APP_VERSION}-alt.apk" | head -5
+
       - uses: actions/upload-artifact@v4
         with:
           name: vicetopia-v${{ env.APP_VERSION }}
