@@ -12,6 +12,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	test_map()
 	await test_game()
+	await test_combat()
 	test_joystick()
 	if failures == 0:
 		print("ALL TESTS PASSED")
@@ -65,6 +66,40 @@ func test_game() -> void:
 		player.call("move_step", Vector2(1, -1), 1.0 / 30.0)
 	check(player.position.x <= Map.MAX_X and player.position.z >= Map.MIN_Z, "player can't leave the map")
 	main.queue_free()
+
+
+func test_combat() -> void:
+	print("combat")
+	var main := MainScene.instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	var player: Node3D = main.get("player")
+
+	var far: Node3D = main.call("spawn_octopus", Vector3(40, 0, Map.MIN_Z + 5.0))
+	check(not bool(far.call("hit", 1)), "1st hit doesn't catch")
+	check(not bool(far.call("hit", 1)), "2nd hit doesn't catch")
+	check(bool(far.call("hit", 1)), "3rd hit catches the octopus")
+
+	player.position = Vector3(0, Map.SWIM_Y, -12)
+	main.call("spawn_octopus", Vector3(0, 0, -15.5))
+	for i in 150:
+		await get_tree().process_frame
+	var caught: int = player.get("stack_items").size()
+	check(caught >= 1, "harpoon fires by itself and the catch goes on the back (%d)" % caught)
+
+	for i in 20:
+		player.call("add_catch", player.global_position)
+	var items: Array = player.get("stack_items")
+	check(items.size() == int(player.get("carry_max")), "stack stops at the carry limit")
+	check(bool(player.call("is_full")), "player is full")
+	await get_tree().process_frame
+	var label: Label3D = player.get("max_label")
+	check(label.visible, "MAX label shows when full")
+	check(player.call("_find_target") == null, "no shooting when full")
+	check(bool(player.call("take_catch")), "can take a catch off the stack")
+	check(player.get("stack_items").size() == int(player.get("carry_max")) - 1, "stack got smaller")
+	main.queue_free()
+	await get_tree().process_frame
 
 
 func test_joystick() -> void:

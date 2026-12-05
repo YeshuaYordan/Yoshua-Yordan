@@ -5,16 +5,20 @@ const Map := preload("res://scripts/map.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const JoystickScript := preload("res://scripts/joystick.gd")
 const HudScript := preload("res://scripts/hud.gd")
+const OctopusScript := preload("res://scripts/octopus.gd")
 const WaterShader := preload("res://shaders/water.gdshader")
 
 const CAM_OFFSET := Vector3(0.0, 11.5, 8.0)
 const GRID_STEP := 1.0
 const START_POS := Vector3(0.0, 0.0, 6.0)
+const OCTOPUS_COUNT := 16
+const RESPAWN_TIME := 4.0
 
 var player: PlayerScript
 var joystick: JoystickScript
 var hud: HudScript
 var camera: Camera3D
+var rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -40,6 +44,41 @@ func _ready() -> void:
 	joystick = JoystickScript.new()
 	hud.add_child(joystick)
 	player.joystick = joystick
+
+	rng.randomize()
+	for i in OCTOPUS_COUNT:
+		# the first few spawn close to the beach so they're easy to find
+		spawn_octopus(_random_sea_spot(-14.0 if i < 5 else Map.MIN_Z + 4.0, -6.0, 0.0))
+
+
+func spawn_octopus(pos: Vector3) -> Node3D:
+	var o := OctopusScript.new()
+	o.position = pos
+	o.home = pos
+	o.caught.connect(_on_octopus_caught)
+	add_child(o)
+	return o
+
+
+func _on_octopus_caught(_o: Node3D) -> void:
+	await get_tree().create_timer(RESPAWN_TIME).timeout
+	if is_inside_tree():
+		spawn_octopus(_random_sea_spot(Map.MIN_Z + 4.0, -6.0, 9.0))
+
+
+## A random spot in deep water, between min_z and (shore + max_rel_z), away from the player.
+func _random_sea_spot(min_z: float, max_rel_z: float, keep_away: float) -> Vector3:
+	var p := Vector3.ZERO
+	for i in 30:
+		var x := rng.randf_range(Map.MIN_X + 3.0, Map.MAX_X - 3.0)
+		var z := rng.randf_range(min_z, Map.shore_z(x) + max_rel_z)
+		p = Vector3(x, 0.0, z)
+		if Map.height(x, z) > -1.5:
+			continue
+		if player != null and keep_away > 0.0 and p.distance_to(player.position) < keep_away:
+			continue
+		break
+	return p
 
 
 func _process(delta: float) -> void:

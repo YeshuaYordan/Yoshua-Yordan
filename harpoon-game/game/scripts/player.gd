@@ -4,10 +4,17 @@ extends Node3D
 
 const Map := preload("res://scripts/map.gd")
 const JoystickScript := preload("res://scripts/joystick.gd")
+const OctopusScript := preload("res://scripts/octopus.gd")
+const HarpoonScript := preload("res://scripts/harpoon.gd")
 
 const WALK_SPEED := 6.0
 const SWIM_SPEED := 4.8
 const TURN_SPEED := 12.0
+const RANGE := 7.5
+const FIRE_COOLDOWN := 0.45
+const STACK_STEP := 0.42
+
+var carry_max := 10
 
 var joystick: JoystickScript = null
 var test_input := Vector2.ZERO   ## used by the automatic tests
@@ -23,10 +30,17 @@ var right_leg: Node3D
 var _anim_t := 0.0
 var _swim_blend := 0.0
 var _wake_timer := 0.0
+var _cooldown := 0.0
+var _aim_target: Node3D = null
+
+var stack: Node3D
+var stack_items: Array[Node3D] = []
+var max_label: Label3D
 
 
 func _ready() -> void:
 	_build_model()
+	_build_stack()
 	position.y = Map.height(position.x, position.z)
 	swimming = Map.is_water(position.x, position.z)
 
@@ -38,7 +52,9 @@ func _process(delta: float) -> void:
 	if input == Vector2.ZERO:
 		input = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	move_step(input, delta)
+	update_combat(delta)
 	_animate(delta)
+	_update_stack(delta)
 	_update_wake(delta)
 
 
@@ -56,6 +72,121 @@ func move_step(input: Vector2, delta: float) -> void:
 	if moving:
 		var want := atan2(-input.x, -input.y)
 		rotation.y = lerp_angle(rotation.y, want, clampf(delta * TURN_SPEED, 0.0, 1.0))
+
+
+# ---------------------------------------------------------------- harpoon + catch stack
+
+func is_full() -> bool:
+	return stack_items.size() >= carry_max
+
+
+func update_combat(delta: float) -> void:
+	_cooldown -= delta
+	_aim_target = _find_target()
+	if _aim_target != null and not moving:
+		var to := _aim_target.global_position - global_position
+		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), clampf(delta * TURN_SPEED, 0.0, 1.0))
+	if _cooldown > 0.0 or _aim_target == null:
+		return
+	_cooldown = FIRE_COOLDOWN
+	fire_at(_aim_target)
+
+
+func _find_target() -> Node3D:
+	if is_full() or not is_inside_tree():
+		return null
+	var best: Node3D = null
+	var best_d := RANGE
+	for n in get_tree().get_nodes_in_group("octopus"):
+		var o := n as Node3D
+		if o == null or not bool(o.get("alive")):
+			continue
+		if int(o.get("incoming")) >= int(o.get("hp")):
+			continue   # enough spears already on the way
+		var to := o.global_position - global_position
+		to.y = 0.0
+		var d := to.length()
+		if d < best_d:
+			best_d = d
+			best = o
+	return best
+
+
+func fire_at(target: Node3D) -> void:
+	var h := HarpoonScript.new()
+	h.target = target
+	h.shooter = self
+	target.set("incoming", int(target.get("incoming")) + 1)
+	get_parent().add_child(h)
+	var fwd := -global_transform.basis.z
+	h.global_position = global_position + Vector3(0, 0.9 if not swimming else 0.3, 0) + fwd * 0.6
+	h.look_at(target.global_position, Vector3.UP)
+
+
+func on_harpoon_hit(target: Node3D) -> void:
+	if not is_instance_valid(target):
+		return
+	target.set("incoming", maxi(int(target.get("incoming")) - 1, 0))
+	var from := target.global_position
+	if bool(target.call("hit", 1)):
+		add_catch(from)
+
+
+func add_catch(from_world: Vector3) -> bool:
+	if is_full():
+		return false
+	var item := OctopusScript.make_catch()
+	stack.add_child(item)
+	var slot := Vector3(0, stack_items.size() * STACK_STEP, 0)
+	stack_items.append(item)
+	if stack.is_inside_tree():
+		item.global_position = from_world
+		var final_scale := item.scale
+		item.scale = final_scale * 1.6
+		var tw := item.create_tween().set_parallel(true)
+		tw.tween_property(item, "position", slot, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(item, "scale", final_scale, 0.35)
+	else:
+		item.position = slot
+	return true
+
+
+## Removes the top item of the stack. Returns false when empty.
+func take_catch() -> bool:
+	if stack_items.is_empty():
+		return false
+	var item: Node3D = stack_items.pop_back()
+	item.queue_free()
+	return true
+
+
+func _build_stack() -> void:
+	stack = Node3D.new()
+	stack.name = "Stack"
+	stack.position = Vector3(0, 1.15, 0.42)
+	add_child(stack)
+	max_label = Label3D.new()
+	max_label.text = "MAX"
+	max_label.font_size = 72
+	max_label.outline_size = 18
+	max_label.modulate = Color(1.0, 0.25, 0.2)
+	max_label.outline_modulate = Color.WHITE
+	max_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	max_label.no_depth_test = true
+	max_label.pixel_size = 0.008
+	max_label.visible = false
+	add_child(max_label)
+
+
+func _update_stack(delta: float) -> void:
+	var b := _swim_blend
+	stack.position = Vector3(0, lerpf(1.15, 0.35, b), lerpf(0.42, 0.75, b))
+	var lean := 0.15 if moving else 0.0
+	stack.rotation.x = lerpf(stack.rotation.x, lean + sin(_anim_t * 4.0) * 0.03, clampf(delta * 6.0, 0.0, 1.0))
+	max_label.visible = is_full()
+	if max_label.visible:
+		max_label.position = stack.position + Vector3(0, stack_items.size() * STACK_STEP + 0.6, 0)
+		max_label.scale = Vector3.ONE * (1.0 + sin(_anim_t * 8.0) * 0.08)
 
 
 # ---------------------------------------------------------------- animation

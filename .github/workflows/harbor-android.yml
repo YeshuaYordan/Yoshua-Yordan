@@ -75,7 +75,7 @@ jobs:
           mkdir -p build
           godot --headless --import || true
           echo "::group::Automatic tests"
-          timeout 180 godot --headless --path . res://tests/smoke_test.tscn 2>&1 | tee test.log || true
+          timeout 180 godot --headless --fixed-fps 30 --path . res://tests/smoke_test.tscn 2>&1 | tee test.log || true
           echo "::endgroup::"
           if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" test.log; then echo "::error::Script errors found"; exit 1; fi
           grep -q "ALL TESTS PASSED" test.log || { echo "::error::Tests failed"; exit 1; }

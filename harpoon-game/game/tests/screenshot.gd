@@ -18,6 +18,16 @@ func _ready() -> void:
 	player.set("test_input", Vector2(-0.6, -0.5))
 	await _frames(8)
 	await _shot(out + "/swim.png")
+	player.set("test_input", Vector2.ZERO)
+	player.position = Vector3(0, -0.3, -10)
+	for p in [Vector3(-2, 0, -14), Vector3(2.5, 0, -15), Vector3(0.5, 0, -16.5), Vector3(-3, 0, -17)]:
+		main.call("spawn_octopus", p)
+	await _frames(150)
+	await _shot(out + "/fight.png")
+	for i in 12:
+		player.call("add_catch", player.global_position)
+	await _frames(25)
+	await _shot(out + "/full.png")
 	get_tree().quit()
 
 
