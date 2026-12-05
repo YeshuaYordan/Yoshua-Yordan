@@ -1,9 +1,9 @@
-# Harpoon Game (name not chosen yet) — 3D Android Idle Arcade Plan
+# Harpoon Harbor — 3D Android Idle Arcade Plan
 
 > Status: **plan draft**: waiting for the owner to check it. Nothing is built yet.
 > Building starts only when the owner says **"start"**.
-> Game name: **not chosen yet** (ideas: Harpoon Harbor ⭐, Octo Catch Island, Tentacle Tycoon,
-> Reef & Feast, Deep Hook Diner, Catch Cook Cove). Check the Play Store before deciding.
+> Game name: **Harpoon Harbor** ✅ (Android package ID: `com.harpoonharbor.game`).
+> Quick web check on 2026-12-05 found no other game with this exact name.
 > Other projects: ViceTopia (`sandbox-game/`) and Triad District (`zombie-game/`) are **paused**.
 
 ## 1. Summary
@@ -107,4 +107,4 @@ Prices go up step by step. Exact numbers get tuned while playtesting.
 
 ## 10. Open questions
 
-- Game name (see top).
+- None right now. Waiting for "start".
