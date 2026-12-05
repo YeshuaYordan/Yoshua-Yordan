@@ -4,16 +4,22 @@ extends Node
 const Map := preload("res://scripts/map.gd")
 const MainScene := preload("res://main.tscn")
 const JoystickScript := preload("res://scripts/joystick.gd")
+const Upgrades := preload("res://scripts/upgrades.gd")
+const TEST_SAVE := "user://test_save.json"
 
 var failures := 0
 
 
 func _ready() -> void:
+	DirAccess.remove_absolute(TEST_SAVE)
 	await get_tree().process_frame
 	test_map()
 	await test_game()
 	await test_combat()
 	await test_base()
+	test_upgrade_math()
+	await test_pads_and_save()
+	DirAccess.remove_absolute(TEST_SAVE)
 	test_joystick()
 	if failures == 0:
 		print("ALL TESTS PASSED")
@@ -21,6 +27,16 @@ func _ready() -> void:
 	else:
 		print("TESTS FAILED: %d" % failures)
 		get_tree().quit(1)
+
+
+## A fresh game that saves to a test file, never the real save.
+func new_main(keep_save := false) -> Node3D:
+	if not keep_save:
+		DirAccess.remove_absolute(TEST_SAVE)
+	var main := MainScene.instantiate()
+	main.set("save_path", TEST_SAVE)
+	add_child(main)
+	return main
 
 
 func check(cond: bool, what: String) -> void:
@@ -43,8 +59,7 @@ func test_map() -> void:
 
 func test_game() -> void:
 	print("game")
-	var main := MainScene.instantiate()
-	add_child(main)
+	var main := new_main()
 	await get_tree().process_frame
 	var player: Node3D = main.get("player")
 	check(player != null, "player exists")
@@ -71,8 +86,7 @@ func test_game() -> void:
 
 func test_combat() -> void:
 	print("combat")
-	var main := MainScene.instantiate()
-	add_child(main)
+	var main := new_main()
 	await get_tree().process_frame
 	var player: Node3D = main.get("player")
 
@@ -111,8 +125,7 @@ func _stand(player: Node3D, zone: Vector3, frames: int) -> void:
 
 func test_base() -> void:
 	print("base")
-	var main := MainScene.instantiate()
-	add_child(main)
+	var main := new_main()
 	await get_tree().process_frame
 	var player: Node3D = main.get("player")
 	var base: Node3D = main.get("base")
@@ -146,6 +159,56 @@ func test_base() -> void:
 	await _stand(player, Vector3(0, 0, 12), 200)
 	check(base.get("customers").size() == int(base.get("QUEUE_SIZE")), "queue refills with new customers")
 	main.queue_free()
+	await get_tree().process_frame
+
+
+func test_upgrade_math() -> void:
+	print("upgrade math")
+	for id: String in Upgrades.ORDER:
+		var ok := true
+		for lv in Upgrades.max_level(id) - 1:
+			ok = ok and Upgrades.price(id, lv + 1) > Upgrades.price(id, lv)
+		check(ok, "%s gets more expensive every level" % id)
+	check(Upgrades.carry_max(1) > Upgrades.carry_max(0), "bigger back carries more")
+	check(Upgrades.fire_cooldown(1) < Upgrades.fire_cooldown(0), "harpoon fires faster")
+	check(Upgrades.swim_speed(1) > Upgrades.swim_speed(0), "swims faster")
+	check(Upgrades.cut_time(1) < Upgrades.cut_time(0), "knife cuts faster")
+
+
+func test_pads_and_save() -> void:
+	print("pads + save")
+	var main := new_main()
+	await get_tree().process_frame
+	var player: Node3D = main.get("player")
+	var pad: Node3D = main.get("pads")["carry"]
+	var price0 := Upgrades.price("carry", 0)
+
+	main.set("cash", price0 + 7)
+	await _stand(player, pad.position, 45)
+	check(int(main.call("level_of", "carry")) == 1, "standing on the pad buys BIGGER BACK")
+	check(int(player.get("carry_max")) == Upgrades.carry_max(1), "player carries more now")
+	check(int(main.get("cash")) == 7, "price was taken from cash (%d left, price %d)" % [int(main.get("cash")), price0])
+
+	await _stand(player, pad.position, 60)
+	check(int(main.get("cash")) == 0, "leftover cash goes into the next level")
+	check(int(main.call("paid_of", "carry")) == 7, "partial payment is kept")
+	check(int(main.call("level_of", "carry")) == 1, "not enough money: no upgrade")
+
+	await _stand(player, Vector3(-3.5, 0, 14), 5)
+	main.set("cash", 33)
+	main.call("save_game")
+	main.queue_free()
+	await get_tree().process_frame
+
+	var again := new_main(true)
+	await get_tree().process_frame
+	check(int(again.get("cash")) == 33, "cash is loaded from the save")
+	check(int(again.call("level_of", "carry")) == 1, "upgrade level is loaded")
+	check(int(again.call("paid_of", "carry")) == 7, "partial payment is loaded")
+	check(int(again.get("player").get("carry_max")) == Upgrades.carry_max(1), "loaded upgrades are applied")
+	var label: Label = again.get("hud").get("cash_label")
+	check(label.text == "33", "cash counter shows the loaded cash")
+	again.queue_free()
 	await get_tree().process_frame
 
 

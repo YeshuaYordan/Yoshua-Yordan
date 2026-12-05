@@ -23,12 +23,12 @@ const SPAWN_POS := Vector3(9.0, 0, 22.0)
 
 const ZONE_SIZE := 2.0
 const TRANSFER_INTERVAL := 0.08
-const CUT_TIME := 0.6
 const SERVE_INTERVAL := 0.3
 const PRICE := 5
 const MAX_READY_PLATES := 40
 
 var player: Node3D
+var cut_time := 0.6
 
 var table_input := 0
 var plates_ready := 0
@@ -122,7 +122,7 @@ func _cut(delta: float) -> void:
 		return
 	_cut_progress += delta
 	_knife.rotation.x = -absf(sin(_cut_progress * 18.0)) * 0.8
-	if _cut_progress >= CUT_TIME:
+	if _cut_progress >= cut_time:
 		_cut_progress = 0.0
 		table_input -= 1
 		plates_ready += 1

@@ -74,6 +74,23 @@ func _ready() -> void:
 	add_child(ver)
 
 
+func toast(text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 48)
+	l.add_theme_color_override("font_color", Color(1.0, 0.92, 0.35))
+	l.add_theme_color_override("font_outline_color", Color(0.1, 0.1, 0.15))
+	l.add_theme_constant_override("outline_size", 14)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.anchor_right = 1.0
+	l.offset_top = 300
+	add_child(l)
+	var tw := l.create_tween()
+	tw.tween_property(l, "offset_top", 240.0, 0.9)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.5)
+	tw.tween_callback(l.queue_free)
+
+
 func set_cash(amount: int) -> void:
 	cash_label.text = str(amount)
 

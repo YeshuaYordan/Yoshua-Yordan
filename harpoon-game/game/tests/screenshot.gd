@@ -6,7 +6,9 @@ const MainScene := preload("res://main.tscn")
 
 func _ready() -> void:
 	var out := OS.get_environment("SHOT_DIR")
+	DirAccess.remove_absolute("user://shot_save.json")
 	var main := MainScene.instantiate()
+	main.set("save_path", "user://shot_save.json")
 	add_child(main)
 	var player: Node3D = main.get("player")
 	await _frames(30)
@@ -39,6 +41,11 @@ func _ready() -> void:
 	await _stand(player, base.get("COUNTER_ZONE"), 6)
 	await _stand(player, Vector3(1.0, 0, 5.0), 40)
 	await _shot(out + "/base.png")
+	main.set("cash", 40)
+	main.call("pay_into", "harpoon", 8)
+	await _stand(player, Vector3(-7.6, 0, 11.8), 60)
+	await _stand(player, Vector3(-3.0, 0, 14.5), 10)
+	await _shot(out + "/pads.png")
 	get_tree().quit()
 
 

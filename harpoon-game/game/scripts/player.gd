@@ -10,12 +10,13 @@ const HarpoonScript := preload("res://scripts/harpoon.gd")
 const WALK_SPEED := 6.0
 const SWIM_SPEED := 4.8
 const TURN_SPEED := 12.0
-const RANGE := 7.5
-const FIRE_COOLDOWN := 0.45
 const STACK_STEP := {"catch": 0.42, "plate": 0.13}
 const BaseScript := preload("res://scripts/base.gd")
 
 var carry_max := 10
+var fire_cooldown := 0.45
+var fire_range := 7.5
+var swim_speed := SWIM_SPEED
 
 var joystick: JoystickScript = null
 var test_input := Vector2.ZERO   ## used by the automatic tests
@@ -64,7 +65,7 @@ func move_step(input: Vector2, delta: float) -> void:
 	if input.length() > 1.0:
 		input = input.normalized()
 	moving = input.length() > 0.1
-	var speed := SWIM_SPEED if swimming else WALK_SPEED
+	var speed := swim_speed if swimming else WALK_SPEED
 	var p := position + Vector3(input.x, 0.0, input.y) * speed * delta
 	p = Map.clamp_pos(p)
 	swimming = Map.is_water(p.x, p.z)
@@ -90,7 +91,7 @@ func update_combat(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), clampf(delta * TURN_SPEED, 0.0, 1.0))
 	if _cooldown > 0.0 or _aim_target == null:
 		return
-	_cooldown = FIRE_COOLDOWN
+	_cooldown = fire_cooldown
 	fire_at(_aim_target)
 
 
@@ -102,7 +103,7 @@ func _find_target() -> Node3D:
 	if not can_take("catch") or not is_inside_tree():
 		return null
 	var best: Node3D = null
-	var best_d := RANGE
+	var best_d := fire_range
 	for n in get_tree().get_nodes_in_group("octopus"):
 		var o := n as Node3D
 		if o == null or not bool(o.get("alive")):

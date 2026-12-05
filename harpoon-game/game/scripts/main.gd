@@ -7,6 +7,9 @@ const JoystickScript := preload("res://scripts/joystick.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const OctopusScript := preload("res://scripts/octopus.gd")
 const BaseScript := preload("res://scripts/base.gd")
+const PadScript := preload("res://scripts/pad.gd")
+const Upgrades := preload("res://scripts/upgrades.gd")
+const SaveFile := preload("res://scripts/save.gd")
 const WaterShader := preload("res://shaders/water.gdshader")
 
 const CAM_OFFSET := Vector3(0.0, 11.5, 8.0)
@@ -14,6 +17,8 @@ const GRID_STEP := 1.0
 const START_POS := Vector3(0.0, 0.0, 6.0)
 const OCTOPUS_COUNT := 16
 const RESPAWN_TIME := 4.0
+const PAD_ROW_Z := 11.8
+const AUTOSAVE_TIME := 5.0
 
 var player: PlayerScript
 var joystick: JoystickScript
@@ -22,6 +27,12 @@ var camera: Camera3D
 var rng := RandomNumberGenerator.new()
 var base: BaseScript
 var cash := 0
+var levels := {}       ## upgrade id -> level
+var paid := {}         ## upgrade id -> cash already paid toward the next level
+var pads := {}         ## upgrade id -> pad node
+var save_path := SaveFile.DEFAULT_PATH
+var _dirty := false
+var _autosave := 0.0
 
 
 func _ready() -> void:
@@ -54,6 +65,19 @@ func _ready() -> void:
 	base.cash_collected.connect(_on_cash_collected)
 	add_child(base)
 
+	_load_game()
+	for i in Upgrades.ORDER.size():
+		var id: String = Upgrades.ORDER[i]
+		var pad := PadScript.new()
+		pad.id = id
+		pad.main = self
+		pad.player = player
+		pad.position = Vector3(-7.6 + i * 2.5, 0, PAD_ROW_Z)
+		add_child(pad)
+		pads[id] = pad
+	apply_upgrades()
+	hud.set_cash(cash)
+
 	rng.randomize()
 	for i in OCTOPUS_COUNT:
 		# the first few spawn close to the beach so they're easy to find
@@ -63,6 +87,71 @@ func _ready() -> void:
 func _on_cash_collected(amount: int) -> void:
 	cash += amount
 	hud.set_cash(cash)
+	_dirty = true
+
+
+# ---------------------------------------------------------------- upgrades + saving
+
+func level_of(id: String) -> int:
+	return int(levels.get(id, 0))
+
+
+func paid_of(id: String) -> int:
+	return int(paid.get(id, 0))
+
+
+func pay_into(id: String, amount: int) -> void:
+	amount = mini(amount, cash)
+	if amount <= 0 or level_of(id) >= Upgrades.max_level(id):
+		return
+	cash -= amount
+	paid[id] = paid_of(id) + amount
+	hud.set_cash(cash)
+	_dirty = true
+	if paid_of(id) >= Upgrades.price(id, level_of(id)):
+		levels[id] = level_of(id) + 1
+		paid[id] = 0
+		apply_upgrades()
+		hud.toast("%s UP!" % Upgrades.LIST[id]["name"])
+		if pads.has(id):
+			pads[id].call("bounce")
+		save_game()
+
+
+func apply_upgrades() -> void:
+	player.carry_max = Upgrades.carry_max(level_of("carry"))
+	player.fire_cooldown = Upgrades.fire_cooldown(level_of("harpoon"))
+	player.fire_range = Upgrades.fire_range(level_of("harpoon"))
+	player.swim_speed = Upgrades.swim_speed(level_of("swim"))
+	base.cut_time = Upgrades.cut_time(level_of("cut"))
+	for id: String in pads:
+		pads[id].call("refresh")
+
+
+func save_game() -> void:
+	SaveFile.save_data(save_path, {"version": 1, "cash": cash, "levels": levels, "paid": paid})
+	_dirty = false
+
+
+func _load_game() -> void:
+	var data := SaveFile.load_data(save_path)
+	cash = int(data.get("cash", 0))
+	levels = {}
+	paid = {}
+	var lv: Variant = data.get("levels", {})
+	var pd: Variant = data.get("paid", {})
+	for id: String in Upgrades.ORDER:
+		if lv is Dictionary and lv.has(id):
+			levels[id] = clampi(int(lv[id]), 0, Upgrades.max_level(id))
+		if pd is Dictionary and pd.has(id):
+			paid[id] = maxi(int(pd[id]), 0)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED \
+			or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if is_inside_tree() and player != null:
+			save_game()
 
 
 func spawn_octopus(pos: Vector3) -> Node3D:
@@ -101,6 +190,10 @@ func _process(delta: float) -> void:
 	camera.look_at(camera.global_position - CAM_OFFSET)
 	if player.moving:
 		hud.hide_hint()
+	_autosave -= delta
+	if _dirty and _autosave <= 0.0:
+		_autosave = AUTOSAVE_TIME
+		save_game()
 
 
 func _snap_camera() -> void:
