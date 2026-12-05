@@ -4,9 +4,9 @@ extends Node3D
 const Map := preload("res://scripts/map.gd")
 
 const SPEED := 3.2
-const SHIRTS := [Color(0.95, 0.35, 0.3), Color(0.3, 0.6, 0.95), Color(0.98, 0.8, 0.25),
-		Color(0.55, 0.85, 0.4), Color(0.75, 0.45, 0.9), Color(1.0, 0.6, 0.75)]
-const SKINS := [Color(1.0, 0.82, 0.65), Color(0.85, 0.62, 0.45), Color(0.6, 0.42, 0.3)]
+const CharacterModel := preload("res://scripts/character_model.gd")
+const LOOKS := ["male-a", "male-b", "male-c", "male-d", "male-e", "male-g",
+		"female-a", "female-b", "female-c", "female-d", "female-e", "female-f"]
 
 var target := Vector3.ZERO
 var wants := 1
@@ -16,6 +16,8 @@ var arrived := false
 
 var _t := 0.0
 var _visual: Node3D
+var _body: CharacterModel
+var look := ""   ## Kenney character name; random if empty
 var _bubble: Label3D
 
 
@@ -38,14 +40,14 @@ func _process(delta: float) -> void:
 		var step := to.normalized() * minf(SPEED * delta, to.length())
 		position += step
 		rotation.y = lerp_angle(rotation.y, atan2(-step.x, -step.z), clampf(delta * 10.0, 0.0, 1.0))
-		_visual.position.y = absf(sin(_t * 10.0)) * 0.12
+		_body.play("walk", 1.5)
 	else:
 		arrived = true
 		if leaving:
 			queue_free()
 			return
 		rotation.y = lerp_angle(rotation.y, 0.0, clampf(delta * 6.0, 0.0, 1.0))
-		_visual.position.y = 0.0
+		_body.play("idle")
 	position.y = Map.height(position.x, position.z)
 
 
@@ -75,22 +77,10 @@ func _update_bubble() -> void:
 func _build(rng: RandomNumberGenerator) -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	var shirt := _mat(SHIRTS[rng.randi() % SHIRTS.size()])
-	var skin := _mat(SKINS[rng.randi() % SKINS.size()])
-	var pants := _mat(Color(0.2, 0.22, 0.3))
-	for side in [-0.12, 0.12]:
-		_capsule(0.1, 0.5, pants, Vector3(side, 0.25, 0))
-	_capsule(0.24, 0.7, shirt, Vector3(0, 0.78, 0))
-	var head := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 0.22
-	s.height = 0.44
-	s.radial_segments = 12
-	s.rings = 6
-	head.mesh = s
-	head.material_override = skin
-	head.position = Vector3(0, 1.32, 0)
-	_visual.add_child(head)
+	_body = CharacterModel.new()
+	_visual.add_child(_body)
+	_body.scale = Vector3.ONE * 0.85   # a bit smaller than the diver so the queue reads clearly
+	_body.setup(look if look != "" else LOOKS[rng.randi() % LOOKS.size()])
 
 	_bubble = Label3D.new()
 	_bubble.font_size = 64
@@ -103,23 +93,3 @@ func _build(rng: RandomNumberGenerator) -> void:
 	_bubble.position = Vector3(0, 2.0, 0)
 	_bubble.visible = false
 	add_child(_bubble)
-
-
-func _capsule(r: float, h: float, mat: Material, pos: Vector3) -> void:
-	var m := MeshInstance3D.new()
-	var c := CapsuleMesh.new()
-	c.radius = r
-	c.height = h
-	c.radial_segments = 10
-	c.rings = 3
-	m.mesh = c
-	m.material_override = mat
-	m.position = pos
-	_visual.add_child(m)
-
-
-func _mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 0.7
-	return m

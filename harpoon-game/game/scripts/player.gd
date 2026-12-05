@@ -12,6 +12,8 @@ const SWIM_SPEED := 4.8
 const TURN_SPEED := 12.0
 const STACK_STEP := {"catch": 0.42, "plate": 0.13}
 const BaseScript := preload("res://scripts/base.gd")
+const CharacterModel := preload("res://scripts/character_model.gd")
+const LOOK := "male-f"   ## which Kenney character the diver is
 
 var carry_max := 10
 var fire_cooldown := 0.45
@@ -25,10 +27,7 @@ var swimming := false
 var moving := false
 
 var visual: Node3D
-var left_arm: Node3D
-var right_arm: Node3D
-var left_leg: Node3D
-var right_leg: Node3D
+var body: CharacterModel   ## the animated Kenney character
 
 var _anim_t := 0.0
 var _swim_blend := 0.0
@@ -235,21 +234,17 @@ func _animate(delta: float) -> void:
 	_swim_blend = move_toward(_swim_blend, 1.0 if swimming else 0.0, delta * 4.0)
 	_anim_t += delta * (1.0 if moving else 0.35)
 	var b := _swim_blend
-
-	visual.rotation.x = -1.25 * b
-	visual.position.y = sin(_anim_t * 3.0) * 0.05 * b
-
-	var walk := sin(_anim_t * 11.0) * 0.7 if moving else 0.0
-	var kick := sin(_anim_t * 16.0) * 0.35
-	left_leg.rotation.x = lerpf(walk, kick, b)
-	right_leg.rotation.x = lerpf(-walk, -kick, b)
-
-	if b > 0.5:
-		left_arm.rotation.x = fmod(_anim_t * 7.0, TAU)   # front-crawl stroke
+	# lie down in the water, stand up on land
+	visual.rotation.x = -1.3 * b
+	visual.position.y = sin(_anim_t * 3.0) * 0.05 * b + 0.25 * b
+	if swimming:
+		body.play("sprint" if moving else "idle", 0.8 if moving else 0.6)
+	elif moving:
+		body.play("sprint", 1.0)
+	elif _aim_target != null:
+		body.play("holding-right-shoot")
 	else:
-		left_arm.rotation.x = lerpf(-walk * 0.8, 0.0, b * 2.0)
-	# right hand holds the harpoon gun: forward on land, over the head while swimming
-	right_arm.rotation.x = lerpf(PI * 0.42, PI * 0.97, b)
+		body.play("idle")
 
 
 func _update_wake(delta: float) -> void:
@@ -285,73 +280,43 @@ func _build_model() -> void:
 	visual = Node3D.new()
 	visual.name = "Visual"
 	add_child(visual)
+	body = CharacterModel.new()
+	visual.add_child(body)
+	body.setup(LOOK)
 
-	var suit := _mat(Color(1.0, 0.55, 0.15))
-	var pants := _mat(Color(0.16, 0.27, 0.45))
-	var skin := _mat(Color(1.0, 0.8, 0.62))
-	var mask := _mat(Color(0.1, 0.85, 0.85))
-	var metal := _mat(Color(0.55, 0.6, 0.65))
-	var tip := _mat(Color(1.0, 0.85, 0.2))
-
-	left_leg = _pivot(visual, Vector3(-0.13, 0.55, 0.0))
-	right_leg = _pivot(visual, Vector3(0.13, 0.55, 0.0))
-	for leg: Node3D in [left_leg, right_leg]:
-		_capsule(leg, 0.11, 0.6, pants, Vector3(0, -0.28, 0))
-
-	_capsule(visual, 0.26, 0.78, suit, Vector3(0, 0.92, 0))
-
-	var head := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.25
-	sphere.height = 0.5
-	head.mesh = sphere
-	head.material_override = skin
-	head.position = Vector3(0, 1.48, 0)
-	visual.add_child(head)
-
+	# diving goggles on the head
 	var goggles := MeshInstance3D.new()
 	var gbox := BoxMesh.new()
-	gbox.size = Vector3(0.38, 0.15, 0.1)
+	gbox.size = Vector3(0.36, 0.1, 0.06)
 	goggles.mesh = gbox
-	goggles.material_override = mask
-	goggles.position = Vector3(0, 1.52, -0.21)
-	visual.add_child(goggles)
+	goggles.material_override = _mat(Color(0.1, 0.85, 0.85))
+	goggles.position = Vector3(0, 0.2, 0.17)
+	body.attach("head", goggles)
 
-	var snorkel := MeshInstance3D.new()
-	var tube := CylinderMesh.new()
-	tube.top_radius = 0.035
-	tube.bottom_radius = 0.035
-	tube.height = 0.4
-	snorkel.mesh = tube
-	snorkel.material_override = tip
-	snorkel.position = Vector3(0.2, 1.62, -0.05)
-	visual.add_child(snorkel)
-
-	left_arm = _pivot(visual, Vector3(-0.34, 1.16, 0.0))
-	right_arm = _pivot(visual, Vector3(0.34, 1.16, 0.0))
-	for arm: Node3D in [left_arm, right_arm]:
-		_capsule(arm, 0.08, 0.55, suit, Vector3(0, -0.25, 0))
-
-	# harpoon gun in the right hand, pointing along the arm
-	var gun := MeshInstance3D.new()
-	var barrel := CylinderMesh.new()
-	barrel.top_radius = 0.045
-	barrel.bottom_radius = 0.06
-	barrel.height = 0.8
-	gun.mesh = barrel
-	gun.material_override = metal
-	gun.position = Vector3(0, -0.6, 0)
-	right_arm.add_child(gun)
+	# harpoon gun in the right hand
+	var gun := Node3D.new()
+	gun.position = Vector3(0, -0.2, 0.05)
+	body.attach("arm-right", gun)
+	var barrel := MeshInstance3D.new()
+	var bc := CylinderMesh.new()
+	bc.top_radius = 0.02
+	bc.bottom_radius = 0.03
+	bc.height = 0.38
+	barrel.mesh = bc
+	barrel.material_override = _mat(Color(0.55, 0.6, 0.65))
+	barrel.rotation.x = PI * 0.5
+	barrel.position = Vector3(0, 0, 0.12)
+	gun.add_child(barrel)
 	var point := MeshInstance3D.new()
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
-	cone.bottom_radius = 0.07
-	cone.height = 0.2
+	cone.bottom_radius = 0.035
+	cone.height = 0.09
 	point.mesh = cone
-	point.material_override = tip
-	point.position = Vector3(0, -1.08, 0)
-	point.rotation.x = PI
-	right_arm.add_child(point)
+	point.material_override = _mat(Color(1.0, 0.85, 0.2))
+	point.rotation.x = PI * 0.5
+	point.position = Vector3(0, 0, 0.35)
+	gun.add_child(point)
 
 
 func _pivot(parent: Node3D, pos: Vector3) -> Node3D:

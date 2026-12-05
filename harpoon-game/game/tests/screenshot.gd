@@ -12,6 +12,33 @@ func _ready() -> void:
 	add_child(main)
 	var player: Node3D = main.get("player")
 	await _frames(30)
+	if OS.get_environment("SHOT_SET") == "diver":
+		var cam: Camera3D = main.get("camera")
+		cam.fov = 18.0
+		player.set("test_input", Vector2(0, 1))
+		await _frames(8)
+		player.set("test_input", Vector2.ZERO)
+		await _frames(10)
+		await _shot(out + "/d_face.png")
+		await _stand(player, Vector3(0, 0, 6), 10)
+		await _shot(out + "/d_idle.png")
+		player.set("test_input", Vector2(1, 0.3))
+		await _frames(12)
+		await _shot(out + "/d_run.png")
+		player.set("test_input", Vector2.ZERO)
+		for o in get_tree().get_nodes_in_group("octopus"):
+			o.queue_free()
+		await _frames(2)
+		player.position = Vector3(0, -0.3, -8)
+		var o: Node3D = main.call("spawn_octopus", Vector3(-1.5, 0, -12.5))
+		o.set_process(false)
+		await _frames(12)
+		await _shot(out + "/d_shoot.png")
+		player.set("test_input", Vector2(0.6, -0.6))
+		await _frames(25)
+		await _shot(out + "/d_swim.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_SET") == "sea":
 		await _stand(player, Vector3(0, 0, 1.5), 20)
 		await _shot(out + "/sea.png")
@@ -38,6 +65,16 @@ func _ready() -> void:
 			main.call("spawn_octopus", p)
 		await _stand(player, Vector3(-2.5, 0, 3.5), 75)
 		await _shot(out + "/helpers.png")
+		get_tree().quit()
+		return
+	if OS.get_environment("SHOT_SET") == "people":
+		for id in ["conveyor", "helper"]:
+			main.set("cash", 500)
+			main.call("pay_into", id, 500)
+		var cam: Camera3D = main.get("camera")
+		cam.fov = 30.0
+		await _stand(player, Vector3(3.5, 0, 7.5), 120)
+		await _shot(out + "/people.png")
 		get_tree().quit()
 		return
 	if OS.get_environment("SHOT_SET") == "boss":

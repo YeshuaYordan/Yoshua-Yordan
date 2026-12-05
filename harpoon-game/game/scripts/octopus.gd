@@ -42,7 +42,10 @@ var _rng := RandomNumberGenerator.new()
 var _body_mat: StandardMaterial3D
 var _flash := 0.0
 var _visual: Node3D
-var _tentacles: Array[Node3D] = []
+var _joints: Array[Node3D] = []   ## tentacle / tail joints, animated in _process
+var _joint_info: Array[Vector3] = []   ## per joint: (chain index, segment index, rest curl)
+var _blink := 0.0
+var _eyes: Array[Node3D] = []
 var _tail: Node3D
 var _bar_root: Node3D
 var _bar_fg: Sprite3D
@@ -101,10 +104,7 @@ func _process(delta: float) -> void:
 		position += step
 		rotation.y = lerp_angle(rotation.y, atan2(-step.x, -step.z), clampf(delta * 4.0, 0.0, 1.0))
 	position.y = _float_y + sin(_t * 2.0) * 0.06
-	for i in _tentacles.size():
-		_tentacles[i].rotation.z = sin(_t * 5.0 + i * 0.8) * 0.35
-	if _tail != null:
-		_tail.rotation.y = sin(_t * 4.0) * 0.4
+	_animate_parts(delta)
 	if _flash > 0.0:
 		_flash = maxf(_flash - delta * 5.0, 0.0)
 		_body_mat.albedo_color = _skin.lerp(Color.WHITE, _flash)
@@ -186,38 +186,59 @@ func make_catch_node() -> Node3D:
 
 
 func _build_croc() -> void:
-	var belly := StandardMaterial3D.new()
-	belly.albedo_color = Color(0.85, 0.82, 0.5)
-	var white := StandardMaterial3D.new()
-	white.albedo_color = Color.WHITE
-	var black := StandardMaterial3D.new()
-	black.albedo_color = Color(0.05, 0.05, 0.08)
-	var body := _box_mesh(Vector3(0.6, 0.3, 1.3), _body_mat, Vector3(0, 0.05, 0))
-	_visual.add_child(body)
-	_visual.add_child(_box_mesh(Vector3(0.5, 0.06, 1.1), belly, Vector3(0, -0.11, 0)))
-	_visual.add_child(_box_mesh(Vector3(0.5, 0.24, 0.45), _body_mat, Vector3(0, 0.08, -0.85)))   # head
-	_visual.add_child(_box_mesh(Vector3(0.36, 0.14, 0.5), _body_mat, Vector3(0, 0.02, -1.3)))    # snout
+	var belly := _mat(Color(0.93, 0.88, 0.58))
+	var white := _mat(Color.WHITE)
+	var black := _mat(Color(0.05, 0.05, 0.08))
+	var dark := _mat(_skin.darkened(0.25))
+	# body, belly, head and long flat snout
+	_visual.add_child(_blob(Vector3(0.36, 0.2, 0.62), _body_mat, Vector3(0, 0.06, 0)))
+	_visual.add_child(_blob(Vector3(0.3, 0.1, 0.55), belly, Vector3(0, -0.04, 0)))
+	_visual.add_child(_blob(Vector3(0.3, 0.18, 0.3), _body_mat, Vector3(0, 0.1, -0.68)))
+	_visual.add_child(_blob(Vector3(0.22, 0.1, 0.42), _body_mat, Vector3(0, 0.03, -1.05)))
+	_visual.add_child(_blob(Vector3(0.19, 0.05, 0.38), belly, Vector3(0, -0.04, -1.03)))
 	for side in [-1.0, 1.0]:
-		_visual.add_child(_ball(0.08, white, Vector3(0.14 * side, 0.24, -0.85)))
-		_visual.add_child(_ball(0.045, black, Vector3(0.14 * side, 0.27, -0.91)))
-		for z in [-0.4, 0.4]:
-			_visual.add_child(_box_mesh(Vector3(0.18, 0.1, 0.2), _body_mat, Vector3(0.38 * side, -0.05, z)))
-	for i in 4:   # bumps on the back
-		_visual.add_child(_box_mesh(Vector3(0.12, 0.1, 0.12), _body_mat, Vector3(0, 0.24, -0.4 + i * 0.27)))
+		# big bulging eyes on top of the head
+		var eye := Node3D.new()
+		eye.position = Vector3(0.13 * side, 0.27, -0.72)
+		_visual.add_child(eye)
+		eye.add_child(_blob(Vector3(0.1, 0.1, 0.1), _body_mat, Vector3(0, -0.02, 0.02)))
+		eye.add_child(_ball(0.085, white, Vector3(0, 0.02, -0.02)))
+		eye.add_child(_ball(0.045, black, Vector3(0.01 * side, 0.03, -0.09)))
+		_eyes.append(eye)
+		_visual.add_child(_ball(0.03, dark, Vector3(0.07 * side, 0.12, -1.4)))   # nostril
+		for k in 4:   # little white teeth along the snout
+			var tooth := _cone(0.035, 0.08, white)
+			tooth.position = Vector3(0.19 * side, -0.02, -0.82 - k * 0.15)
+			tooth.rotation.x = PI
+			_visual.add_child(tooth)
+		for z in [-0.35, 0.35]:   # stubby legs
+			var leg := _blob(Vector3(0.11, 0.08, 0.13), _body_mat, Vector3(0.36 * side, -0.07, z))
+			leg.rotation.z = -0.5 * side
+			_visual.add_child(leg)
+	for i in 5:   # bumpy ridge on the back
+		var r := _cone(0.07, 0.14, dark)
+		r.position = Vector3(0, 0.25 - absf(i - 2) * 0.015, -0.4 + i * 0.2)
+		_visual.add_child(r)
+	# wiggly tail made of shrinking pieces
 	_tail = Node3D.new()
-	_tail.position = Vector3(0, 0.05, 0.65)
+	_tail.position = Vector3(0, 0.05, 0.55)
 	_visual.add_child(_tail)
-	var tail := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 0.2
-	cone.height = 1.0
-	cone.radial_segments = 6
-	tail.mesh = cone
-	tail.material_override = _body_mat
-	tail.rotation.x = PI * 0.5
-	tail.position = Vector3(0, 0, 0.5)
-	_tail.add_child(tail)
+	var parent := _tail
+	var size := 0.24
+	for k in 4:
+		var joint := Node3D.new()
+		parent.add_child(joint)
+		joint.add_child(_blob(Vector3(size, size * 0.6, 0.17), _body_mat, Vector3(0, 0, 0.13)))
+		var ridge := _cone(0.05 * size / 0.24, 0.1, dark)
+		ridge.position = Vector3(0, size * 0.6, 0.13)
+		joint.add_child(ridge)
+		_joints.append(joint)
+		_joint_info.append(Vector3(0, k, 0))
+		var next := Node3D.new()
+		next.position = Vector3(0, 0, 0.22)
+		joint.add_child(next)
+		parent = next
+		size *= 0.75
 
 
 func _box_mesh(size: Vector3, mat: Material, pos: Vector3) -> MeshInstance3D:
@@ -231,59 +252,112 @@ func _box_mesh(size: Vector3, mat: Material, pos: Vector3) -> MeshInstance3D:
 
 
 func _build_octopus() -> void:
-	var head := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 0.42
-	s.height = 0.95
-	head.mesh = s
-	head.material_override = _body_mat
-	head.position = Vector3(0, 0.38, 0.08)
-	head.rotation.x = 0.35
+	var white := _mat(Color.WHITE)
+	var black := _mat(Color(0.05, 0.05, 0.08))
+	var spot := _mat(_skin.lightened(0.35))
+	# round mantle that leans back a little, like a cartoon octopus
+	var head := _blob(Vector3(0.43, 0.5, 0.45), _body_mat, Vector3(0, 0.45, 0.1))
+	head.rotation.x = 0.3
 	_visual.add_child(head)
-
-	var white := StandardMaterial3D.new()
-	white.albedo_color = Color.WHITE
-	if is_boss:   # white spikes on the head
+	_visual.add_child(_blob(Vector3(0.38, 0.22, 0.38), _body_mat, Vector3(0, 0.12, -0.02)))   # face / skirt
+	for v: Vector3 in [Vector3(0.2, 0.72, 0.18), Vector3(-0.24, 0.6, 0.32), Vector3(0.05, 0.85, 0.32),
+			Vector3(-0.1, 0.5, 0.48), Vector3(0.3, 0.45, 0.38)]:   # lighter spots
+		var sp := _blob(Vector3(0.07, 0.07, 0.03), spot, v)
+		sp.look_at_from_position(v, Vector3(0, 0.45, 0.1) + (v - Vector3(0, 0.45, 0.1)) * 2.0)
+		_visual.add_child(sp)
+	if is_boss:   # white spikes on the head and angry brows
 		for i in 9:
-			var spike := MeshInstance3D.new()
-			var cone := CylinderMesh.new()
-			cone.top_radius = 0.0
-			cone.bottom_radius = 0.07
-			cone.height = 0.22
-			cone.radial_segments = 6
-			spike.mesh = cone
-			spike.material_override = white
 			var a := i * TAU / 9.0
 			var up := 0.55 if i % 2 == 0 else 0.25
 			var dir := Vector3(sin(a) * cos(up), sin(up), cos(a) * cos(up) + 0.1)
-			spike.position = Vector3(0, 0.38, 0.08) + dir * Vector3(0.4, 0.47, 0.4)
+			var spike := _cone(0.07, 0.24, white)
+			spike.position = Vector3(0, 0.45, 0.1) + dir * Vector3(0.42, 0.5, 0.44)
 			spike.basis = Basis(Quaternion(Vector3.UP, dir.normalized()))
 			_visual.add_child(spike)
-	var black := StandardMaterial3D.new()
-	black.albedo_color = Color(0.05, 0.05, 0.08)
 	for side in [-1.0, 1.0]:
-		var eye := _ball(0.11, white, Vector3(0.17 * side, 0.3, -0.3))
+		var eye := Node3D.new()
+		eye.position = Vector3(0.16 * side, 0.3, -0.3)
 		_visual.add_child(eye)
-		_visual.add_child(_ball(0.06, black, Vector3(0.17 * side, 0.3, -0.39)))
+		eye.add_child(_blob(Vector3(0.13, 0.15, 0.08), white, Vector3.ZERO))
+		eye.add_child(_ball(0.075, black, Vector3(0.015 * side, -0.01, -0.06)))
+		eye.add_child(_ball(0.025, white, Vector3(0.03 * side + 0.02, 0.03, -0.12)))   # shine
+		_eyes.append(eye)
+		if is_boss:
+			var brow := _blob(Vector3(0.15, 0.035, 0.04), black, Vector3(0.16 * side, 0.47, -0.33))
+			brow.rotation.z = 0.45 * side
+			_visual.add_child(brow)
+	_visual.add_child(_blob(Vector3(0.07, 0.035, 0.03), _mat(Color(0.45, 0.1, 0.2)), Vector3(0, 0.14, -0.37)))   # mouth
 
+	# eight curly tentacles, each a chain of shrinking pieces
 	for i in 8:
 		var pivot := Node3D.new()
-		pivot.rotation.y = i * TAU / 8.0
+		pivot.rotation.y = i * TAU / 8.0 + TAU / 16.0
+		pivot.position.y = 0.04
 		_visual.add_child(pivot)
-		var arm := Node3D.new()
-		arm.position = Vector3(0, 0.05, 0)
-		pivot.add_child(arm)
-		var m := MeshInstance3D.new()
-		var c := CapsuleMesh.new()
-		c.radius = 0.08
-		c.height = 0.75
-		m.mesh = c
-		m.material_override = _body_mat
-		m.rotation.x = -1.35
-		m.position = Vector3(0, -0.05, -0.38)
-		arm.add_child(m)
-		_tentacles.append(arm)
+		var parent: Node3D = pivot
+		var r := 0.105
+		for k in 4:
+			var joint := Node3D.new()
+			parent.add_child(joint)
+			joint.add_child(_blob(Vector3(r, r * 0.8, 0.16), _body_mat, Vector3(0, 0, -0.13)))
+			var rest := -0.25 if k == 0 else 0.35 + k * 0.12   # go down and out, then curl up
+			_joints.append(joint)
+			_joint_info.append(Vector3(i, k, rest))
+			var next := Node3D.new()
+			next.position = Vector3(0, 0, -0.24)
+			joint.add_child(next)
+			parent = next
+			r *= 0.78
+		var tip := _ball(r * 1.1, _body_mat, Vector3.ZERO)
+		parent.add_child(tip)
 
+
+func _animate_parts(delta: float) -> void:
+	for n in _joints.size():
+		var info := _joint_info[n]
+		var j := _joints[n]
+		if species == "croc":
+			j.rotation.y = sin(_t * 4.0 - info.y * 0.7) * (0.25 + info.y * 0.08)
+		else:
+			var wave := sin(_t * 3.5 + info.x * 0.8 - info.y * 0.9)
+			j.rotation.x = info.z + wave * (0.18 + info.y * 0.07)
+			j.rotation.y = sin(_t * 2.3 + info.x) * 0.08
+	# blink every few seconds
+	_blink -= delta
+	var squash := 1.0
+	if _blink < 0.12:
+		squash = 0.15
+	if _blink < 0.0:
+		_blink = _rng.randf_range(2.0, 5.0)
+	for e in _eyes:
+		e.scale.y = squash
+
+
+func _mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.5
+	return m
+
+
+## Sphere stretched into an egg / blob shape.
+func _blob(radii: Vector3, mat: Material, pos: Vector3) -> MeshInstance3D:
+	var m := _ball(1.0, mat, pos)
+	m.scale = radii
+	return m
+
+
+func _cone(r: float, h: float, mat: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.0
+	c.bottom_radius = r
+	c.height = h
+	c.radial_segments = 6
+	c.rings = 1
+	m.mesh = c
+	m.material_override = mat
+	return m
 
 
 func _build_bar() -> void:
@@ -328,8 +402,8 @@ func _ball(r: float, mat: Material, pos: Vector3) -> MeshInstance3D:
 	var s := SphereMesh.new()
 	s.radius = r
 	s.height = r * 2.0
-	s.radial_segments = 12
-	s.rings = 6
+	s.radial_segments = 14
+	s.rings = 7
 	m.mesh = s
 	m.material_override = mat
 	m.position = pos

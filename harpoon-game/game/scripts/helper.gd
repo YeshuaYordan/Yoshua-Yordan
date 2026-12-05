@@ -14,26 +14,18 @@ var _hands: Node3D
 
 
 func _ready() -> void:
+	look = "worker"
 	super._ready()
 	wants = 0
-	var cap := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = 0.2
-	c.bottom_radius = 0.25
-	c.height = 0.16
-	cap.mesh = c
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.55, 0.15)
-	cap.material_override = m
-	cap.position = Vector3(0, 1.5, 0)
-	_visual.add_child(cap)
 	_hands = Node3D.new()
-	_hands.position = Vector3(0, 0.95, -0.45)
+	_hands.position = Vector3(0, 1.0, -0.5)
 	_visual.add_child(_hands)
 
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	if carrying > 0:
+		_body.play("holding-both")
 	if base == null:
 		return
 	_work -= delta
