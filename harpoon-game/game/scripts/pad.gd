@@ -59,7 +59,10 @@ func refresh() -> void:
 	if main == null or _price == null:
 		return
 	var level := int(main.call("level_of", id))
-	_title.text = "%s\nLv %d" % [Upgrades.LIST[id]["name"], level + 1]
+	if Upgrades.max_level(id) == 1:
+		_title.text = "%s\n%s" % [Upgrades.LIST[id]["name"], "OWNED" if level >= 1 else "NEW"]
+	else:
+		_title.text = "%s\nLv %d" % [Upgrades.LIST[id]["name"], level + 1]
 	if level >= Upgrades.max_level(id):
 		_price.text = "MAX"
 		_fill.scale.x = 0.001

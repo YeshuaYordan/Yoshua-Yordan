@@ -20,6 +20,7 @@ func _ready() -> void:
 	test_upgrade_math()
 	await test_pads_and_save()
 	await test_boss()
+	await test_helpers()
 	DirAccess.remove_absolute(TEST_SAVE)
 	test_joystick()
 	if failures == 0:
@@ -252,6 +253,64 @@ func test_boss() -> void:
 	check(main.get("boss") == null, "boss swims away when time runs out")
 	check(float(main.get("boss_timer")) > 60.0, "next boss comes later")
 	main.queue_free()
+	await get_tree().process_frame
+
+
+func _buy(main: Node3D, id: String) -> void:
+	main.set("cash", Upgrades.price(id, 0))
+	main.call("pay_into", id, Upgrades.price(id, 0))
+
+
+func test_helpers() -> void:
+	print("helpers")
+	var main := new_main()
+	await get_tree().process_frame
+	var player: Node3D = main.get("player")
+	var base: Node3D = main.get("base")
+	check(base.get("conveyor") == null and base.get("turret") == null, "no helpers before buying")
+	check(main.get("pads").size() == 7, "7 pads (4 upgrades + 3 helpers)")
+
+	_buy(main, "conveyor")
+	check(base.get("conveyor") != null, "conveyor is built after buying")
+	base.set("plates_ready", 3)
+	await _stand(player, Vector3(-3.5, 0, 16), 150)
+	check(int(base.get("plates_ready")) == 0, "conveyor moved all plates")
+	var sold := int(base.get("cash_pile")) + int(base.get("counter_plates")) * 5
+	check(sold == 15, "plates reached the counter and were sold ($%d)" % sold)
+	main.queue_free()
+	await get_tree().process_frame
+
+	main = new_main()
+	await get_tree().process_frame
+	player = main.get("player")
+	base = main.get("base")
+	_buy(main, "turret")
+	var turret: Node3D = base.get("turret")
+	check(turret != null, "turret is built after buying")
+	var o: Node3D = main.call("spawn_octopus", turret.position + Vector3(0, 0, -6.5))
+	o.set_process(false)
+	await _stand(player, Vector3(-3.5, 0, 16), 150)
+	check(int(base.get("table_input")) + int(base.get("plates_ready")) >= 1, "turret catch went to the table")
+	check(player.get("stack_items").size() == 0, "player didn't catch it")
+
+	_buy(main, "helper")
+	var helper: Node3D = base.get("helper")
+	check(helper != null, "helper is hired after buying")
+	base.set("table_input", 0)
+	base.set("plates_ready", 4)
+	base.set("cash_pile", 0)
+	await _stand(player, Vector3(-3.5, 0, 16), 300)
+	check(int(base.get("plates_ready")) == 0, "helper carried the plates away")
+	check(int(base.get("cash_pile")) >= 20, "and they were sold ($%d)" % int(base.get("cash_pile")))
+
+	main.call("save_game")
+	main.queue_free()
+	await get_tree().process_frame
+	var again := new_main(true)
+	await get_tree().process_frame
+	var b2: Node3D = again.get("base")
+	check(b2.get("turret") != null and b2.get("helper") != null, "bought helpers come back after loading")
+	again.queue_free()
 	await get_tree().process_frame
 
 

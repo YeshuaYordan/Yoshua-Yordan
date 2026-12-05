@@ -76,7 +76,7 @@ func _ready() -> void:
 		pad.id = id
 		pad.main = self
 		pad.player = player
-		pad.position = Vector3(-7.6 + i * 2.5, 0, PAD_ROW_Z)
+		pad.position = Vector3(-7.6 + (i % 4) * 2.5, 0, PAD_ROW_Z + (i / 4) * 2.5)
 		add_child(pad)
 		pads[id] = pad
 	apply_upgrades()
@@ -160,7 +160,8 @@ func pay_into(id: String, amount: int) -> void:
 		levels[id] = level_of(id) + 1
 		paid[id] = 0
 		apply_upgrades()
-		hud.toast("%s UP!" % Upgrades.LIST[id]["name"])
+		var nm: String = Upgrades.LIST[id]["name"]
+		hud.toast(("NEW: %s!" % nm) if Upgrades.max_level(id) == 1 else ("%s UP!" % nm))
 		if pads.has(id):
 			pads[id].call("bounce")
 		save_game()
@@ -172,6 +173,7 @@ func apply_upgrades() -> void:
 	player.fire_range = Upgrades.fire_range(level_of("harpoon"))
 	player.swim_speed = Upgrades.swim_speed(level_of("swim"))
 	base.cut_time = Upgrades.cut_time(level_of("cut"))
+	base.set_unlocks(level_of("conveyor") > 0, level_of("turret") > 0, level_of("helper") > 0)
 	for id: String in pads:
 		pads[id].call("refresh")
 

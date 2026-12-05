@@ -12,6 +12,18 @@ func _ready() -> void:
 	add_child(main)
 	var player: Node3D = main.get("player")
 	await _frames(30)
+	if OS.get_environment("SHOT_SET") == "helpers":
+		for id in ["conveyor", "turret", "helper"]:
+			main.set("cash", 500)
+			main.call("pay_into", id, 500)
+		var base: Node3D = main.get("base")
+		base.set("table_input", 12)
+		for p in [Vector3(-8, 0, -7), Vector3(-11, 0, -8), Vector3(-6, 0, -9)]:
+			main.call("spawn_octopus", p)
+		await _stand(player, Vector3(-2.5, 0, 3.5), 75)
+		await _shot(out + "/helpers.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_SET") == "boss":
 		await _boss_shots(main, player, out)
 		get_tree().quit()

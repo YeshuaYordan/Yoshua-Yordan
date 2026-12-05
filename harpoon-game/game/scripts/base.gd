@@ -5,6 +5,8 @@ extends Node3D
 const Map := preload("res://scripts/map.gd")
 const OctopusScript := preload("res://scripts/octopus.gd")
 const CustomerScript := preload("res://scripts/customer.gd")
+const TurretScript := preload("res://scripts/turret.gd")
+const HelperScript := preload("res://scripts/helper.gd")
 
 signal cash_collected(amount: int)
 
@@ -20,6 +22,11 @@ const QUEUE_STEP := Vector3(0, 0, 1.15)
 const QUEUE_SIZE := 8
 const EXIT_POS := Vector3(14.0, 0, 9.0)
 const SPAWN_POS := Vector3(9.0, 0, 22.0)
+const BELT_START := Vector3(-2.7, 0, 6.6)
+const BELT_END := Vector3(1.2, 0, 6.3)
+const BELT_INTERVAL := 0.45
+const BELT_TRAVEL := 1.4
+const TURRET_POS := Vector3(-9.0, 0, -0.6)
 
 const ZONE_SIZE := 2.0
 const TRANSFER_INTERVAL := 0.08
@@ -49,6 +56,11 @@ var _counter_pile: Node3D
 var _cash_pile_node: Node3D
 var _knife: Node3D
 
+var conveyor: Node3D = null
+var turret: Node3D = null
+var helper: Node3D = null
+var _belt_timer := 0.0
+
 
 func _ready() -> void:
 	_rng.randomize()
@@ -60,6 +72,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_handle_player(delta)
+	_run_conveyor(delta)
 	_cut(delta)
 	_serve(delta)
 	_update_queue(delta)
@@ -89,15 +102,97 @@ func _handle_player(delta: float) -> void:
 			_sync_pile(_input_pile, table_input, _make_catch_small, 0.0, true)
 			_transfer_timer = TRANSFER_INTERVAL
 	elif in_zone(PLATES_ZONE) and plates_ready > 0 and bool(player.call("can_take", "plate")):
-		plates_ready -= 1
-		_sync_pile(_plate_pile, plates_ready, make_plate, 0.12, false)
+		take_ready_plate()
 		player.call("add_item", "plate", _plate_pile.global_position + Vector3(0, plates_ready * 0.12, 0))
 		_transfer_timer = TRANSFER_INTERVAL
 	elif in_zone(COUNTER_ZONE) and kind == "plate":
 		if bool(player.call("take_item")):
-			counter_plates += 1
-			_sync_pile(_counter_pile, counter_plates, make_plate, 0.12, false)
+			add_counter_plate()
 			_transfer_timer = TRANSFER_INTERVAL
+
+
+## Shared by the player, the conveyor and the helper.
+func take_ready_plate() -> bool:
+	if plates_ready <= 0:
+		return false
+	plates_ready -= 1
+	_sync_pile(_plate_pile, plates_ready, make_plate, 0.12, false)
+	return true
+
+
+func add_counter_plate() -> void:
+	counter_plates += 1
+	_sync_pile(_counter_pile, counter_plates, make_plate, 0.12, false)
+
+
+## The turret's catches fly to the table by themselves.
+func add_table_catch(from: Vector3) -> void:
+	table_input += 1
+	var flyer := _make_catch_small()
+	add_child(flyer)
+	flyer.global_position = from
+	var tw := flyer.create_tween()
+	tw.tween_property(flyer, "global_position", _input_pile.global_position + Vector3(0, 0.4, 0), 0.5) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(_sync_pile.bind(_input_pile, -1, _make_catch_small, 0.0, true))
+	tw.tween_callback(flyer.queue_free)
+
+
+# ---------------------------------------------------------------- bought helpers
+
+func set_unlocks(has_conveyor: bool, has_turret: bool, has_helper: bool) -> void:
+	if has_conveyor and conveyor == null:
+		_build_conveyor()
+	if has_turret and turret == null:
+		turret = TurretScript.new()
+		turret.base = self
+		turret.position = TURRET_POS
+		add_child(turret)
+	if has_helper and helper == null:
+		helper = HelperScript.new()
+		helper.base = self
+		helper.position = PLATES_ZONE + Vector3(1.0, 0, 1.5)
+		add_child(helper)
+
+
+func _run_conveyor(delta: float) -> void:
+	if conveyor == null:
+		return
+	_belt_timer -= delta
+	if _belt_timer > 0.0 or not take_ready_plate():
+		return
+	_belt_timer = BELT_INTERVAL
+	var p := make_plate()
+	var a := _ground(BELT_START) + Vector3(0, 0.72, 0)
+	var b := _ground(BELT_END) + Vector3(0, 0.72, 0)
+	add_child(p)
+	p.global_position = a
+	var tw := p.create_tween()
+	tw.tween_property(p, "global_position", b, BELT_TRAVEL)
+	tw.tween_callback(p.queue_free)
+	tw.tween_callback(add_counter_plate)
+
+
+func _ground(p: Vector3) -> Vector3:
+	return Vector3(p.x, Map.height(p.x, p.z), p.z)
+
+
+func _build_conveyor() -> void:
+	conveyor = Node3D.new()
+	add_child(conveyor)
+	var a := _ground(BELT_START)
+	var b := _ground(BELT_END)
+	var mid := (a + b) * 0.5
+	var length := Vector2(b.x - a.x, b.z - a.z).length()
+	conveyor.position = mid
+	conveyor.rotation.y = atan2(-(b.z - a.z), b.x - a.x)
+	var dark := _mat(Color(0.2, 0.22, 0.26))
+	var frame := _mat(Color(0.95, 0.75, 0.2))
+	_box(conveyor, Vector3(length + 0.4, 0.12, 0.8), dark, Vector3(0, 0.62, 0))
+	for side in [-0.45, 0.45]:
+		_box(conveyor, Vector3(length + 0.4, 0.2, 0.1), frame, Vector3(0, 0.62, side))
+	for x in [-length * 0.5, 0.0, length * 0.5]:
+		_box(conveyor, Vector3(0.12, 0.6, 0.7), frame, Vector3(x, 0.3, 0))
 
 
 func _collect_cash() -> void:
@@ -176,6 +271,8 @@ func _spawn_customer(slot: Vector3) -> Node3D:
 # ---------------------------------------------------------------- visuals
 
 func _sync_pile(pile: Node3D, count: int, maker: Callable, step: float, grid: bool) -> void:
+	if count < 0:   # -1 = use the current count for this pile
+		count = table_input if pile == _input_pile else (plates_ready if pile == _plate_pile else counter_plates)
 	var shown := mini(count, 30)
 	while pile.get_child_count() > shown:
 		var last := pile.get_child(pile.get_child_count() - 1)
