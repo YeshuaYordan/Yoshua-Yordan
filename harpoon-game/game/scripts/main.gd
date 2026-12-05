@@ -1,0 +1,227 @@
+extends Node3D
+## Builds the world: sky and light, island ground, sea, decorations, player, camera, HUD.
+
+const Map := preload("res://scripts/map.gd")
+const PlayerScript := preload("res://scripts/player.gd")
+const JoystickScript := preload("res://scripts/joystick.gd")
+const HudScript := preload("res://scripts/hud.gd")
+const WaterShader := preload("res://shaders/water.gdshader")
+
+const CAM_OFFSET := Vector3(0.0, 11.5, 8.0)
+const GRID_STEP := 1.0
+const START_POS := Vector3(0.0, 0.0, 6.0)
+
+var player: PlayerScript
+var joystick: JoystickScript
+var hud: HudScript
+var camera: Camera3D
+
+
+func _ready() -> void:
+	_build_environment()
+	_build_ground()
+	_build_water()
+	_build_decor()
+
+	player = PlayerScript.new()
+	player.name = "Player"
+	player.position = START_POS
+	add_child(player)
+
+	camera = Camera3D.new()
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	camera.fov = 52.0
+	camera.far = 200.0
+	add_child(camera)
+	_snap_camera()
+
+	hud = HudScript.new()
+	add_child(hud)
+	joystick = JoystickScript.new()
+	hud.add_child(joystick)
+	player.joystick = joystick
+
+
+func _process(delta: float) -> void:
+	var want := player.global_position + CAM_OFFSET
+	camera.global_position = camera.global_position.lerp(want, clampf(delta * 5.0, 0.0, 1.0))
+	camera.look_at(camera.global_position - CAM_OFFSET)
+	if player.moving:
+		hud.hide_hint()
+
+
+func _snap_camera() -> void:
+	camera.position = player.position + CAM_OFFSET
+	camera.look_at(player.position)
+
+
+# ---------------------------------------------------------------- world
+
+func _build_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.55, 0.8, 0.95)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.85, 0.9, 1.0)
+	env.ambient_light_energy = 0.3
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-58.0, -30.0, 0.0)
+	sun.light_energy = 0.7
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 45.0
+	add_child(sun)
+
+
+func _build_ground() -> void:
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.09
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x0 := Map.MIN_X - 30.0
+	var z0 := Map.MIN_Z - 30.0
+	var nx := int((Map.MAX_X + 30.0 - x0) / GRID_STEP)
+	var nz := int((Map.MAX_Z + 30.0 - z0) / GRID_STEP)
+	for iz in nz + 1:
+		for ix in nx + 1:
+			var x := x0 + ix * GRID_STEP
+			var z := z0 + iz * GRID_STEP
+			st.set_color(_ground_color(x, z, noise.get_noise_2d(x, z)))
+			st.add_vertex(Vector3(x, Map.height(x, z), z))
+	for iz in nz:
+		for ix in nx:
+			var a := iz * (nx + 1) + ix
+			var b := a + 1
+			var c := a + nx + 1
+			var d := c + 1
+			st.add_index(a); st.add_index(b); st.add_index(d)
+			st.add_index(a); st.add_index(d); st.add_index(c)
+	st.generate_normals()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.95
+	var mi := MeshInstance3D.new()
+	mi.name = "Ground"
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	add_child(mi)
+
+
+func _ground_color(x: float, z: float, n: float) -> Color:
+	var d := Map.inland(x, z)
+	var sand := Color(0.96, 0.84, 0.6)
+	var wet_sand := Color(0.78, 0.68, 0.5)
+	var grass := Color(0.45, 0.76, 0.32).lerp(Color(0.36, 0.66, 0.28), n * 0.5 + 0.5)
+	if d > 6.0:
+		return grass
+	if d > 4.5:
+		return sand.lerp(grass, (d - 4.5) / 1.5)
+	if d > 0.0:
+		return sand
+	return wet_sand.lerp(sand, clampf(1.0 + d / 4.0, 0.0, 1.0))
+
+
+func _build_water() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(Map.MAX_X - Map.MIN_X + 80.0, Map.MAX_Z - Map.MIN_Z + 80.0)
+	plane.subdivide_width = 60
+	plane.subdivide_depth = 60
+	var mat := ShaderMaterial.new()
+	mat.shader = WaterShader
+	var mi := MeshInstance3D.new()
+	mi.name = "Water"
+	mi.mesh = plane
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3((Map.MIN_X + Map.MAX_X) * 0.5, Map.SEA_LEVEL, (Map.MIN_Z + Map.MAX_Z) * 0.5)
+	add_child(mi)
+
+
+func _build_decor() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var trunk := _mat(Color(0.5, 0.33, 0.2))
+	var leaves := _mat(Color(0.16, 0.5, 0.27))
+	var rock := _mat(Color(0.62, 0.64, 0.66))
+	var weed := _mat(Color(0.2, 0.55, 0.35))
+
+	var placed := 0
+	while placed < 70:
+		var x := rng.randf_range(Map.MIN_X - 20.0, Map.MAX_X + 20.0)
+		var z := rng.randf_range(Map.shore_z(x) + 7.0, Map.MAX_Z + 25.0)
+		if absf(x - START_POS.x) < 4.0 and z < 16.0:
+			continue
+		_tree(Vector3(x, Map.height(x, z), z), rng.randf_range(0.8, 1.3), trunk, leaves)
+		placed += 1
+
+	for i in 14:
+		var x := rng.randf_range(Map.MIN_X, Map.MAX_X)
+		var z := Map.shore_z(x) + rng.randf_range(1.0, 8.0)
+		_rock(Vector3(x, Map.height(x, z), z), rng.randf_range(0.25, 0.6), rng, rock)
+
+	for i in 60:
+		var x := rng.randf_range(Map.MIN_X, Map.MAX_X)
+		var z := rng.randf_range(Map.MIN_Z, Map.shore_z(x) - 7.0)
+		var pos := Vector3(x, Map.height(x, z), z)
+		if rng.randf() < 0.5:
+			_rock(pos, rng.randf_range(0.4, 1.0), rng, rock)
+		else:
+			_weed(pos, rng, weed)
+
+
+func _tree(pos: Vector3, s: float, trunk: Material, leaves: Material) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.scale = Vector3.ONE * s
+	add_child(root)
+	_cyl(root, 0.15, 0.22, 1.0, trunk, Vector3(0, 0.5, 0))
+	_cyl(root, 0.0, 1.1, 1.6, leaves, Vector3(0, 1.6, 0))
+	_cyl(root, 0.0, 0.8, 1.3, leaves, Vector3(0, 2.4, 0))
+
+
+func _rock(pos: Vector3, s: float, rng: RandomNumberGenerator, mat: Material) -> void:
+	var m := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = 8
+	sphere.rings = 4
+	m.mesh = sphere
+	m.material_override = mat
+	m.position = pos
+	m.scale = Vector3(s * rng.randf_range(1.0, 1.6), s * 0.7, s * rng.randf_range(1.0, 1.4))
+	m.rotation.y = rng.randf() * TAU
+	add_child(m)
+
+
+func _weed(pos: Vector3, rng: RandomNumberGenerator, mat: Material) -> void:
+	for i in 3:
+		var h := rng.randf_range(0.8, 1.8)
+		var off := Vector3(rng.randf_range(-0.3, 0.3), h * 0.5, rng.randf_range(-0.3, 0.3))
+		var c := _cyl(self, 0.04, 0.08, h, mat, pos + off)
+		c.rotation.z = rng.randf_range(-0.25, 0.25)
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _cyl(parent: Node3D, top: float, bottom: float, h: float, mat: Material, pos: Vector3) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = top
+	c.bottom_radius = bottom
+	c.height = h
+	c.radial_segments = 10
+	m.mesh = c
+	m.material_override = mat
+	m.position = pos
+	parent.add_child(m)
+	return m
+
+
+func _mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.8
+	return m

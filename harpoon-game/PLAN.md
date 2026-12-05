@@ -1,7 +1,7 @@
 # Harpoon Harbor — 3D Android Idle Arcade Plan
 
-> Status: **plan draft**: waiting for the owner to check it. Nothing is built yet.
-> Building starts only when the owner says **"start"**.
+> Status: **building** (owner said "start" on 2026-12-05). Stages 0-1 done.
+> Test APKs: GitHub → Releases → `harbor-build-N` (prerelease) → tap the .apk.
 > Game name: **Harpoon Harbor** ✅ (Android package ID: `com.harpoonharbor.game`).
 > Quick web check on 2026-12-05 found no other game with this exact name.
 > Other projects: ViceTopia (`sandbox-game/`) and Triad District (`zombie-game/`) are **paused**.
@@ -94,8 +94,8 @@ Prices go up step by step. Exact numbers get tuned while playtesting.
 
 | Stage | What | Done? |
 |---|---|---|
-| 0 | Godot project + APK build in GitHub Actions | |
-| 1 | 3D scene: sea, beach, camera, player with joystick (swim/walk) | |
+| 0 | Godot project + APK build in GitHub Actions | ✅ |
+| 1 | 3D scene: sea, beach, camera, player with joystick (swim/walk) | ✅ |
 | 2 | Octopuses swimming, auto harpoon, health bars, back stack | |
 | 3 | Cutting table → plates → counter → customers → cash | |
 | 4 | Upgrade pads + saving | |
@@ -107,4 +107,11 @@ Prices go up step by step. Exact numbers get tuned while playtesting.
 
 ## 10. Open questions
 
-- None right now. Waiting for "start".
+- None right now.
+
+## 11. For developers
+
+- Project: `harpoon-game/game/` (Godot 4.5, GL Compatibility). World is built in code (`scripts/main.gd`).
+- Automatic tests: `tests/smoke_test.tscn` (run headless; must print `ALL TESTS PASSED`).
+- Screenshots: `tests/screenshot.tscn` with a display, env `SHOT_DIR=<folder>`.
+- CI: `.github/workflows/harbor-android.yml` → test, export APK, publish prerelease.

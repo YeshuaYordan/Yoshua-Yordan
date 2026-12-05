@@ -1,0 +1,111 @@
+name: Harpoon Harbor - Android test APK
+
+on:
+  push:
+    paths:
+      - "harpoon-game/**"
+      - ".github/workflows/harbor-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.5.1"
+  GODOT_MINOR: "4.5"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Godot + export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-dl
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot + export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-dl && cd ~/godot-dl
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+
+      - name: Install Godot
+        run: |
+          cd ~/godot-dl
+          unzip -oq godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          tdir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$tdir"
+          unzip -oq templates.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates/* "$tdir/"
+          mkdir -p ~/.config/godot
+          for f in "editor_settings-${GODOT_MINOR}.tres" "editor_settings-4.tres"; do
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+              "$ANDROID_SDK_ROOT" "$JAVA_HOME" > ~/.config/godot/$f
+          done
+          godot --version
+
+      - name: Set version number
+        run: |
+          v="0.0.${{ github.run_number }}"
+          echo "APP_VERSION=$v" >> "$GITHUB_ENV"
+          cd harpoon-game/game
+          sed -i "s/^config\/version=.*/config\/version=\"$v\"/" project.godot
+          sed -i "s/^version\/name=.*/version\/name=\"$v\"/" export_presets.cfg
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
+
+      - name: Export APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/harpoon-game/android/test.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: harbortest
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: harbortest123
+        run: |
+          cd harpoon-game/game
+          mkdir -p build
+          godot --headless --import || true
+          echo "::group::Automatic tests"
+          timeout 180 godot --headless --path . res://tests/smoke_test.tscn 2>&1 | tee test.log || true
+          echo "::endgroup::"
+          if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" test.log; then echo "::error::Script errors found"; exit 1; fi
+          grep -q "ALL TESTS PASSED" test.log || { echo "::error::Tests failed"; exit 1; }
+          # Gradle build needs the Android build template inside the project.
+          godot --headless --install-android-build-template --quit || true
+          if [ ! -f android/build/build.gradle ]; then
+            echo "CLI install failed, installing template manually"
+            mkdir -p android/build
+            unzip -oq "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip" -d android/build
+            echo "${GODOT_VERSION}.stable" > android/.build_version
+            touch android/build/.gdignore
+          fi
+          ls -la android android/build | head -30
+          godot --headless --verbose --export-release "Android" "build/harpoon-harbor-v${APP_VERSION}.apk"
+          ls -la build
+          test -s "build/harpoon-harbor-v${APP_VERSION}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harpoon-harbor-v${{ env.APP_VERSION }}
+          path: harpoon-game/game/build/*.apk
+
+      - name: Publish test release (easy phone download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: harbor-build-${{ github.run_number }}
+          name: Harpoon Harbor test build v${{ env.APP_VERSION }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          body: |
+            Test APK for Harpoon Harbor (branch `${{ github.ref_name }}`).
+            On your phone: tap the .apk below → Download → Install.
+          files: harpoon-game/game/build/*.apk
