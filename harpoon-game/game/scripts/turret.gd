@@ -59,9 +59,10 @@ func on_harpoon_hit(target: Node3D) -> void:
 	target.set("incoming", maxi(int(target.get("incoming")) - 1, 0))
 	var from := target.global_position
 	var reward := int(target.get("reward"))
+	var value := int(target.get("plates"))
 	if bool(target.call("hit", 1)) and base != null:
 		for i in reward:
-			base.call("add_table_catch", from)
+			base.call("add_table_catch", from, value)
 
 
 func _build() -> void:

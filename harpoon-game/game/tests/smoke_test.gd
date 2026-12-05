@@ -21,6 +21,7 @@ func _ready() -> void:
 	await test_pads_and_save()
 	await test_boss()
 	await test_helpers()
+	await test_lake()
 	DirAccess.remove_absolute(TEST_SAVE)
 	test_joystick()
 	if failures == 0:
@@ -229,6 +230,7 @@ func test_boss() -> void:
 	check(boss.get_node_or_null("../") == main, "boss is in the sea")
 
 	# swim next to it, give it 2 health left, and let the harpoon finish it
+	_clear_small_animals(boss)
 	boss.set("hp", 2)
 	boss.set("life", 100.0)
 	player.position = Vector3(boss.position.x, Map.SWIM_Y, boss.position.z + 4.0)
@@ -256,6 +258,14 @@ func test_boss() -> void:
 	await get_tree().process_frame
 
 
+## Removes all animals except `keep`, so random catches don't disturb a test.
+func _clear_small_animals(keep: Node3D) -> void:
+	for n in get_tree().get_nodes_in_group("octopus"):
+		if n != keep:
+			n.remove_from_group("octopus")
+			n.queue_free()
+
+
 func _buy(main: Node3D, id: String) -> void:
 	main.set("cash", Upgrades.price(id, 0))
 	main.call("pay_into", id, Upgrades.price(id, 0))
@@ -268,7 +278,7 @@ func test_helpers() -> void:
 	var player: Node3D = main.get("player")
 	var base: Node3D = main.get("base")
 	check(base.get("conveyor") == null and base.get("turret") == null, "no helpers before buying")
-	check(main.get("pads").size() == 7, "7 pads (4 upgrades + 3 helpers)")
+	check(main.get("pads").size() == 8, "8 pads (4 upgrades + 3 helpers + lake)")
 
 	_buy(main, "conveyor")
 	check(base.get("conveyor") != null, "conveyor is built after buying")
@@ -293,6 +303,7 @@ func test_helpers() -> void:
 	check(int(base.get("table_input")) + int(base.get("plates_ready")) >= 1, "turret catch went to the table")
 	check(player.get("stack_items").size() == 0, "player didn't catch it")
 
+	turret.set_process(false)   # so only the helper moves plates now
 	_buy(main, "helper")
 	var helper: Node3D = base.get("helper")
 	check(helper != null, "helper is hired after buying")
@@ -310,6 +321,68 @@ func test_helpers() -> void:
 	await get_tree().process_frame
 	var b2: Node3D = again.get("base")
 	check(b2.get("turret") != null and b2.get("helper") != null, "bought helpers come back after loading")
+	again.queue_free()
+	await get_tree().process_frame
+
+
+func _crocs() -> Array:
+	var out := []
+	for n in get_tree().get_nodes_in_group("octopus"):
+		if n.get("species") == "croc":
+			out.append(n)
+	return out
+
+
+func test_lake() -> void:
+	print("lake")
+	var c := Map.LAKE_CENTER
+	check(Map.is_water(c.x, c.y), "the lake is water")
+	check(not Map.is_water(c.x - Map.LAKE_RADIUS - 3.0, c.y), "around the lake is land")
+	check(Map.is_water(0, -20) and not Map.in_lake(0, -20), "the sea is not the lake")
+
+	var main := new_main()
+	await get_tree().process_frame
+	var player: Node3D = main.get("player")
+	check(main.get_node_or_null("LakeFence") != null, "lake is fenced at the start")
+	check(_crocs().is_empty(), "no crocodiles before buying")
+
+	# walk east into the fence for 4 seconds
+	player.position = Vector3(c.x - 14.0, Map.height(c.x - 14.0, c.y), c.y)
+	for i in 120:
+		player.call("move_step", Vector2(1, 0), 1.0 / 30.0)
+	check(not Map.behind_lake_fence(player.position.x, player.position.z), "fence stops the player")
+
+	_buy(main, "lake")
+	await get_tree().process_frame
+	check(not bool(player.get("lake_locked")), "lake is open after buying")
+	check(_crocs().size() == 6, "6 crocodiles in the lake")
+	var all_in_lake := true
+	for croc in _crocs():
+		all_in_lake = all_in_lake and Map.in_lake(croc.position.x, croc.position.z)
+	check(all_in_lake, "crocodiles are inside the lake")
+	for i in 45:
+		player.call("move_step", Vector2(1, 0), 1.0 / 30.0)
+	check(bool(player.get("swimming")) and Map.in_lake(player.position.x, player.position.z), "player can swim in the lake")
+
+	# catch one crocodile: it's worth 3 plates at the table
+	var croc: Node3D = _crocs()[0]
+	_clear_small_animals(croc)
+	croc.set_process(false)
+	croc.set("hp", 1)
+	player.position = Vector3(croc.position.x + 3.0, Map.SWIM_Y, croc.position.z)
+	for i in 60:
+		await get_tree().process_frame
+	check(player.get("stack_items").size() == 1, "crocodile is caught")
+	var base: Node3D = main.get("base")
+	await _stand(player, base.get("TABLE_ZONE"), 20)
+	check(int(base.get("table_input")) + int(base.get("plates_ready")) == 3, "one crocodile = 3 plates")
+
+	main.call("save_game")
+	main.queue_free()
+	await get_tree().process_frame
+	var again := new_main(true)
+	await get_tree().process_frame
+	check(bool(again.get("lake_open")) and _crocs().size() == 6, "lake stays open after loading")
 	again.queue_free()
 	await get_tree().process_frame
 

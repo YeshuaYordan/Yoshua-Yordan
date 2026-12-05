@@ -12,6 +12,17 @@ func _ready() -> void:
 	add_child(main)
 	var player: Node3D = main.get("player")
 	await _frames(30)
+	if OS.get_environment("SHOT_SET") == "lake":
+		await _stand(player, Vector3(13.0, 0, 7.5), 30)
+		await _shot(out + "/lake_locked.png")
+		main.set("cash", 500)
+		main.call("pay_into", "lake", 500)
+		await _frames(40)
+		player.position = Vector3(19.0, -0.3, 10.0)
+		await _frames(90)
+		await _shot(out + "/lake_open.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_SET") == "helpers":
 		for id in ["conveyor", "turret", "helper"]:
 			main.set("cash", 500)

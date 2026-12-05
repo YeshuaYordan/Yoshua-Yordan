@@ -20,7 +20,7 @@ const CASH_ZONE := Vector3(5.2, 0, 4.4)
 const QUEUE_START := Vector3(2.6, 0, 7.5)
 const QUEUE_STEP := Vector3(0, 0, 1.15)
 const QUEUE_SIZE := 8
-const EXIT_POS := Vector3(14.0, 0, 9.0)
+const EXIT_POS := Vector3(10.0, 0, 27.0)
 const SPAWN_POS := Vector3(9.0, 0, 22.0)
 const BELT_START := Vector3(-2.7, 0, 6.6)
 const BELT_END := Vector3(1.2, 0, 6.3)
@@ -97,8 +97,9 @@ func _handle_player(delta: float) -> void:
 		return
 	var kind: String = player.get("stack_kind")
 	if in_zone(TABLE_ZONE) and kind == "catch":
-		if bool(player.call("take_item")):
-			table_input += 1
+		var value := int(player.call("take_item"))
+		if value > 0:
+			table_input += value
 			_sync_pile(_input_pile, table_input, _make_catch_small, 0.0, true)
 			_transfer_timer = TRANSFER_INTERVAL
 	elif in_zone(PLATES_ZONE) and plates_ready > 0 and bool(player.call("can_take", "plate")):
@@ -126,8 +127,8 @@ func add_counter_plate() -> void:
 
 
 ## The turret's catches fly to the table by themselves.
-func add_table_catch(from: Vector3) -> void:
-	table_input += 1
+func add_table_catch(from: Vector3, value := 1) -> void:
+	table_input += value
 	var flyer := _make_catch_small()
 	add_child(flyer)
 	flyer.global_position = from

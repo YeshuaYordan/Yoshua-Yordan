@@ -9,8 +9,9 @@ const LIST := {
 	"conveyor": {"name": "CONVEYOR", "max": 1, "base": 60, "growth": 1.0},
 	"turret": {"name": "AUTO HARPOON", "max": 1, "base": 80, "growth": 1.0},
 	"helper": {"name": "HELPER", "max": 1, "base": 120, "growth": 1.0},
+	"lake": {"name": "CROC LAKE", "max": 1, "base": 250, "growth": 1.0},
 }
-const ORDER := ["carry", "harpoon", "swim", "cut", "conveyor", "turret", "helper"]
+const ORDER := ["carry", "harpoon", "swim", "cut", "conveyor", "turret", "helper", "lake"]
 
 
 static func max_level(id: String) -> int:

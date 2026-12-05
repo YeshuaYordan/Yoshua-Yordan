@@ -21,6 +21,9 @@ const PAD_ROW_Z := 11.8
 const AUTOSAVE_TIME := 5.0
 const FIRST_BOSS_TIME := 45.0
 const BOSS_INTERVAL := 90.0
+const LAKE_PAD_POS := Vector3(12.0, 0, 5.0)
+const CROC_COUNT := 6
+const CROC_RESPAWN := 5.0
 
 var player: PlayerScript
 var joystick: JoystickScript
@@ -37,6 +40,8 @@ var _dirty := false
 var boss: Node3D = null
 var boss_timer := FIRST_BOSS_TIME
 var _autosave := 0.0
+var lake_open := false
+var lake_fence: Node3D
 
 
 func _ready() -> void:
@@ -44,6 +49,7 @@ func _ready() -> void:
 	_build_ground()
 	_build_water()
 	_build_decor()
+	_build_lake_fence()
 
 	player = PlayerScript.new()
 	player.name = "Player"
@@ -77,6 +83,8 @@ func _ready() -> void:
 		pad.main = self
 		pad.player = player
 		pad.position = Vector3(-7.6 + (i % 4) * 2.5, 0, PAD_ROW_Z + (i / 4) * 2.5)
+		if id == "lake":
+			pad.position = LAKE_PAD_POS
 		add_child(pad)
 		pads[id] = pad
 	apply_upgrades()
@@ -86,6 +94,88 @@ func _ready() -> void:
 	for i in OCTOPUS_COUNT:
 		# the first few spawn close to the beach so they're easy to find
 		spawn_octopus(_random_sea_spot(-14.0 if i < 5 else Map.MIN_Z + 4.0, -6.0, 0.0))
+
+
+# ---------------------------------------------------------------- Crocodile Lake
+
+func _open_lake() -> void:
+	lake_open = true
+	player.lake_locked = false
+	if lake_fence != null:
+		var fence := lake_fence
+		lake_fence = null
+		var tw := fence.create_tween()
+		tw.tween_property(fence, "position:y", -2.5, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tw.tween_callback(fence.queue_free)
+	for i in CROC_COUNT:
+		spawn_croc(_random_lake_spot())
+
+
+func spawn_croc(pos: Vector3) -> Node3D:
+	var c := OctopusScript.new()
+	c.species = "croc"
+	c.position = pos
+	c.home = pos
+	c.caught.connect(_on_croc_caught)
+	add_child(c)
+	return c
+
+
+func _on_croc_caught(_c: Node3D) -> void:
+	await get_tree().create_timer(CROC_RESPAWN).timeout
+	if is_inside_tree():
+		spawn_croc(_random_lake_spot())
+
+
+func _random_lake_spot() -> Vector3:
+	for i in 30:
+		var a := rng.randf() * TAU
+		var r := sqrt(rng.randf()) * (Map.LAKE_RADIUS - 2.5)
+		var p := Vector3(Map.LAKE_CENTER.x + cos(a) * r, 0.0, Map.LAKE_CENTER.y + sin(a) * r)
+		if Map.height(p.x, p.z) < -1.6:
+			return p
+	return Vector3(Map.LAKE_CENTER.x, 0.0, Map.LAKE_CENTER.y)
+
+
+func _build_lake_fence() -> void:
+	lake_fence = Node3D.new()
+	lake_fence.name = "LakeFence"
+	add_child(lake_fence)
+	var wood := _mat(Color(0.72, 0.5, 0.3))
+	var ring := Map.LAKE_RADIUS + Map.FENCE_GAP - 0.4
+	var posts := 48
+	for i in posts:
+		var a := i * TAU / posts
+		var x := Map.LAKE_CENTER.x + cos(a) * ring
+		var z := Map.LAKE_CENTER.y + sin(a) * ring
+		var post := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(0.16, 1.1, 0.16)
+		post.mesh = b
+		post.material_override = wood
+		post.position = Vector3(x, Map.height(x, z) + 0.55, z)
+		lake_fence.add_child(post)
+		# rails to the next post
+		var a2 := (i + 1) * TAU / posts
+		var x2 := Map.LAKE_CENTER.x + cos(a2) * ring
+		var z2 := Map.LAKE_CENTER.y + sin(a2) * ring
+		for h in [0.45, 0.85]:
+			var rail := MeshInstance3D.new()
+			var rb := BoxMesh.new()
+			rb.size = Vector3(Vector2(x2 - x, z2 - z).length(), 0.1, 0.06)
+			rail.mesh = rb
+			rail.material_override = wood
+			rail.position = Vector3((x + x2) * 0.5, Map.height(x, z) + h, (z + z2) * 0.5)
+			rail.rotation.y = -atan2(z2 - z, x2 - x)
+			lake_fence.add_child(rail)
+	var sign := Label3D.new()
+	sign.text = "CROC LAKE\nbuy at the pad"
+	sign.font_size = 56
+	sign.outline_size = 12
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.pixel_size = 0.01
+	sign.position = Vector3(Map.LAKE_CENTER.x, 2.5, Map.LAKE_CENTER.y)
+	lake_fence.add_child(sign)
 
 
 func spawn_boss(pos: Vector3) -> Node3D:
@@ -174,6 +264,8 @@ func apply_upgrades() -> void:
 	player.swim_speed = Upgrades.swim_speed(level_of("swim"))
 	base.cut_time = Upgrades.cut_time(level_of("cut"))
 	base.set_unlocks(level_of("conveyor") > 0, level_of("turret") > 0, level_of("helper") > 0)
+	if level_of("lake") > 0 and not lake_open:
+		_open_lake()
 	for id: String in pads:
 		pads[id].call("refresh")
 
@@ -351,15 +443,17 @@ func _build_decor() -> void:
 	while placed < 70:
 		var x := rng.randf_range(Map.MIN_X - 20.0, Map.MAX_X + 20.0)
 		var z := rng.randf_range(Map.shore_z(x) + 7.0, Map.MAX_Z + 25.0)
-		if x > -8.0 and x < 16.0 and z < 25.0:
+		if x > -8.0 and x < 16.0 and z < 30.0:
 			continue   # keep the base and the customer path clear
+		if Map.lake_dist(x, z) < 3.0:
+			continue
 		_tree(Vector3(x, Map.height(x, z), z), rng.randf_range(0.8, 1.3), trunk, leaves)
 		placed += 1
 
 	for i in 14:
 		var x := rng.randf_range(Map.MIN_X, Map.MAX_X)
 		var z := Map.shore_z(x) + rng.randf_range(1.0, 8.0)
-		if x > -7.0 and x < 8.0:
+		if (x > -7.0 and x < 8.0) or Map.lake_dist(x, z) < 2.0:
 			continue
 		_rock(Vector3(x, Map.height(x, z), z), rng.randf_range(0.25, 0.6), rng, rock)
 

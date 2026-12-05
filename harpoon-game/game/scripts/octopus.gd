@@ -1,5 +1,6 @@
 extends Node3D
-## A small octopus that wanders in the sea. Takes a few harpoon hits, then gets caught.
+## A sea creature: octopus (sea), boss octopus (sea) or crocodile (the lake).
+## Wanders in its water, takes a few harpoon hits, then gets caught.
 
 const Map := preload("res://scripts/map.gd")
 
@@ -11,8 +12,13 @@ const BOSS_SKIN := Color(0.52, 0.3, 0.85)
 const BOSS_HP := 30
 const BOSS_REWARD := 10
 const BOSS_LIFE := 75.0
+const CROC_SKIN := Color(0.36, 0.62, 0.3)
+const CROC_HP := 6
+const CROC_PLATES := 3   ## one crocodile catch makes 3 plates
 
 var is_boss := false     ## set before adding to the scene
+var species := "octopus"  ## "octopus" or "croc", set before adding to the scene
+var plates := 1          ## plates one catch of this animal makes
 var reward := 1          ## catches you get
 var life := -1.0         ## seconds until it swims away (-1 = never)
 
@@ -37,6 +43,7 @@ var _body_mat: StandardMaterial3D
 var _flash := 0.0
 var _visual: Node3D
 var _tentacles: Array[Node3D] = []
+var _tail: Node3D
 var _bar_root: Node3D
 var _bar_fg: Sprite3D
 
@@ -55,6 +62,16 @@ func _ready() -> void:
 		_bar_height = 4.3
 		_float_y = 0.0
 		_skin = BOSS_SKIN
+	elif species == "croc":
+		max_hp = CROC_HP
+		hp = CROC_HP
+		plates = CROC_PLATES
+		radius = 0.9
+		_speed = 1.5
+		_wander = 4.0
+		_bar_height = 1.3
+		_float_y = -0.08
+		_skin = CROC_SKIN
 	_rng.randomize()
 	_t = _rng.randf() * 10.0
 	if home == Vector3.ZERO:
@@ -86,6 +103,8 @@ func _process(delta: float) -> void:
 	position.y = _float_y + sin(_t * 2.0) * 0.06
 	for i in _tentacles.size():
 		_tentacles[i].rotation.z = sin(_t * 5.0 + i * 0.8) * 0.35
+	if _tail != null:
+		_tail.rotation.y = sin(_t * 4.0) * 0.4
 	if _flash > 0.0:
 		_flash = maxf(_flash - delta * 5.0, 0.0)
 		_body_mat.albedo_color = _skin.lerp(Color.WHITE, _flash)
@@ -133,6 +152,11 @@ func _pick_target() -> void:
 		var p := home + Vector3(_rng.randf_range(-_wander, _wander), 0.0,
 				_rng.randf_range(-_wander, _wander))
 		p = Map.clamp_pos(p)
+		var in_lake := Map.lake_dist(p.x, p.z) < -1.5
+		if species == "croc" and not in_lake:
+			continue
+		if species != "croc" and Map.lake_dist(p.x, p.z) < 2.0:
+			continue
 		if Map.height(p.x, p.z) < (-2.2 if is_boss else -1.4):
 			_target = p
 			return
@@ -148,7 +172,65 @@ func _build() -> void:
 	_body_mat = StandardMaterial3D.new()
 	_body_mat.albedo_color = _skin
 	_body_mat.roughness = 0.5
+	if species == "croc":
+		_visual.scale = Vector3.ONE * 1.3
+		_build_croc()
+	else:
+		_build_octopus()
+	_build_bar()
 
+
+## The caught version of this animal, for the back stack and the table.
+func make_catch_node() -> Node3D:
+	return make_croc_catch() if species == "croc" else make_catch()
+
+
+func _build_croc() -> void:
+	var belly := StandardMaterial3D.new()
+	belly.albedo_color = Color(0.85, 0.82, 0.5)
+	var white := StandardMaterial3D.new()
+	white.albedo_color = Color.WHITE
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.05, 0.05, 0.08)
+	var body := _box_mesh(Vector3(0.6, 0.3, 1.3), _body_mat, Vector3(0, 0.05, 0))
+	_visual.add_child(body)
+	_visual.add_child(_box_mesh(Vector3(0.5, 0.06, 1.1), belly, Vector3(0, -0.11, 0)))
+	_visual.add_child(_box_mesh(Vector3(0.5, 0.24, 0.45), _body_mat, Vector3(0, 0.08, -0.85)))   # head
+	_visual.add_child(_box_mesh(Vector3(0.36, 0.14, 0.5), _body_mat, Vector3(0, 0.02, -1.3)))    # snout
+	for side in [-1.0, 1.0]:
+		_visual.add_child(_ball(0.08, white, Vector3(0.14 * side, 0.24, -0.85)))
+		_visual.add_child(_ball(0.045, black, Vector3(0.14 * side, 0.27, -0.91)))
+		for z in [-0.4, 0.4]:
+			_visual.add_child(_box_mesh(Vector3(0.18, 0.1, 0.2), _body_mat, Vector3(0.38 * side, -0.05, z)))
+	for i in 4:   # bumps on the back
+		_visual.add_child(_box_mesh(Vector3(0.12, 0.1, 0.12), _body_mat, Vector3(0, 0.24, -0.4 + i * 0.27)))
+	_tail = Node3D.new()
+	_tail.position = Vector3(0, 0.05, 0.65)
+	_visual.add_child(_tail)
+	var tail := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.2
+	cone.height = 1.0
+	cone.radial_segments = 6
+	tail.mesh = cone
+	tail.material_override = _body_mat
+	tail.rotation.x = PI * 0.5
+	tail.position = Vector3(0, 0, 0.5)
+	_tail.add_child(tail)
+
+
+func _box_mesh(size: Vector3, mat: Material, pos: Vector3) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	m.mesh = b
+	m.material_override = mat
+	m.position = pos
+	return m
+
+
+func _build_octopus() -> void:
 	var head := MeshInstance3D.new()
 	var s := SphereMesh.new()
 	s.radius = 0.42
@@ -202,6 +284,9 @@ func _build() -> void:
 		arm.add_child(m)
 		_tentacles.append(arm)
 
+
+
+func _build_bar() -> void:
 	# health bar (hidden until hit). Camera never turns, so world +X is screen right.
 	_bar_root = Node3D.new()
 	_bar_root.position = Vector3(0, 1.3, 0)
@@ -280,4 +365,31 @@ static func make_catch() -> Node3D:
 		leg.position = Vector3(sin(a) * 0.24, -0.04, cos(a) * 0.24)
 		leg.rotation = Vector3(cos(a) * 1.2, 0, -sin(a) * 1.2)
 		root.add_child(leg)
+	return root
+
+
+static func make_croc_catch() -> Node3D:
+	var root := Node3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.4, 0.66, 0.32)
+	mat.roughness = 0.6
+	var body := MeshInstance3D.new()
+	var c := CapsuleMesh.new()
+	c.radius = 0.2
+	c.height = 0.95
+	c.radial_segments = 8
+	c.rings = 2
+	body.mesh = c
+	body.material_override = mat
+	body.rotation.z = PI * 0.5
+	root.add_child(body)
+	var tag := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(0.5, 0.06, 0.3)
+	tag.mesh = b
+	var belly := StandardMaterial3D.new()
+	belly.albedo_color = Color(0.9, 0.85, 0.55)
+	tag.material_override = belly
+	tag.position.y = 0.19
+	root.add_child(tag)
 	return root

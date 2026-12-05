@@ -1,6 +1,6 @@
 # Harpoon Harbor — 3D Android Idle Arcade Plan
 
-> Status: **building** (owner said "start" on 2026-12-05). Stages 0-6 done.
+> Status: **building** (owner said "start" on 2026-12-05). Stages 0-7 done.
 > Test APKs: GitHub → Releases → `harbor-build-N` (prerelease) → tap the .apk.
 > Game name: **Harpoon Harbor** ✅ (Android package ID: `com.harpoonharbor.game`).
 > Quick web check on 2026-12-05 found no other game with this exact name.
@@ -101,7 +101,7 @@ Prices go up step by step. Exact numbers get tuned while playtesting.
 | 4 | Upgrade pads + saving | ✅ |
 | 5 | Boss octopus | ✅ |
 | 6 | Conveyor, turret, helper worker | ✅ |
-| 7 | Crocodile Lake zone | |
+| 7 | Crocodile Lake zone | ✅ |
 | 8 | Polish: art packs, effects (cash flying, splashes), sounds | |
 | 9 | Ads + purchases | |
 

@@ -20,8 +20,11 @@ void vertex() {
 }
 
 void fragment() {
-	float d = world_pos.z - shore_z(world_pos.x); // negative = sea
-	float shallow = smoothstep(-9.0, -1.0, d);
+	// negative = water: the sea, or Crocodile Lake (center 23,11 radius 8, as in map.gd)
+	float d_sea = world_pos.z - shore_z(world_pos.x);
+	float d_lake = distance(world_pos.xz, vec2(23.0, 11.0)) - 8.0;
+	float d = min(d_sea, d_lake);
+	float shallow = smoothstep(-9.0, -1.0, min(d_sea, d_lake * 2.2));   // the small lake gets deep faster
 	vec3 col = mix(deep_color.rgb, shallow_color.rgb, shallow);
 
 	// soft moving light patches on the surface

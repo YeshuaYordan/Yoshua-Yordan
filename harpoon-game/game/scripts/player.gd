@@ -17,6 +17,7 @@ var carry_max := 10
 var fire_cooldown := 0.45
 var fire_range := 7.5
 var swim_speed := SWIM_SPEED
+var lake_locked := true   ## the fence keeps you out of Crocodile Lake until it's bought
 
 var joystick: JoystickScript = null
 var test_input := Vector2.ZERO   ## used by the automatic tests
@@ -68,6 +69,16 @@ func move_step(input: Vector2, delta: float) -> void:
 	var speed := swim_speed if swimming else WALK_SPEED
 	var p := position + Vector3(input.x, 0.0, input.y) * speed * delta
 	p = Map.clamp_pos(p)
+	if lake_locked and Map.behind_lake_fence(p.x, p.z):
+		# slide along the fence instead of walking through it
+		var slide_x := Vector3(p.x, p.y, position.z)
+		var slide_z := Vector3(position.x, p.y, p.z)
+		if not Map.behind_lake_fence(slide_x.x, slide_x.z):
+			p = slide_x
+		elif not Map.behind_lake_fence(slide_z.x, slide_z.z):
+			p = slide_z
+		else:
+			p = Vector3(position.x, p.y, position.z)
 	swimming = Map.is_water(p.x, p.z)
 	var target_y := Map.SWIM_Y if swimming else Map.height(p.x, p.z)
 	p.y = lerpf(position.y, target_y, clampf(delta * 10.0, 0.0, 1.0))
@@ -136,20 +147,28 @@ func on_harpoon_hit(target: Node3D) -> void:
 	target.set("incoming", maxi(int(target.get("incoming")) - 1, 0))
 	var from := target.global_position
 	var reward := int(target.get("reward"))
-	if bool(target.call("hit", 1)):
+	var value := int(target.get("plates"))
+	if bool(target.call("hit", 1)):   # caught (the node is only freed at the end of this frame)
 		for i in reward:   # a boss gives a big pile, even past the carry limit
-			add_item("catch", from + Vector3(randf_range(-1, 1), randf_range(0, 1.5), randf_range(-1, 1)), reward > 1)
+			var off := Vector3(randf_range(-1, 1), randf_range(0, 1.5), randf_range(-1, 1)) if reward > 1 else Vector3.ZERO
+			add_item("catch", from + off, reward > 1, value, target.call("make_catch_node"))
 
 
 func add_catch(from_world: Vector3) -> bool:
 	return add_item("catch", from_world)
 
 
-func add_item(kind: String, from_world: Vector3, force := false) -> bool:
+## value = how many plates this item makes at the table (crocodiles make 3).
+func add_item(kind: String, from_world: Vector3, force := false, value := 1, look: Node3D = null) -> bool:
 	if not can_take(kind) and not (force and (stack_kind == "" or stack_kind == kind)):
+		if look != null:
+			look.free()
 		return false
 	stack_kind = kind
-	var item := OctopusScript.make_catch() if kind == "catch" else BaseScript.make_plate()
+	var item := look
+	if item == null:
+		item = OctopusScript.make_catch() if kind == "catch" else BaseScript.make_plate()
+	item.set_meta("value", value)
 	stack.add_child(item)
 	var slot := Vector3(0, stack_items.size() * float(STACK_STEP[kind]), 0)
 	stack_items.append(item)
@@ -165,19 +184,20 @@ func add_item(kind: String, from_world: Vector3, force := false) -> bool:
 	return true
 
 
-## Removes the top item of the stack. Returns false when empty.
-func take_catch() -> bool:
+## Removes the top item of the stack. Returns its value (0 when the stack is empty).
+func take_catch() -> int:
 	return take_item()
 
 
-func take_item() -> bool:
+func take_item() -> int:
 	if stack_items.is_empty():
-		return false
+		return 0
 	var item: Node3D = stack_items.pop_back()
+	var value := int(item.get_meta("value", 1))
 	item.queue_free()
 	if stack_items.is_empty():
 		stack_kind = ""
-	return true
+	return value
 
 
 func _build_stack() -> void:
