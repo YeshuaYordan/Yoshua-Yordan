@@ -1,6 +1,6 @@
 # Harpoon Harbor — 3D Android Idle Arcade Plan
 
-> Status: **building** (owner said "start" on 2026-12-05). Stages 0-8 done; Stage 9 (ads + purchases) remains.
+> Status: **paused** (owner paused 2026-12-05 to build later). Stages 0-8 done; resume at Stage 9 (ads + purchases).
 > Test APKs: GitHub → Releases → `harbor-build-N` (prerelease) → tap the .apk.
 > Game name: **Harpoon Harbor** ✅ (Android package ID: `com.harpoonharbor.game`).
 > Quick web check on 2026-12-05 found no other game with this exact name.
