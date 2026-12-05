@@ -22,6 +22,7 @@ func _ready() -> void:
 	await test_boss()
 	await test_helpers()
 	await test_lake()
+	await test_spawns()
 	DirAccess.remove_absolute(TEST_SAVE)
 	test_joystick()
 	if failures == 0:
@@ -355,7 +356,7 @@ func test_lake() -> void:
 	_buy(main, "lake")
 	await get_tree().process_frame
 	check(not bool(player.get("lake_locked")), "lake is open after buying")
-	check(_crocs().size() == 6, "6 crocodiles in the lake")
+	check(_crocs().size() == 9, "9 crocodiles in the lake")
 	var all_in_lake := true
 	for croc in _crocs():
 		all_in_lake = all_in_lake and Map.in_lake(croc.position.x, croc.position.z)
@@ -382,8 +383,27 @@ func test_lake() -> void:
 	await get_tree().process_frame
 	var again := new_main(true)
 	await get_tree().process_frame
-	check(bool(again.get("lake_open")) and _crocs().size() == 6, "lake stays open after loading")
+	check(bool(again.get("lake_open")) and _crocs().size() == 9, "lake stays open after loading")
 	again.queue_free()
+	await get_tree().process_frame
+
+
+func test_spawns() -> void:
+	print("spawns")
+	var main := new_main()
+	await get_tree().process_frame
+	var octos := get_tree().get_nodes_in_group("octopus")
+	check(octos.size() == 28, "28 octopuses in the sea (%d)" % octos.size())
+	var near := true
+	for o: Node3D in octos:
+		near = near and o.position.z > -26.0 and absf(o.position.x) < 26.0
+	check(near, "all octopuses start close to the beach")
+	var o: Node3D = octos[0]
+	o.call("hit", 99)
+	for i in 70:   # a bit more than the 1.5 s respawn time
+		await get_tree().process_frame
+	check(get_tree().get_nodes_in_group("octopus").size() == 28, "a caught octopus is replaced quickly")
+	main.queue_free()
 	await get_tree().process_frame
 
 

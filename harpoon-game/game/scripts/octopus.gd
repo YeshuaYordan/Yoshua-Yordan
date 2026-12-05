@@ -30,7 +30,7 @@ var home := Vector3.ZERO
 var radius := 0.6          ## body size, the harpoon range counts from its edge
 
 var _speed := 1.2
-var _wander := 6.0
+var _wander := 4.0
 var _bar_width := 1.0
 var _bar_height := 1.7
 var _float_y := -0.12

@@ -15,15 +15,17 @@ const WaterShader := preload("res://shaders/water.gdshader")
 const CAM_OFFSET := Vector3(0.0, 11.5, 8.0)
 const GRID_STEP := 1.0
 const START_POS := Vector3(0.0, 0.0, 6.0)
-const OCTOPUS_COUNT := 16
-const RESPAWN_TIME := 4.0
+const OCTOPUS_COUNT := 28
+const RESPAWN_TIME := 1.5
+const HUNT_FAR_Z := -24.0     ## octopuses live between the beach and this line
+const HUNT_HALF_WIDTH := 24.0 ## ...and this far left/right of the base
 const PAD_ROW_Z := 11.8
 const AUTOSAVE_TIME := 5.0
 const FIRST_BOSS_TIME := 45.0
 const BOSS_INTERVAL := 90.0
 const LAKE_PAD_POS := Vector3(12.0, 0, 5.0)
-const CROC_COUNT := 6
-const CROC_RESPAWN := 5.0
+const CROC_COUNT := 9
+const CROC_RESPAWN := 2.0
 
 var player: PlayerScript
 var joystick: JoystickScript
@@ -93,7 +95,7 @@ func _ready() -> void:
 	rng.randomize()
 	for i in OCTOPUS_COUNT:
 		# the first few spawn close to the beach so they're easy to find
-		spawn_octopus(_random_sea_spot(-14.0 if i < 5 else Map.MIN_Z + 4.0, -6.0, 0.0))
+		spawn_octopus(_random_sea_spot(HUNT_FAR_Z, -4.5, 0.0))
 
 
 # ---------------------------------------------------------------- Crocodile Lake
@@ -201,7 +203,7 @@ func _update_boss(delta: float) -> void:
 	if boss == null:
 		boss_timer -= delta
 		if boss_timer <= 0.0:
-			spawn_boss(_random_sea_spot(Map.MIN_Z + 8.0, -12.0, 12.0))
+			spawn_boss(_random_sea_spot(HUNT_FAR_Z - 8.0, -10.0, 12.0))
 		hud.set_boss_pointer(false, Vector2.ZERO, 0.0)
 		return
 	if not is_instance_valid(boss):
@@ -308,14 +310,14 @@ func spawn_octopus(pos: Vector3) -> Node3D:
 func _on_octopus_caught(_o: Node3D) -> void:
 	await get_tree().create_timer(RESPAWN_TIME).timeout
 	if is_inside_tree():
-		spawn_octopus(_random_sea_spot(Map.MIN_Z + 4.0, -6.0, 9.0))
+		spawn_octopus(_random_sea_spot(HUNT_FAR_Z, -4.5, 6.0))
 
 
 ## A random spot in deep water, between min_z and (shore + max_rel_z), away from the player.
 func _random_sea_spot(min_z: float, max_rel_z: float, keep_away: float) -> Vector3:
 	var p := Vector3.ZERO
 	for i in 30:
-		var x := rng.randf_range(Map.MIN_X + 3.0, Map.MAX_X - 3.0)
+		var x := rng.randf_range(-HUNT_HALF_WIDTH, HUNT_HALF_WIDTH)
 		var z := rng.randf_range(min_z, Map.shore_z(x) + max_rel_z)
 		p = Vector3(x, 0.0, z)
 		if Map.height(x, z) > -1.5:

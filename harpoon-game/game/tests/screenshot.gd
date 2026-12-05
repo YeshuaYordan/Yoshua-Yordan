@@ -12,6 +12,11 @@ func _ready() -> void:
 	add_child(main)
 	var player: Node3D = main.get("player")
 	await _frames(30)
+	if OS.get_environment("SHOT_SET") == "sea":
+		await _stand(player, Vector3(0, 0, 1.5), 20)
+		await _shot(out + "/sea.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_SET") == "lake":
 		await _stand(player, Vector3(13.0, 0, 7.5), 30)
 		await _shot(out + "/lake_locked.png")
