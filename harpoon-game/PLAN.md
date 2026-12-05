@@ -1,6 +1,6 @@
 # Harpoon Harbor — 3D Android Idle Arcade Plan
 
-> Status: **building** (owner said "start" on 2026-12-05). Stages 0-2 done.
+> Status: **building** (owner said "start" on 2026-12-05). Stages 0-3 done.
 > Test APKs: GitHub → Releases → `harbor-build-N` (prerelease) → tap the .apk.
 > Game name: **Harpoon Harbor** ✅ (Android package ID: `com.harpoonharbor.game`).
 > Quick web check on 2026-12-05 found no other game with this exact name.
@@ -97,7 +97,7 @@ Prices go up step by step. Exact numbers get tuned while playtesting.
 | 0 | Godot project + APK build in GitHub Actions | ✅ |
 | 1 | 3D scene: sea, beach, camera, player with joystick (swim/walk) | ✅ |
 | 2 | Octopuses swimming, auto harpoon, health bars, back stack | ✅ |
-| 3 | Cutting table → plates → counter → customers → cash | |
+| 3 | Cutting table → plates → counter → customers → cash | ✅ |
 | 4 | Upgrade pads + saving | |
 | 5 | Boss octopus | |
 | 6 | Conveyor, turret, helper worker | |

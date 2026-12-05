@@ -28,7 +28,23 @@ func _ready() -> void:
 		player.call("add_catch", player.global_position)
 	await _frames(25)
 	await _shot(out + "/full.png")
+	var base: Node3D = main.get("base")
+	for i in 10:
+		player.call("take_item")
+	for i in 8:
+		player.call("add_catch", player.global_position)
+	await _stand(player, base.get("TABLE_ZONE"), 25)
+	await _stand(player, Vector3(-1, 0, 6), 150)
+	await _stand(player, base.get("PLATES_ZONE"), 30)
+	await _stand(player, base.get("COUNTER_ZONE"), 6)
+	await _stand(player, Vector3(1.0, 0, 5.0), 40)
+	await _shot(out + "/base.png")
 	get_tree().quit()
+
+
+func _stand(player: Node3D, p: Vector3, frames: int) -> void:
+	player.position = Vector3(p.x, 0.45, p.z)
+	await _frames(frames)
 
 
 func _frames(n: int) -> void:

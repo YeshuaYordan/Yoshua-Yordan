@@ -6,6 +6,7 @@ const PlayerScript := preload("res://scripts/player.gd")
 const JoystickScript := preload("res://scripts/joystick.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const OctopusScript := preload("res://scripts/octopus.gd")
+const BaseScript := preload("res://scripts/base.gd")
 const WaterShader := preload("res://shaders/water.gdshader")
 
 const CAM_OFFSET := Vector3(0.0, 11.5, 8.0)
@@ -19,6 +20,8 @@ var joystick: JoystickScript
 var hud: HudScript
 var camera: Camera3D
 var rng := RandomNumberGenerator.new()
+var base: BaseScript
+var cash := 0
 
 
 func _ready() -> void:
@@ -45,10 +48,21 @@ func _ready() -> void:
 	hud.add_child(joystick)
 	player.joystick = joystick
 
+	base = BaseScript.new()
+	base.name = "Base"
+	base.player = player
+	base.cash_collected.connect(_on_cash_collected)
+	add_child(base)
+
 	rng.randomize()
 	for i in OCTOPUS_COUNT:
 		# the first few spawn close to the beach so they're easy to find
 		spawn_octopus(_random_sea_spot(-14.0 if i < 5 else Map.MIN_Z + 4.0, -6.0, 0.0))
+
+
+func _on_cash_collected(amount: int) -> void:
+	cash += amount
+	hud.set_cash(cash)
 
 
 func spawn_octopus(pos: Vector3) -> Node3D:
@@ -193,14 +207,16 @@ func _build_decor() -> void:
 	while placed < 70:
 		var x := rng.randf_range(Map.MIN_X - 20.0, Map.MAX_X + 20.0)
 		var z := rng.randf_range(Map.shore_z(x) + 7.0, Map.MAX_Z + 25.0)
-		if absf(x - START_POS.x) < 4.0 and z < 16.0:
-			continue
+		if x > -8.0 and x < 16.0 and z < 25.0:
+			continue   # keep the base and the customer path clear
 		_tree(Vector3(x, Map.height(x, z), z), rng.randf_range(0.8, 1.3), trunk, leaves)
 		placed += 1
 
 	for i in 14:
 		var x := rng.randf_range(Map.MIN_X, Map.MAX_X)
 		var z := Map.shore_z(x) + rng.randf_range(1.0, 8.0)
+		if x > -7.0 and x < 8.0:
+			continue
 		_rock(Vector3(x, Map.height(x, z), z), rng.randf_range(0.25, 0.6), rng, rock)
 
 	for i in 60:

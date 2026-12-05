@@ -13,6 +13,7 @@ func _ready() -> void:
 	test_map()
 	await test_game()
 	await test_combat()
+	await test_base()
 	test_joystick()
 	if failures == 0:
 		print("ALL TESTS PASSED")
@@ -98,6 +99,52 @@ func test_combat() -> void:
 	check(player.call("_find_target") == null, "no shooting when full")
 	check(bool(player.call("take_catch")), "can take a catch off the stack")
 	check(player.get("stack_items").size() == int(player.get("carry_max")) - 1, "stack got smaller")
+	main.queue_free()
+	await get_tree().process_frame
+
+
+func _stand(player: Node3D, zone: Vector3, frames: int) -> void:
+	player.position = Vector3(zone.x, Map.height(zone.x, zone.z), zone.z)
+	for i in frames:
+		await get_tree().process_frame
+
+
+func test_base() -> void:
+	print("base")
+	var main := MainScene.instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	var player: Node3D = main.get("player")
+	var base: Node3D = main.get("base")
+	for i in 5:
+		player.call("add_catch", player.global_position)
+
+	await _stand(player, base.get("TABLE_ZONE"), 30)
+	check(player.get("stack_items").size() == 0, "catch is dropped at the table")
+	check(int(base.get("table_input")) + int(base.get("plates_ready")) == 5, "table got all 5")
+
+	await _stand(player, Vector3(-3.5, 0, 12), 120)
+	check(int(base.get("plates_ready")) == 5, "table cut everything into 5 plates")
+
+	await _stand(player, base.get("PLATES_ZONE"), 30)
+	check(player.get("stack_items").size() == 5 and player.get("stack_kind") == "plate", "plates picked up")
+	check(player.call("_find_target") == null, "no hunting while carrying plates")
+
+	await _stand(player, base.get("COUNTER_ZONE"), 30)
+	check(player.get("stack_items").size() == 0, "plates put on the counter")
+	check(player.get("stack_kind") == "", "hands are free again")
+
+	await _stand(player, Vector3(0, 0, 12), 90)
+	check(int(base.get("cash_pile")) == 25, "customers bought all 5 plates ($%d)" % int(base.get("cash_pile")))
+
+	await _stand(player, base.get("CASH_ZONE"), 10)
+	check(int(main.get("cash")) == 25, "cash collected")
+	check(int(base.get("cash_pile")) == 0, "cash pile is empty")
+	var label: Label = main.get("hud").get("cash_label")
+	check(label.text == "25", "cash counter shows 25")
+
+	await _stand(player, Vector3(0, 0, 12), 200)
+	check(base.get("customers").size() == int(base.get("QUEUE_SIZE")), "queue refills with new customers")
 	main.queue_free()
 	await get_tree().process_frame
 

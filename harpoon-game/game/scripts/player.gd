@@ -12,7 +12,8 @@ const SWIM_SPEED := 4.8
 const TURN_SPEED := 12.0
 const RANGE := 7.5
 const FIRE_COOLDOWN := 0.45
-const STACK_STEP := 0.42
+const STACK_STEP := {"catch": 0.42, "plate": 0.13}
+const BaseScript := preload("res://scripts/base.gd")
 
 var carry_max := 10
 
@@ -35,6 +36,7 @@ var _aim_target: Node3D = null
 
 var stack: Node3D
 var stack_items: Array[Node3D] = []
+var stack_kind := ""     ## "", "catch" or "plate": you carry one kind at a time
 var max_label: Label3D
 
 
@@ -92,8 +94,12 @@ func update_combat(delta: float) -> void:
 	fire_at(_aim_target)
 
 
+func can_take(kind: String) -> bool:
+	return not is_full() and (stack_kind == "" or stack_kind == kind)
+
+
 func _find_target() -> Node3D:
-	if is_full() or not is_inside_tree():
+	if not can_take("catch") or not is_inside_tree():
 		return null
 	var best: Node3D = null
 	var best_d := RANGE
@@ -133,11 +139,16 @@ func on_harpoon_hit(target: Node3D) -> void:
 
 
 func add_catch(from_world: Vector3) -> bool:
-	if is_full():
+	return add_item("catch", from_world)
+
+
+func add_item(kind: String, from_world: Vector3) -> bool:
+	if not can_take(kind):
 		return false
-	var item := OctopusScript.make_catch()
+	stack_kind = kind
+	var item := OctopusScript.make_catch() if kind == "catch" else BaseScript.make_plate()
 	stack.add_child(item)
-	var slot := Vector3(0, stack_items.size() * STACK_STEP, 0)
+	var slot := Vector3(0, stack_items.size() * float(STACK_STEP[kind]), 0)
 	stack_items.append(item)
 	if stack.is_inside_tree():
 		item.global_position = from_world
@@ -153,10 +164,16 @@ func add_catch(from_world: Vector3) -> bool:
 
 ## Removes the top item of the stack. Returns false when empty.
 func take_catch() -> bool:
+	return take_item()
+
+
+func take_item() -> bool:
 	if stack_items.is_empty():
 		return false
 	var item: Node3D = stack_items.pop_back()
 	item.queue_free()
+	if stack_items.is_empty():
+		stack_kind = ""
 	return true
 
 
@@ -185,7 +202,7 @@ func _update_stack(delta: float) -> void:
 	stack.rotation.x = lerpf(stack.rotation.x, lean + sin(_anim_t * 4.0) * 0.03, clampf(delta * 6.0, 0.0, 1.0))
 	max_label.visible = is_full()
 	if max_label.visible:
-		max_label.position = stack.position + Vector3(0, stack_items.size() * STACK_STEP + 0.6, 0)
+		max_label.position = stack.position + Vector3(0, stack_items.size() * float(STACK_STEP[stack_kind]) + 0.6, 0)
 		max_label.scale = Vector3.ONE * (1.0 + sin(_anim_t * 8.0) * 0.08)
 
 
