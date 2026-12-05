@@ -1,5 +1,11 @@
 # ViceTopia — 2D Sandbox World Game Plan
 
+> **Paused on 2026-12-05 (saved).** Last build: v0.0.15 (release `vicetopia-build-15`), branch `ccr-3d3465bf-edxz0h`.
+> Offline game logic is complete (stages 0-10) and all automatic tests pass.
+> To resume: (1) the owner draws their character as 32x32 sprite frames (sheet rows: idle, walk, jump, punch, 6 columns = 192x128 PNG, facing right);
+> (2) polish the look; (3) start the online phase (headless server, Google login, Play Integrity).
+
+
 > Status: **plan draft**: waiting for the owner to check it. Nothing is built yet.
 > Building starts only when the owner says **"start"**.
 > Game name: **ViceTopia** ✅ (Android package ID: `com.vicetopia.game`)
