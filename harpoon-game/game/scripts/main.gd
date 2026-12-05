@@ -11,6 +11,8 @@ const PadScript := preload("res://scripts/pad.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const SaveFile := preload("res://scripts/save.gd")
 const WaterShader := preload("res://shaders/water.gdshader")
+const Audio := preload("res://scripts/audio.gd")
+const FX := preload("res://scripts/fx.gd")
 
 const CAM_OFFSET := Vector3(0.0, 11.5, 8.0)
 const GRID_STEP := 1.0
@@ -47,6 +49,7 @@ var lake_fence: Node3D
 
 
 func _ready() -> void:
+	add_child(Audio.new())
 	_build_environment()
 	_build_ground()
 	_build_water()
@@ -189,6 +192,7 @@ func spawn_boss(pos: Vector3) -> Node3D:
 	o.escaped.connect(_on_boss_gone.bind(false))
 	add_child(o)
 	boss = o
+	Audio.sfx("boss")
 	hud.toast("BOSS OCTOPUS!")
 	return o
 
@@ -196,6 +200,8 @@ func spawn_boss(pos: Vector3) -> Node3D:
 func _on_boss_gone(_o: Node3D, was_caught: bool) -> void:
 	boss = null
 	boss_timer = BOSS_INTERVAL
+	if was_caught:
+		Audio.sfx("win")
 	hud.toast("BOSS CAUGHT!" if was_caught else "The boss swam away...")
 
 
@@ -228,6 +234,8 @@ func _on_cash_collected(amount: int) -> void:
 	cash += amount
 	hud.set_cash(cash)
 	_dirty = true
+	Audio.sfx("cash")
+	FX.sparkle(self, player.global_position + Vector3(0, 1.4, 0))
 
 
 # ---------------------------------------------------------------- upgrades + saving
@@ -252,6 +260,7 @@ func pay_into(id: String, amount: int) -> void:
 		levels[id] = level_of(id) + 1
 		paid[id] = 0
 		apply_upgrades()
+		Audio.sfx("upgrade")
 		var nm: String = Upgrades.LIST[id]["name"]
 		hud.toast(("NEW: %s!" % nm) if Upgrades.max_level(id) == 1 else ("%s UP!" % nm))
 		if pads.has(id):

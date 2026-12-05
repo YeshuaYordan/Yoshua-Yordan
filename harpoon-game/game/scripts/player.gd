@@ -3,6 +3,8 @@ extends Node3D
 ## (replaced by a low-poly model in the art stage).
 
 const Map := preload("res://scripts/map.gd")
+const FX := preload("res://scripts/fx.gd")
+const Audio := preload("res://scripts/audio.gd")
 const JoystickScript := preload("res://scripts/joystick.gd")
 const OctopusScript := preload("res://scripts/octopus.gd")
 const HarpoonScript := preload("res://scripts/harpoon.gd")
@@ -147,7 +149,11 @@ func on_harpoon_hit(target: Node3D) -> void:
 	var from := target.global_position
 	var reward := int(target.get("reward"))
 	var value := int(target.get("plates"))
-	if bool(target.call("hit", 1)):   # caught (the node is only freed at the end of this frame)
+	var water_pos := Vector3(from.x, 0.0, from.z)
+	FX.splash(get_parent(), water_pos)
+	var caught := bool(target.call("hit", 1))   # the node is only freed at the end of this frame
+	Audio.sfx("catch" if caught else "pop")
+	if caught:   # caught
 		for i in reward:   # a boss gives a big pile, even past the carry limit
 			var off := Vector3(randf_range(-1, 1), randf_range(0, 1.5), randf_range(-1, 1)) if reward > 1 else Vector3.ZERO
 			add_item("catch", from + off, reward > 1, value, target.call("make_catch_node"))

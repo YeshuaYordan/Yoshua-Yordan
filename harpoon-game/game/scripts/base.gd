@@ -194,6 +194,22 @@ func _build_conveyor() -> void:
 		_box(conveyor, Vector3(length + 0.4, 0.2, 0.1), frame, Vector3(0, 0.62, side))
 	for x in [-length * 0.5, 0.0, length * 0.5]:
 		_box(conveyor, Vector3(0.12, 0.6, 0.7), frame, Vector3(x, 0.3, 0))
+	# rollers across the belt so it reads as moving
+	var roller := _mat(Color(0.32, 0.34, 0.4))
+	var rollers := int(length / 0.35)
+	for i in rollers + 1:
+		var rx := -length * 0.5 + i * (length / maxi(rollers, 1))
+		var m := MeshInstance3D.new()
+		var rc := CylinderMesh.new()
+		rc.top_radius = 0.07
+		rc.bottom_radius = 0.07
+		rc.height = 0.78
+		rc.radial_segments = 8
+		m.mesh = rc
+		m.material_override = roller
+		m.rotation.z = PI * 0.5
+		m.position = Vector3(rx, 0.69, 0)
+		conveyor.add_child(m)
 
 
 func _collect_cash() -> void:
@@ -306,31 +322,55 @@ func _add_bill() -> void:
 
 static func make_plate() -> Node3D:
 	var root := Node3D.new()
+	var white := StandardMaterial3D.new()
+	white.albedo_color = Color(0.97, 0.97, 0.95)
+	white.roughness = 0.4
+	var rice := StandardMaterial3D.new()
+	rice.albedo_color = Color(0.98, 0.97, 0.92)
+	var salmon := StandardMaterial3D.new()
+	salmon.albedo_color = Color(1.0, 0.55, 0.38)
+	var garnish := StandardMaterial3D.new()
+	garnish.albedo_color = Color(0.3, 0.7, 0.35)
+
 	var plate := MeshInstance3D.new()
 	var c := CylinderMesh.new()
 	c.top_radius = 0.3
-	c.bottom_radius = 0.24
-	c.height = 0.06
-	c.radial_segments = 16
+	c.bottom_radius = 0.22
+	c.height = 0.05
+	c.radial_segments = 18
 	plate.mesh = c
-	var white := StandardMaterial3D.new()
-	white.albedo_color = Color(0.97, 0.97, 0.95)
 	plate.material_override = white
 	root.add_child(plate)
-	var food := StandardMaterial3D.new()
-	food.albedo_color = Color(1.0, 0.5, 0.3)
+
+	# three salmon nigiri: a rounded rice block with a salmon slab on top
 	for i in 3:
-		var slice := MeshInstance3D.new()
-		var s := CylinderMesh.new()
-		s.top_radius = 0.08
-		s.bottom_radius = 0.08
-		s.height = 0.05
-		s.radial_segments = 10
-		slice.mesh = s
-		slice.material_override = food
 		var a := i * TAU / 3.0
-		slice.position = Vector3(sin(a) * 0.12, 0.05, cos(a) * 0.12)
-		root.add_child(slice)
+		var at := Vector3(sin(a) * 0.12, 0.03, cos(a) * 0.12)
+		var r := MeshInstance3D.new()
+		var rb := BoxMesh.new()
+		rb.size = Vector3(0.17, 0.08, 0.1)
+		r.mesh = rb
+		r.material_override = rice
+		r.position = at + Vector3(0, 0.055, 0)
+		r.rotation.y = a
+		root.add_child(r)
+		var fish := MeshInstance3D.new()
+		var fb := BoxMesh.new()
+		fb.size = Vector3(0.19, 0.045, 0.12)
+		fish.mesh = fb
+		fish.material_override = salmon
+		fish.position = at + Vector3(0, 0.11, 0)
+		fish.rotation.y = a
+		root.add_child(fish)
+	# a little wasabi dab in the middle
+	var dab := MeshInstance3D.new()
+	var ds := SphereMesh.new()
+	ds.radius = 0.035
+	ds.height = 0.07
+	dab.mesh = ds
+	dab.material_override = garnish
+	dab.position = Vector3(0, 0.05, 0)
+	root.add_child(dab)
 	return root
 
 

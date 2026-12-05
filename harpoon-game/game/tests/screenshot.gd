@@ -67,6 +67,30 @@ func _ready() -> void:
 		await _shot(out + "/helpers.png")
 		get_tree().quit()
 		return
+	if OS.get_environment("SHOT_SET") == "stage8":
+		for id in ["conveyor", "turret", "helper"]:
+			main.set("cash", 800)
+			main.call("pay_into", id, 800)
+		var base: Node3D = main.get("base")
+		base.set("table_input", 10)
+		base.set("plates_ready", 8)
+		base.set("counter_plates", 6)
+		for p2 in [Vector3(-9, 0, -7), Vector3(-11, 0, -6), Vector3(-7, 0, -8)]:
+			main.call("spawn_octopus", p2)
+		var cam2: Camera3D = main.get("camera")
+		cam2.fov = 34.0
+		await _stand(player, Vector3(-6.5, 0, 2.0), 90)
+		await _shot(out + "/stage8_turret.png")
+		cam2.fov = 24.0
+		await _stand(player, Vector3(-2.5, 0, 6.2), 40)
+		await _shot(out + "/stage8_belt.png")
+		for i in 6:
+			base.call("add_counter_plate")
+		cam2.fov = 17.0
+		await _stand(player, Vector3(2.0, 0, 9.4), 40)
+		await _shot(out + "/stage8_food.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("SHOT_SET") == "people":
 		for id in ["conveyor", "helper"]:
 			main.set("cash", 500)
