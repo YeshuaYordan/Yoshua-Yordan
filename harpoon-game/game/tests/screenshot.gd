@@ -12,6 +12,10 @@ func _ready() -> void:
 	add_child(main)
 	var player: Node3D = main.get("player")
 	await _frames(30)
+	if OS.get_environment("SHOT_SET") == "boss":
+		await _boss_shots(main, player, out)
+		get_tree().quit()
+		return
 	await _shot(out + "/beach.png")
 	player.set("test_input", Vector2(0.3, -1))
 	await _frames(70)
@@ -63,3 +67,14 @@ func _shot(path: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
 	print("saved ", path)
+
+
+func _boss_shots(main: Node3D, player: Node3D, out: String) -> void:
+	var boss: Node3D = main.call("spawn_boss", Vector3(-25, 0, -30))
+	await _frames(20)
+	await _shot(out + "/boss_pointer.png")
+	boss.set_process(false)
+	boss.position = Vector3(1, 0, -19)
+	player.position = Vector3(0, -0.3, -13.5)
+	await _frames(150)
+	await _shot(out + "/boss_fight.png")

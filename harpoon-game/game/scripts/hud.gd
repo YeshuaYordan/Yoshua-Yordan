@@ -4,6 +4,15 @@ extends CanvasLayer
 var cash_label: Label
 var hint: Label
 var _hint_hidden := false
+var boss_pointer: Control
+
+
+class BossPointer extends Control:
+	func _draw() -> void:
+		draw_colored_polygon(PackedVector2Array([Vector2(34, 0), Vector2(-14, -26), Vector2(-14, 26)]),
+				Color(0.62, 0.3, 0.95))
+		draw_polyline(PackedVector2Array([Vector2(34, 0), Vector2(-14, -26), Vector2(-14, 26), Vector2(34, 0)]),
+				Color.WHITE, 4.0, true)
 
 
 func _ready() -> void:
@@ -62,6 +71,18 @@ func _ready() -> void:
 	hint.offset_bottom = -200
 	add_child(hint)
 
+	boss_pointer = BossPointer.new()
+	boss_pointer.visible = false
+	boss_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(boss_pointer)
+	var boss_label := Label.new()
+	boss_label.text = "BOSS"
+	boss_label.add_theme_font_size_override("font_size", 26)
+	boss_label.add_theme_constant_override("outline_size", 8)
+	boss_label.add_theme_color_override("font_outline_color", Color(0.2, 0.05, 0.35))
+	boss_label.position = Vector2(-34, 28)
+	boss_pointer.add_child(boss_label)
+
 	# version, bottom left
 	var ver := Label.new()
 	ver.text = "v" + str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
@@ -89,6 +110,14 @@ func toast(text: String) -> void:
 	tw.tween_property(l, "offset_top", 240.0, 0.9)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.5)
 	tw.tween_callback(l.queue_free)
+
+
+func set_boss_pointer(show: bool, pos: Vector2, angle: float) -> void:
+	boss_pointer.visible = show
+	if show:
+		boss_pointer.position = pos
+		boss_pointer.rotation = angle
+		boss_pointer.get_child(0).rotation = -angle   # keep the word upright
 
 
 func set_cash(amount: int) -> void:

@@ -112,7 +112,7 @@ func _find_target() -> Node3D:
 			continue   # enough spears already on the way
 		var to := o.global_position - global_position
 		to.y = 0.0
-		var d := to.length()
+		var d := to.length() - float(o.get("radius"))
 		if d < best_d:
 			best_d = d
 			best = o
@@ -135,16 +135,18 @@ func on_harpoon_hit(target: Node3D) -> void:
 		return
 	target.set("incoming", maxi(int(target.get("incoming")) - 1, 0))
 	var from := target.global_position
+	var reward := int(target.get("reward"))
 	if bool(target.call("hit", 1)):
-		add_catch(from)
+		for i in reward:   # a boss gives a big pile, even past the carry limit
+			add_item("catch", from + Vector3(randf_range(-1, 1), randf_range(0, 1.5), randf_range(-1, 1)), reward > 1)
 
 
 func add_catch(from_world: Vector3) -> bool:
 	return add_item("catch", from_world)
 
 
-func add_item(kind: String, from_world: Vector3) -> bool:
-	if not can_take(kind):
+func add_item(kind: String, from_world: Vector3, force := false) -> bool:
+	if not can_take(kind) and not (force and (stack_kind == "" or stack_kind == kind)):
 		return false
 	stack_kind = kind
 	var item := OctopusScript.make_catch() if kind == "catch" else BaseScript.make_plate()

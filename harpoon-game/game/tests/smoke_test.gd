@@ -19,6 +19,7 @@ func _ready() -> void:
 	await test_base()
 	test_upgrade_math()
 	await test_pads_and_save()
+	await test_boss()
 	DirAccess.remove_absolute(TEST_SAVE)
 	test_joystick()
 	if failures == 0:
@@ -209,6 +210,48 @@ func test_pads_and_save() -> void:
 	var label: Label = again.get("hud").get("cash_label")
 	check(label.text == "33", "cash counter shows the loaded cash")
 	again.queue_free()
+	await get_tree().process_frame
+
+
+func test_boss() -> void:
+	print("boss")
+	var main := new_main()
+	await get_tree().process_frame
+	var player: Node3D = main.get("player")
+	check(main.get("boss") == null, "no boss at the start")
+	main.set("boss_timer", 0.05)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var boss: Node3D = main.get("boss")
+	check(boss != null and bool(boss.get("is_boss")), "boss appears when the timer runs out")
+	check(int(boss.get("hp")) == 30, "boss has 30 health")
+	check(boss.get_node_or_null("../") == main, "boss is in the sea")
+
+	# swim next to it, give it 2 health left, and let the harpoon finish it
+	boss.set("hp", 2)
+	boss.set("life", 100.0)
+	player.position = Vector3(boss.position.x, Map.SWIM_Y, boss.position.z + 4.0)
+	boss.set_process(false)   # hold still for the test
+	for i in 120:
+		await get_tree().process_frame
+	check(main.get("boss") == null, "boss is caught")
+	var n: int = player.get("stack_items").size()
+	check(n == 10, "boss gives a pile of 10 catches (%d)" % n)
+
+	player.call("take_item")
+	for i in 30:
+		player.call("add_catch", player.global_position)
+	player.set("carry_max", 10)
+	main.set("boss_timer", 0.05)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	boss = main.get("boss")
+	boss.set("life", 0.05)
+	for i in 10:
+		await get_tree().process_frame
+	check(main.get("boss") == null, "boss swims away when time runs out")
+	check(float(main.get("boss_timer")) > 60.0, "next boss comes later")
+	main.queue_free()
 	await get_tree().process_frame
 
 

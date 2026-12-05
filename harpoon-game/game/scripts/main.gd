@@ -19,6 +19,8 @@ const OCTOPUS_COUNT := 16
 const RESPAWN_TIME := 4.0
 const PAD_ROW_Z := 11.8
 const AUTOSAVE_TIME := 5.0
+const FIRST_BOSS_TIME := 45.0
+const BOSS_INTERVAL := 90.0
 
 var player: PlayerScript
 var joystick: JoystickScript
@@ -32,6 +34,8 @@ var paid := {}         ## upgrade id -> cash already paid toward the next level
 var pads := {}         ## upgrade id -> pad node
 var save_path := SaveFile.DEFAULT_PATH
 var _dirty := false
+var boss: Node3D = null
+var boss_timer := FIRST_BOSS_TIME
 var _autosave := 0.0
 
 
@@ -82,6 +86,50 @@ func _ready() -> void:
 	for i in OCTOPUS_COUNT:
 		# the first few spawn close to the beach so they're easy to find
 		spawn_octopus(_random_sea_spot(-14.0 if i < 5 else Map.MIN_Z + 4.0, -6.0, 0.0))
+
+
+func spawn_boss(pos: Vector3) -> Node3D:
+	var o := OctopusScript.new()
+	o.is_boss = true
+	o.position = pos
+	o.home = pos
+	o.caught.connect(_on_boss_gone.bind(true))
+	o.escaped.connect(_on_boss_gone.bind(false))
+	add_child(o)
+	boss = o
+	hud.toast("BOSS OCTOPUS!")
+	return o
+
+
+func _on_boss_gone(_o: Node3D, was_caught: bool) -> void:
+	boss = null
+	boss_timer = BOSS_INTERVAL
+	hud.toast("BOSS CAUGHT!" if was_caught else "The boss swam away...")
+
+
+func _update_boss(delta: float) -> void:
+	if boss == null:
+		boss_timer -= delta
+		if boss_timer <= 0.0:
+			spawn_boss(_random_sea_spot(Map.MIN_Z + 8.0, -12.0, 12.0))
+		hud.set_boss_pointer(false, Vector2.ZERO, 0.0)
+		return
+	if not is_instance_valid(boss):
+		boss = null
+		return
+	# arrow at the screen edge when the boss is off screen
+	var rect := get_viewport().get_visible_rect()
+	var screen := camera.unproject_position(boss.global_position)
+	var margin := 70.0
+	var inner := rect.grow(-margin)
+	if inner.has_point(screen) and not camera.is_position_behind(boss.global_position):
+		hud.set_boss_pointer(false, Vector2.ZERO, 0.0)
+		return
+	var center := rect.get_center()
+	var dir := (screen - center).normalized()
+	var t := minf(absf((inner.size.x * 0.5) / dir.x) if dir.x != 0.0 else INF,
+			absf((inner.size.y * 0.5) / dir.y) if dir.y != 0.0 else INF)
+	hud.set_boss_pointer(true, center + dir * t, dir.angle())
 
 
 func _on_cash_collected(amount: int) -> void:
@@ -190,6 +238,7 @@ func _process(delta: float) -> void:
 	camera.look_at(camera.global_position - CAM_OFFSET)
 	if player.moving:
 		hud.hide_hint()
+	_update_boss(delta)
 	_autosave -= delta
 	if _dirty and _autosave <= 0.0:
 		_autosave = AUTOSAVE_TIME

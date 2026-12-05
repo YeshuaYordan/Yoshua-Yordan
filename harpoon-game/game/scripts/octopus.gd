@@ -4,17 +4,31 @@ extends Node3D
 const Map := preload("res://scripts/map.gd")
 
 signal caught(octopus: Node3D)
+signal escaped(octopus: Node3D)
 
-const SWIM_SPEED := 1.2
-const WANDER_RADIUS := 6.0
-const BAR_WIDTH := 1.0
 const SKIN := Color(0.88, 0.42, 0.62)
+const BOSS_SKIN := Color(0.52, 0.3, 0.85)
+const BOSS_HP := 30
+const BOSS_REWARD := 10
+const BOSS_LIFE := 75.0
+
+var is_boss := false     ## set before adding to the scene
+var reward := 1          ## catches you get
+var life := -1.0         ## seconds until it swims away (-1 = never)
 
 var max_hp := 3
 var hp := 3
 var alive := true
 var incoming := 0          ## harpoons already flying at this octopus
 var home := Vector3.ZERO
+var radius := 0.6          ## body size, the harpoon range counts from its edge
+
+var _speed := 1.2
+var _wander := 6.0
+var _bar_width := 1.0
+var _bar_height := 1.7
+var _float_y := -0.12
+var _skin := SKIN
 
 var _target := Vector3.ZERO
 var _t := 0.0
@@ -29,33 +43,52 @@ var _bar_fg: Sprite3D
 
 func _ready() -> void:
 	add_to_group("octopus")
+	if is_boss:
+		max_hp = BOSS_HP
+		hp = BOSS_HP
+		reward = BOSS_REWARD
+		life = BOSS_LIFE
+		radius = 1.6
+		_speed = 0.9
+		_wander = 7.0
+		_bar_width = 2.6
+		_bar_height = 4.3
+		_float_y = 0.0
+		_skin = BOSS_SKIN
 	_rng.randomize()
 	_t = _rng.randf() * 10.0
 	if home == Vector3.ZERO:
 		home = position
-	position.y = -0.2
+	position.y = _float_y
 	_pick_target()
 	_build()
+	if is_boss:
+		_show_bar()
 
 
 func _process(delta: float) -> void:
 	if not alive:
 		return
+	if life > 0.0:
+		life -= delta
+		if life <= 0.0:
+			_escape()
+			return
 	_t += delta
 	var to := _target - position
 	to.y = 0.0
 	if to.length() < 0.3:
 		_pick_target()
 	else:
-		var step := to.normalized() * SWIM_SPEED * delta
+		var step := to.normalized() * _speed * delta
 		position += step
 		rotation.y = lerp_angle(rotation.y, atan2(-step.x, -step.z), clampf(delta * 4.0, 0.0, 1.0))
-	position.y = -0.12 + sin(_t * 2.0) * 0.06
+	position.y = _float_y + sin(_t * 2.0) * 0.06
 	for i in _tentacles.size():
 		_tentacles[i].rotation.z = sin(_t * 5.0 + i * 0.8) * 0.35
 	if _flash > 0.0:
 		_flash = maxf(_flash - delta * 5.0, 0.0)
-		_body_mat.albedo_color = SKIN.lerp(Color.WHITE, _flash)
+		_body_mat.albedo_color = _skin.lerp(Color.WHITE, _flash)
 
 
 ## Returns true when this hit catches the octopus.
@@ -64,9 +97,11 @@ func hit(damage: int) -> bool:
 		return false
 	hp -= damage
 	_flash = 1.0
-	_bar_root.visible = true
-	_bar_fg.scale.x = BAR_WIDTH * clampf(float(hp) / max_hp, 0.0, 1.0)
-	_bar_fg.modulate = Color(0.35, 0.9, 0.3) if hp * 2 > max_hp else Color(0.95, 0.3, 0.25)
+	_show_bar()
+	if is_boss:
+		var tw := _visual.create_tween()
+		tw.tween_property(_visual, "scale", Vector3.ONE * 3.2, 0.05)
+		tw.tween_property(_visual, "scale", Vector3.ONE * 3.4, 0.1)
 	if hp <= 0:
 		alive = false
 		remove_from_group("octopus")
@@ -76,12 +111,29 @@ func hit(damage: int) -> bool:
 	return false
 
 
+func _show_bar() -> void:
+	_bar_root.visible = true
+	_bar_fg.scale.x = _bar_width * clampf(float(hp) / max_hp, 0.0, 1.0)
+	_bar_fg.modulate = Color(0.35, 0.9, 0.3) if hp * 2 > max_hp else Color(0.95, 0.3, 0.25)
+	_physics_process(0.0)
+
+
+func _escape() -> void:
+	alive = false
+	remove_from_group("octopus")
+	_bar_root.visible = false
+	escaped.emit(self)
+	var tw := create_tween()
+	tw.tween_property(self, "position:y", -4.0, 1.5)
+	tw.tween_callback(queue_free)
+
+
 func _pick_target() -> void:
 	for i in 10:
-		var p := home + Vector3(_rng.randf_range(-WANDER_RADIUS, WANDER_RADIUS), 0.0,
-				_rng.randf_range(-WANDER_RADIUS, WANDER_RADIUS))
+		var p := home + Vector3(_rng.randf_range(-_wander, _wander), 0.0,
+				_rng.randf_range(-_wander, _wander))
 		p = Map.clamp_pos(p)
-		if Map.height(p.x, p.z) < -1.4:
+		if Map.height(p.x, p.z) < (-2.2 if is_boss else -1.4):
 			_target = p
 			return
 	_target = home
@@ -91,10 +143,10 @@ func _pick_target() -> void:
 
 func _build() -> void:
 	_visual = Node3D.new()
-	_visual.scale = Vector3.ONE * 1.45
+	_visual.scale = Vector3.ONE * (3.4 if is_boss else 1.45)
 	add_child(_visual)
 	_body_mat = StandardMaterial3D.new()
-	_body_mat.albedo_color = SKIN
+	_body_mat.albedo_color = _skin
 	_body_mat.roughness = 0.5
 
 	var head := MeshInstance3D.new()
@@ -109,6 +161,22 @@ func _build() -> void:
 
 	var white := StandardMaterial3D.new()
 	white.albedo_color = Color.WHITE
+	if is_boss:   # white spikes on the head
+		for i in 9:
+			var spike := MeshInstance3D.new()
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.0
+			cone.bottom_radius = 0.07
+			cone.height = 0.22
+			cone.radial_segments = 6
+			spike.mesh = cone
+			spike.material_override = white
+			var a := i * TAU / 9.0
+			var up := 0.55 if i % 2 == 0 else 0.25
+			var dir := Vector3(sin(a) * cos(up), sin(up), cos(a) * cos(up) + 0.1)
+			spike.position = Vector3(0, 0.38, 0.08) + dir * Vector3(0.4, 0.47, 0.4)
+			spike.basis = Basis(Quaternion(Vector3.UP, dir.normalized()))
+			_visual.add_child(spike)
 	var black := StandardMaterial3D.new()
 	black.albedo_color = Color(0.05, 0.05, 0.08)
 	for side in [-1.0, 1.0]:
@@ -140,16 +208,17 @@ func _build() -> void:
 	_bar_root.visible = false
 	add_child(_bar_root)
 	_bar_root.top_level = true
+	var thick := 0.3 if is_boss else 0.14
 	var bg := _bar_sprite(Color(0.1, 0.1, 0.12, 0.85), 0)
-	bg.scale = Vector3(BAR_WIDTH + 0.08, 0.2, 1)
+	bg.scale = Vector3(_bar_width + 0.08, thick + 0.06, 1)
 	bg.position = Vector3(-0.04, -0.03, 0)
 	_bar_fg = _bar_sprite(Color(0.35, 0.9, 0.3), 1)
-	_bar_fg.scale = Vector3(BAR_WIDTH, 0.14, 1)
+	_bar_fg.scale = Vector3(_bar_width, thick, 1)
 
 
 func _physics_process(_delta: float) -> void:
 	if _bar_root != null and _bar_root.visible:
-		_bar_root.global_position = global_position + Vector3(-BAR_WIDTH * 0.5, 1.7, 0)
+		_bar_root.global_position = global_position + Vector3(-_bar_width * 0.5, _bar_height, 0)
 
 
 func _bar_sprite(c: Color, priority: int) -> Sprite3D:
