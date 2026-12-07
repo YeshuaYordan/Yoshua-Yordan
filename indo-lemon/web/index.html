@@ -772,10 +772,10 @@ function drawWorld() {
       ctx.fillStyle = "#ffd523"; rr(lx - 27, ly - 10, 54, 42, 9); ctx.fill(); ctx.lineWidth = 5; ctx.stroke();
       ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(lx, ly + 8, 6, 0, 7); ctx.fill();
     } else text("?", p.x, p.y - 18 + bob, 70, "#a08f72", "center", INK, 0);
-    // opened city: its current money on a pill at the top left of the medallion
+    // opened city: its current money on a pill at the top of the medallion, on the island's outer side
     if (cityOpen(c)) {
       const mv = cur ? save.money : (save.cities[c.key] || {}).money || 0, label = rp(mv);
-      ctx.font = "22px " + FONT; const pw = ctx.measureText(label).width + 56, px = Math.max(m.x + 6, p.x - 52 - pw / 2), py = p.y - 104 + bob;
+      ctx.font = "22px " + FONT; const pw = ctx.measureText(label).width + 56, right = p.x > m.x + m.w / 2, px = right ? Math.min(m.x + m.w - 6 - pw, p.x + 52 - pw / 2) : Math.max(m.x + 6, p.x - 52 - pw / 2), py = p.y - 104 + bob;
       ctx.fillStyle = "#1e120a"; rr(px, py + 4, pw, 38, 19); ctx.fill();
       ctx.fillStyle = "#fff7d6"; rr(px, py, pw, 38, 19); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
       if (ok(IMG.money)) { const mh = 30, mw = mh * IMG.money.naturalWidth / IMG.money.naturalHeight; ctx.drawImage(IMG.money, px + 22 - mw / 2, py + 19 - mh / 2, mw, mh); }
