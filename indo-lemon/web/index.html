@@ -737,7 +737,7 @@ function drawWorld() {
 // ---------- Settings panel ----------
 let setPanel = null, setPress = 0;
 // ---------- rewarded ad bonus: every 3 min of play an offer appears (6 min of earnings) ----------
-const AD = { every: 120, mins: 10, playT: +save.adT || 0, offer: false, last: 0 };
+const AD = { every: 50, mins: 10, playT: +save.adT || 0, offer: false, last: 0 };
 if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; }
 let adPanel = null;
 const adReward = () => Math.round(perMin() * AD.mins);
