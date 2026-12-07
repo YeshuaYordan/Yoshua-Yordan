@@ -24,7 +24,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        DIAG_CREATED++; DIAG_ALIVE++; diagRestored = state != null; // TEMP DIAGNOSTIC
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
@@ -44,7 +43,7 @@ public class MainActivity extends Activity {
                 return loader.shouldInterceptRequest(r.getUrl());
             }
             @Override
-            public void onPageFinished(WebView v, String url) { sendDiag("load"); sendSafeTop(); if (billing != null) billing.onPageReady(); if (games != null) games.notifyPage(); }
+            public void onPageFinished(WebView v, String url) { sendSafeTop(); if (billing != null) billing.onPageReady(); if (games != null) games.notifyPage(); }
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !"appassets.androidplatform.net".equals(r.getUrl().getHost());
@@ -87,16 +86,12 @@ public class MainActivity extends Activity {
         }
     }
 
-    // TEMP DIAGNOSTIC (resume FPS bug): how many times this app screen was created in this process, how many exist now
-    private static int DIAG_CREATED = 0, DIAG_ALIVE = 0; private boolean diagRestored = false;
-    private void sendDiag(String ev) { web.evaluateJavascript("window.__actDiag='act " + DIAG_CREATED + "/" + DIAG_ALIVE + " pid " + android.os.Process.myPid() + (diagRestored ? " restored" : "") + " " + ev + "'", null); }
     private void sendSafeTop() { web.evaluateJavascript("window.setSafeTop&&setSafeTop(" + safeTop + ")", null); }
 
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); }
     @Override protected void onPause() { super.onPause(); web.evaluateJavascript("window.setAway&&setAway(true)", null); web.onPause(); }
-    @Override protected void onNewIntent(android.content.Intent i) { super.onNewIntent(i); sendDiag("newIntent"); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); sendDiag("resume"); web.evaluateJavascript("window.setAway&&setAway(false)", null); hideBars(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); web.evaluateJavascript("window.setAway&&setAway(false)", null); hideBars(); }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
     @Override public void onBackPressed() { moveTaskToBack(true); }
-    @Override protected void onDestroy() { DIAG_ALIVE--; if (billing != null) billing.destroy(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (billing != null) billing.destroy(); web.destroy(); super.onDestroy(); }
 }

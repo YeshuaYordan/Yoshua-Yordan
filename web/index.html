@@ -63,7 +63,6 @@ canvas {
 // ---- Self-healing assets: a picture that fails to load is retried (growing waits), a watchdog reloads any that are still
 // missing or broken, and cached drawings are rebuilt when the app comes back from the background (phones can wipe them) ----
 const ALL_IMGS = [], CACHE_REDO = [];
-const DIAG_RS = []; let diagCanv = 0; { const ce0 = document.createElement.bind(document); document.createElement = function (t, ...r) { if (String(t).toLowerCase() === "canvas") diagCanv++; return ce0(t, ...r); }; } // TEMP DIAGNOSTIC
 (() => { const NI = window.Image;
   function RImage(w, h) { const img = w === undefined ? new NI() : new NI(w, h); img.__tries = 0; ALL_IMGS.push(new WeakRef(img)); img.addEventListener("error", () => retryImg(img)); return img; }
   RImage.prototype = NI.prototype; window.Image = RImage; })();
@@ -10633,7 +10632,6 @@ function buildVignette() {
 }
 const safeProbe = Object.assign(document.createElement("div"), { style: "position:fixed;left:0;top:0;width:1px;visibility:hidden;pointer-events:none;height:max(var(--safe-top, 0px), env(safe-area-inset-top, 0px))" });
 document.body.appendChild(safeProbe);
-{ const qt = parseFloat(new URLSearchParams(location.search).get("top")); if (qt > 0) document.documentElement.style.setProperty("--safe-top", qt + "px"); }
 const safeTop = () => safeProbe.getBoundingClientRect().height || 0;
 window.setSafeTop = px => { document.documentElement.style.setProperty("--safe-top", Math.max(0, px || 0) + "px"); applyLayout(); };
 function applyLayout() {
@@ -10649,7 +10647,7 @@ function applyLayout() {
   SELL_RECT.y = 1206 + E; SELL_HIT.y = SELL_RECT.y - 14;
   btn.reroll.y = 1100 + E;
   btn.castSpell.y = btn.cancelSpell.y = FRONT_Y + 8;
-  canvas.height = H + TOP; if (true) { DIAG_RS.push(`rs ${(performance.now() / 1000).toFixed(1)}s c${diagCanv} t${TOP}`); if (DIAG_RS.length > 4) DIAG_RS.shift(); }
+  canvas.height = H + TOP;
   buildPaving(); buildVignette();
   for (const r in rows) rows[r].forEach((c, i) => { if (c) { const p = slotPos(r, i); c.setHome(p.x, p.y, true); } });
 }
@@ -10675,15 +10673,9 @@ function nightCopy(img) {
   g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(14,22,64,0.55)"; g.fillRect(0, 0, c.width, c.height);
   return c;
 }
-// lobby pictures are copied into canvases once loaded: a canvas is never re-decoded, while a plain image can be decoded again
-// every frame when the phone is short of memory (seen on Android after a cold restart: 50 ms per frame in the lobby)
-function pinCopy(img) { const c = document.createElement("canvas"); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height; c.getContext("2d").drawImage(img, 0, 0); return c; }
 for (const [k, src] of Object.entries(LOBBY_SRC)) {
   const img = new Image(), slot = { img, ready: false, night: null };
-  img.onload = () => {
-    const b = () => { try { slot.img = pinCopy(img); } catch (e) { slot.img = img; } if (k === "room" || k === "hills" || k === "clouds") slot.night = nightCopy(img); };
-    b(); slot.ready = true; if (!slot.redo) { slot.redo = true; CACHE_REDO.push(b); }
-  };
+  img.onload = () => { slot.ready = true; if (k === "room" || k === "hills" || k === "clouds") { const b = () => { slot.night = nightCopy(img); }; b(); CACHE_REDO.push(b); } };
   img.src = src; LOBBY[k] = slot;
 }
 const LOBBY_CARDS = [
@@ -13755,21 +13747,12 @@ function drawLoading(now) {
   }
 }
 let fpsAvg = 60, fpsLast = 0;
-// TEMP DIAGNOSTIC (resume FPS bug): every running copy of the game writes a heartbeat from its frame loop into the shared
-// storage; the FPS box then shows how many copies are drawing right now, plus this copy's age and canvas/screen size
-const DIAG_ID = Math.random().toString(36).slice(2, 6), DIAG_T0 = Date.now(); let diagHb = 0, diagLine = "", diagAt = 0, diagJs = 0, diagS0 = 0, diagMax = 0, diagMaxShow = 0, diagSlowT = 0, diagResetAt = -1e9, diagResets = 0;
-function diagTick(now) {
-  if (now - diagHb > 400) { diagHb = now; try { localStorage.setItem("af_diag_" + DIAG_ID, String(Date.now())); } catch (e) {} }
-  if (now - diagAt > 1000) { diagAt = now; let live = 0, old = []; const t = Date.now();
-    try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (!k || !k.startsWith("af_diag_")) continue; const v = +localStorage.getItem(k); if (t - v < 2000) live++; else if (t - v > 60000) old.push(k); } old.forEach(k => localStorage.removeItem(k)); } catch (e) {}
-    diagLine = `copies ${live} | ${DIAG_ID} ${Math.round((t - DIAG_T0) / 1000)}s | cv ${canvas.width}x${canvas.height} | win ${innerWidth}x${innerHeight}@${devicePixelRatio} | ${window.__actDiag || "web"}`; }
-}
 // Slow-start guard (2026-12-07): on some Android cold starts the WebView draws the game on the CPU instead of the GPU, and the
 // lobby then costs ~45 ms a frame (18 FPS) until the page is reloaded ("Delete my data" reload fixed it). While TAP TO START
 // shows (and in the first seconds of the lobby) the lobby scene is drawn and timed; if it is slow, the page reloads (max 2 per session).
-const GPU_CHECK = { n: 0, sum: 0, done: false, avg: 0, info: "" };
-if (!window.AndroidBilling) { GPU_CHECK.done = true; GPU_CHECK.info = "chk web"; }
-try { if (Date.now() - (+localStorage.getItem("af_gpu_skip") || 0) < 3 * 864e5) { GPU_CHECK.done = true; GPU_CHECK.info = "chk skip"; } } catch (e) {}
+const GPU_CHECK = { n: 0, sum: 0, done: false, avg: 0 };
+if (!window.AndroidBilling) { GPU_CHECK.done = true; }
+try { if (Date.now() - (+localStorage.getItem("af_gpu_skip") || 0) < 3 * 864e5) { GPU_CHECK.done = true; } } catch (e) {}
 function gpuCheck(ms) {
   if (GPU_CHECK.done) return;
   GPU_CHECK.n++; if (GPU_CHECK.n <= 6) return; // skip warm-up frames
@@ -13777,7 +13760,6 @@ function gpuCheck(ms) {
   if (k < 24) return;
   GPU_CHECK.done = true;
   let tries = 0; try { tries = +sessionStorage.getItem("af_gpu_reload") || 0; } catch (e) {}
-  GPU_CHECK.info = `chk ${GPU_CHECK.avg.toFixed(1)}ms r${tries}`;
   if (GPU_CHECK.avg > 14 && tries >= 2) { try { localStorage.setItem("af_gpu_skip", String(Date.now())); } catch (e) {} } // reloading didn't help: this phone is just slow, skip the check for 3 days
   if (GPU_CHECK.avg > 14 && tries < 2) {
     try { sessionStorage.setItem("af_gpu_reload", String(tries + 1)); } catch (e) { return; }
@@ -13797,7 +13779,6 @@ function frame(now) {
       drawLoading(now); requestAnimationFrame(frame); return;
     }
   }
-  diagTick(now); diagS0 = performance.now();
   if (state === "wave" || state === "break") perfWatch(now - last);
   const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
   if (LOWFX() && now < 20000 && now - snapClearT > 2500) { CARD_SNAP.clear(); snapClearT = now; }
@@ -13846,11 +13827,7 @@ function frame(now) {
     const fx = W - 118, fy = FRONT_Y - 50;
     rrect(fx, fy, 108, 36, 10); ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fill();
     text(`${f} FPS`, fx + 54, fy + 19, 20, col, { weight: 900, baseline: "middle" });
-    text(diagLine, W - 8, fy + 56, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
-    if (DPROF.show) DPROF.show.forEach((l, i) => text(l, W - 8, fy + 100 + i * 22, 14, "#ffff80", { align: "right", weight: 800, outline: 4 }));
-    text(`js ${diagJs.toFixed(1)} ms (max ${diagMaxShow.toFixed(0)}) | frame ${(1000 / Math.max(1, fpsAvg)).toFixed(1)} ms | sky ${((lobbyT / 2) % 20).toFixed(1)} | ${state} | perf ${perfLevel} | low ${settings.lite ? 1 : 0} | ${GPU_CHECK.info || "chk " + GPU_CHECK.avg.toFixed(1)}`, W - 8, fy + 78, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
   } else fpsLast = 0;
-  { const js = performance.now() - diagS0; diagJs += (js - diagJs) * 0.05; diagMax = Math.max(diagMax, js); if (diagAt === now) { diagMaxShow = diagMax; diagMax = 0; } }
   requestAnimationFrame(frame);
 }
 { const dark = f => function (...a) { PANEL_DARK++; try { return f.apply(this, a); } finally { PANEL_DARK--; } };
@@ -13860,22 +13837,6 @@ function frame(now) {
   drawBook = dark(drawBook); drawGuide = dark(drawGuide);
   const keep = f => function (...a) { return PANEL_DARK ? lightTheme(() => f.apply(this, a)) : f.apply(this, a); };
   drawBtn = keep(drawBtn); Card.prototype.draw = keep(Card.prototype.draw); Card.prototype.drawBattle = keep(Card.prototype.drawBattle);
-}
-// TEMP diag3b: time per function (inclusive) and count of canvas work per second, shown under the FPS counter
-const DPROF = { t: {}, show: "", cnt: { canvas: 0, getImg: 0, rebuild: 0, grad: 0, cache: 0 }, at: 0 };
-{ const wrapP = name => { const f = globalThis[name]; if (typeof f !== "function") return; const w = function (...a) { const s = performance.now(); try { return f.apply(this, a); } finally { DPROF.t[name] = (DPROF.t[name] || 0) + performance.now() - s; } }; try { eval(`${name} = w`); } catch (e) {} };
-  ["update", "drawLobby", "drawHomeScene", "drawHomeUi", "drawCardsScene", "drawSummonScene", "drawOverlays", "drawFilm", "drawLobbyCard", "drawCastleBtn", "drawLeaderboardIcon", "drawChallengeIcon", "drawBtn", "text", "updateCounters", "drawFly", "panelPopFrame", "cgTick", "tutCheck", "lobbyLabel", "drawIris", "cachedSprite", "rebuildCaches", "drawStarterBtn", "drawDealBtn"].forEach(wrapP);
-  const ce = document.createElement.bind(document); document.createElement = function (t, ...r) { if (String(t).toLowerCase() === "canvas") DPROF.cnt.canvas++; return ce(t, ...r); };
-  const P = CanvasRenderingContext2D.prototype, gi = P.getImageData, rg = P.createRadialGradient, lg = P.createLinearGradient;
-  P.getImageData = function (...a) { DPROF.cnt.getImg++; return gi.apply(this, a); };
-  P.createRadialGradient = function (...a) { DPROF.cnt.grad++; return rg.apply(this, a); };
-  P.createLinearGradient = function (...a) { DPROF.cnt.grad++; return lg.apply(this, a); };
-  const rb = rebuildCaches; rebuildCaches = function (...a) { DPROF.cnt.rebuild++; return rb.apply(this, a); };
-  setInterval(() => {
-    const top = Object.entries(DPROF.t).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${(v / 1).toFixed(0)}`).join(" ");
-    const c = DPROF.cnt; DPROF.show = [`ms/s: ${top}`, `per s: canvas ${c.canvas} getImg ${c.getImg} grad ${c.grad} rebuild ${c.rebuild} spr ${typeof SPR_CACHE !== "undefined" ? SPR_CACHE.size : "?"} btn ${typeof BTN_CACHE !== "undefined" ? BTN_CACHE.size : "?"} fonts ${document.fonts ? document.fonts.status : "?"}`];
-    DPROF.t = {}; for (const k in c) c[k] = 0;
-  }, 1000);
 }
 prefetchAudio();
 requestAnimationFrame(frame);
