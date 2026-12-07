@@ -10673,9 +10673,15 @@ function nightCopy(img) {
   g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(14,22,64,0.55)"; g.fillRect(0, 0, c.width, c.height);
   return c;
 }
+// lobby pictures are copied into canvases once loaded: a canvas is never re-decoded, while a plain image can be decoded again
+// every frame when the phone is short of memory (seen on Android after a cold restart: 50 ms per frame in the lobby)
+function pinCopy(img) { const c = document.createElement("canvas"); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height; c.getContext("2d").drawImage(img, 0, 0); return c; }
 for (const [k, src] of Object.entries(LOBBY_SRC)) {
   const img = new Image(), slot = { img, ready: false, night: null };
-  img.onload = () => { slot.ready = true; if (k === "room" || k === "hills" || k === "clouds") { const b = () => { slot.night = nightCopy(img); }; b(); CACHE_REDO.push(b); } };
+  img.onload = () => {
+    const b = () => { try { slot.img = pinCopy(img); } catch (e) { slot.img = img; } if (k === "room" || k === "hills" || k === "clouds") slot.night = nightCopy(img); };
+    b(); slot.ready = true; if (!slot.redo) { slot.redo = true; CACHE_REDO.push(b); }
+  };
   img.src = src; LOBBY[k] = slot;
 }
 const LOBBY_CARDS = [
