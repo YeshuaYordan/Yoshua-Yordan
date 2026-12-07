@@ -45,7 +45,7 @@ const SRC = {
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
   city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp",
-  icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp",
+  icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp", icon_ad: "assets/img/icon_ad.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
 // Buyers: before (walking in, waiting) and after (happy with a cup). The art faces left.
@@ -273,6 +273,7 @@ function say(c, text) {
 function update(dt) {
   time += dt;
   if (!started || welcome) return;
+  updateAd(dt);
   spawnT -= dt;
   if (spawnT <= 0) { spawnT = spawnTime() * (0.7 + Math.random() * 0.6); spawnCustomer(); }
 
@@ -350,6 +351,8 @@ cv.addEventListener("pointerdown", e => {
   const x = e.clientX / SC, y = e.clientY / SC;
   if (!started) { if (loaded >= total) start(); return; }
   if (welcome) { if (hit(welcome.btn, x, y)) collectWelcome(); return; }
+  if (adPanel) { adTap(x, y); return; }
+  if (AD.offer && !shop && !setPanel && !world && hit(adIconBox(), x, y)) { sfx.pop(); adPanel = { t: 0 }; return; }
   if (setPanel) { settingsTap(x, y); return; }
   if (shop) { shopTap(x, y); return; }
   if (hit(L.mute, x, y)) { setPress = 1; sfx.pop(); setPanel = { t: 0 }; return; }
@@ -732,6 +735,69 @@ function drawWorld() {
 
 // ---------- Settings panel ----------
 let setPanel = null, setPress = 0;
+// ---------- rewarded ad bonus: every 3 min of play an offer appears (6 min of earnings) ----------
+const AD = { every: 180, mins: 6, playT: 0, offer: false };
+let adPanel = null;
+const adReward = () => Math.round(perMin() * AD.mins);
+function adIconBox() { return { x: W - 116, y: SAFE_T + 246, w: 104, h: 104 }; }
+function updateAd(dt) {
+  if (adPanel && adPanel.play != null) {
+    adPanel.play -= dt;
+    if (adPanel.play <= 0) giveAd();
+    return;
+  }
+  if (!AD.offer && !adPanel) { AD.playT += dt; if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; sfx.pop(); } }
+}
+function showRewardedAd(done) { // real ad SDK hook later; web: short placeholder screen
+  if (window.nativeShowRewardedAd) { window.nativeShowRewardedAd().then(ok => ok ? giveAd() : closeAd()); adPanel.play = 9999; return; }
+  adPanel.play = 3;
+}
+function giveAd() {
+  const b = adIconBox(), n = adReward();
+  adPanel = null; AD.offer = false; AD.playT = 0;
+  earn(n, W / 2, H / 2); sfx.welcome(); moneyPulse = 1; writeSave();
+}
+function closeAd() { adPanel = null; AD.offer = false; AD.playT = 0; }
+function adTap(x, y) {
+  const p = adPanel;
+  if (p.play != null) return;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); closeAd(); return; }
+  if (hit(p.btn, x, y)) { sfx.pop(); showRewardedAd(); }
+}
+function drawAdIcon() {
+  if (!AD.offer || adPanel) return;
+  const b = adIconBox(), im = IMG.icon_ad, bob = Math.sin(time * 4) * 5, pul = 1 + Math.sin(time * 6) * 0.05;
+  ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2 + bob); ctx.scale(pul, pul);
+  ctx.fillStyle = "rgba(255,230,90," + (0.35 + Math.sin(time * 6) * 0.15) + ")"; ctx.beginPath(); ctx.arc(0, 0, 60, 0, 7); ctx.fill();
+  if (ok(im)) { const f = Math.min(100 / im.naturalWidth, 100 / im.naturalHeight); ctx.drawImage(im, -im.naturalWidth * f / 2, -im.naturalHeight * f / 2 - 6, im.naturalWidth * f, im.naturalHeight * f); }
+  ctx.fillStyle = "#e8483f"; rr(-50, 34, 100, 30, 15); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  text("BONUS", 0, 50, 20, "#fff", "center", INK, 4);
+  ctx.restore();
+}
+function drawAdPanel() {
+  const p = adPanel; p.t += 1 / 60;
+  if (p.play != null) { // placeholder ad screen
+    ctx.fillStyle = "rgba(10,8,6,.92)"; ctx.fillRect(0, 0, W, H);
+    text("IKLAN", W / 2, H / 2 - 40, 60, "#fff", "center", INK, 8);
+    text(p.play > 100 ? "Memuat..." : Math.ceil(p.play) + "", W / 2, H / 2 + 40, 44, "#ffe14d", "center", INK, 7);
+    return;
+  }
+  const a = Math.min(1, p.t / 0.18), w = 600, h = 470, x = W / 2 - w / 2, y = H / 2 - h / 2 - 60;
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.icon_ad, "Bonus!", a);
+  text("Tonton iklan singkat dan dapat", W / 2, y + 160, 26, "#7d6a52");
+  const im = IMG.money;
+  ctx.fillStyle = "#f3e6bd"; rr(x + 40, y + 196, w - 80, 110, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+  if (ok(im)) { const ih = 80, iw = ih * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, x + 64, y + 211, iw, ih); }
+  fitText(rp(adReward()), W / 2 + 40, y + 252, 50, w - 260, "#3ab36c", "center", INK, 8);
+  text("= " + AD.mins + " menit penghasilan", W / 2, y + 340, 24, "#7d6a52");
+  const b = { x: W / 2 - 150, y: y + 368, w: 300, h: 84 }; p.btn = b;
+  const bob = Math.sin(time * 5) * 2;
+  drawBtnArt("green", b.x, b.y + bob, b.w, b.h);
+  text("TONTON", b.x + b.w / 2, b.y + b.h / 2 - 2 + bob, 34, "#fff", "center", INK, 6);
+  ctx.restore();
+}
 function panelFrame(x, y, w, h, icon, title, a) {
   const pop = 0.85 + 0.15 * (1 - Math.pow(1 - a, 3));
   ctx.fillStyle = "rgba(20,15,10," + 0.6 * a + ")"; ctx.fillRect(0, 0, W, H);
@@ -926,10 +992,12 @@ function draw() {
   for (const k of coins) drawCoin(k.x, k.y, 14);
   drawHud();
   drawFever();
+  drawAdIcon();
   drawBar();
   if (shop) drawShop();
   if (setPanel) drawSettings();
   if (world) drawWorld();
+  if (adPanel) drawAdPanel();
   if (toast) {
     const a = Math.min(1, toast.t / 0.15, (1.8 - toast.t) / 0.3), y = L.ground - 440;
     ctx.globalAlpha = Math.max(0, a); text(toast.text, W / 2, y, 46, "#fff", "center", INK, 10); ctx.globalAlpha = 1;
