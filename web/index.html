@@ -13755,7 +13755,7 @@ function drawLoading(now) {
 let fpsAvg = 60, fpsLast = 0;
 // TEMP DIAGNOSTIC (resume FPS bug): every running copy of the game writes a heartbeat from its frame loop into the shared
 // storage; the FPS box then shows how many copies are drawing right now, plus this copy's age and canvas/screen size
-const DIAG_ID = Math.random().toString(36).slice(2, 6), DIAG_T0 = Date.now(); let diagHb = 0, diagLine = "", diagAt = 0, diagJs = 0, diagS0 = 0, diagMax = 0, diagMaxShow = 0;
+const DIAG_ID = Math.random().toString(36).slice(2, 6), DIAG_T0 = Date.now(); let diagHb = 0, diagLine = "", diagAt = 0, diagJs = 0, diagS0 = 0, diagMax = 0, diagMaxShow = 0, diagSlowT = 0, diagResetAt = -1e9, diagResets = 0;
 function diagTick(now) {
   if (now - diagHb > 400) { diagHb = now; try { localStorage.setItem("af_diag_" + DIAG_ID, String(Date.now())); } catch (e) {} }
   if (now - diagAt > 1000) { diagAt = now; let live = 0, old = []; const t = Date.now();
@@ -13821,8 +13821,10 @@ function frame(now) {
     rrect(fx, fy, 108, 36, 10); ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fill();
     text(`${f} FPS`, fx + 54, fy + 19, 20, col, { weight: 900, baseline: "middle" });
     text(diagLine, W - 8, fy + 56, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
-    text(`js ${diagJs.toFixed(1)} ms (max ${diagMaxShow.toFixed(0)}) | frame ${(1000 / Math.max(1, fpsAvg)).toFixed(1)} ms | sky ${((lobbyT / 2) % 20).toFixed(1)} | ${state} | perf ${perfLevel} | low ${settings.lite ? 1 : 0}`, W - 8, fy + 78, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
+    if (DPROF.show) DPROF.show.forEach((l, i) => text(l, W - 8, fy + 100 + i * 22, 14, "#ffff80", { align: "right", weight: 800, outline: 4 }));
+    text(`js ${diagJs.toFixed(1)} ms (max ${diagMaxShow.toFixed(0)}) | frame ${(1000 / Math.max(1, fpsAvg)).toFixed(1)} ms | sky ${((lobbyT / 2) % 20).toFixed(1)} | ${state} | perf ${perfLevel} | low ${settings.lite ? 1 : 0} | reset ${diagResets}`, W - 8, fy + 78, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
   } else fpsLast = 0;
+  if (state === "title" && diagJs > 25) { diagSlowT += dt; if (diagSlowT > 3 && now - diagResetAt > 20000 && diagResets < 3) { diagResets++; diagResetAt = now; diagSlowT = 0; canvas.height = H + TOP + 2; canvas.height = H + TOP; diagJs = 0; } } else diagSlowT = 0;
   { const js = performance.now() - diagS0; diagJs += (js - diagJs) * 0.05; diagMax = Math.max(diagMax, js); if (diagAt === now) { diagMaxShow = diagMax; diagMax = 0; } }
   requestAnimationFrame(frame);
 }
@@ -13833,6 +13835,22 @@ function frame(now) {
   drawBook = dark(drawBook); drawGuide = dark(drawGuide);
   const keep = f => function (...a) { return PANEL_DARK ? lightTheme(() => f.apply(this, a)) : f.apply(this, a); };
   drawBtn = keep(drawBtn); Card.prototype.draw = keep(Card.prototype.draw); Card.prototype.drawBattle = keep(Card.prototype.drawBattle);
+}
+// TEMP diag3b: time per function (inclusive) and count of canvas work per second, shown under the FPS counter
+const DPROF = { t: {}, show: "", cnt: { canvas: 0, getImg: 0, rebuild: 0, grad: 0, cache: 0 }, at: 0 };
+{ const wrapP = name => { const f = globalThis[name]; if (typeof f !== "function") return; const w = function (...a) { const s = performance.now(); try { return f.apply(this, a); } finally { DPROF.t[name] = (DPROF.t[name] || 0) + performance.now() - s; } }; try { eval(`${name} = w`); } catch (e) {} };
+  ["update", "drawLobby", "drawHomeScene", "drawHomeUi", "drawCardsScene", "drawSummonScene", "drawOverlays", "drawFilm", "drawLobbyCard", "drawCastleBtn", "drawLeaderboardIcon", "drawChallengeIcon", "drawBtn", "text", "updateCounters", "drawFly", "panelPopFrame", "cgTick", "tutCheck", "lobbyLabel", "drawIris", "cachedSprite", "rebuildCaches", "drawStarterBtn", "drawDealBtn"].forEach(wrapP);
+  const ce = document.createElement.bind(document); document.createElement = function (t, ...r) { if (String(t).toLowerCase() === "canvas") DPROF.cnt.canvas++; return ce(t, ...r); };
+  const P = CanvasRenderingContext2D.prototype, gi = P.getImageData, rg = P.createRadialGradient, lg = P.createLinearGradient;
+  P.getImageData = function (...a) { DPROF.cnt.getImg++; return gi.apply(this, a); };
+  P.createRadialGradient = function (...a) { DPROF.cnt.grad++; return rg.apply(this, a); };
+  P.createLinearGradient = function (...a) { DPROF.cnt.grad++; return lg.apply(this, a); };
+  const rb = rebuildCaches; rebuildCaches = function (...a) { DPROF.cnt.rebuild++; return rb.apply(this, a); };
+  setInterval(() => {
+    const top = Object.entries(DPROF.t).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${(v / 1).toFixed(0)}`).join(" ");
+    const c = DPROF.cnt; DPROF.show = [`ms/s: ${top}`, `per s: canvas ${c.canvas} getImg ${c.getImg} grad ${c.grad} rebuild ${c.rebuild} spr ${typeof SPR_CACHE !== "undefined" ? SPR_CACHE.size : "?"} btn ${typeof BTN_CACHE !== "undefined" ? BTN_CACHE.size : "?"} fonts ${document.fonts ? document.fonts.status : "?"}`];
+    DPROF.t = {}; for (const k in c) c[k] = 0;
+  }, 1000);
 }
 prefetchAudio();
 requestAnimationFrame(frame);
