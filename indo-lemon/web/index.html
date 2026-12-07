@@ -294,6 +294,8 @@ function update(dt) {
   time += dt;
   if (!started || welcome) return;
   updateAd(dt);
+  // other opened cities keep selling while the game is open (not offline: only the last city played earns offline)
+  for (const k in save.cities) { const d = save.cities[k], v = perMinFor(k, d) / 60 * dt; d.money = (d.money || 0) + v; d.earned = (d.earned || 0) + v; }
   spawnT -= dt;
   if (spawnT <= 0) { spawnT = spawnTime() * (0.7 + Math.random() * 0.6); spawnCustomer(); }
 
@@ -639,10 +641,16 @@ const CITIES = [
   { key: "c3", name: "???" }, { key: "c4", name: "???" }, { key: "c5", name: "???" },
 ];
 const cityOpen = c => save.unlocked.includes(c.key);
+// money per minute of any city from its saved progress (same formula as perMin)
+function perMinFor(key, d) {
+  const cfg = CITY_CFG[key]; if (!cfg) return 0;
+  const pr = BASE_PRICE * cfg.price * cfg.stands[d.stand || 0].mult * (1 + 0.2 * (d.recipe || 0)) * Math.pow(2, d.double || 0);
+  return 60 * pr / Math.max(Math.max(0.6, 3 * Math.pow(0.9, d.speed || 0)), Math.max(0.6, 5 * Math.pow(0.9, d.promo || 0)));
+}
 const CITY_FIELDS = ["money", "earned", "served", "stand", "recipe", "speed", "promo", "double"];
 // switch the city being played: park the current city's progress in save.cities, load the other one
 function switchCity(key) {
-  const park = { t: Date.now() };
+  const park = {};
   for (const f of CITY_FIELDS) park[f] = save[f];
   save.cities[save.city] = park;
   const d = save.cities[key] || {};
@@ -651,11 +659,7 @@ function switchCity(key) {
   save.city = key; CC = CITY_CFG[key]; STANDS = CC.stands; ASP = CC.asp;
   customers = []; brew = null; coins = []; floats = []; bubbles = []; spawnT = 0;
   layout(); standPop = 1;
-  // a city you were not in kept selling at the offline rate (max 1 day)
-  const away = d.t ? Math.min(OFFLINE_MAX, (Date.now() - d.t) / 1000) : 0;
-  if (save.earned > 0 && away > 60)
-    welcome = { amount: Math.round(perMin() / 60 * away * OFFLINE_RATE), mins: Math.round(away / 60), btn: { x: W / 2 - 150, y: H / 2 + 70, w: 300, h: 84 } };
-  else toast = { t: 0, text: CITIES.find(c => c.key === key).name + "!" };
+  toast = { t: 0, text: CITIES.find(c => c.key === key).name + "!" };
   writeSave();
 }
 let world = null;
@@ -766,6 +770,15 @@ function drawWorld() {
       ctx.fillStyle = "#ffd523"; rr(lx - 27, ly - 10, 54, 42, 9); ctx.fill(); ctx.lineWidth = 5; ctx.stroke();
       ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(lx, ly + 8, 6, 0, 7); ctx.fill();
     } else text("?", p.x, p.y - 18 + bob, 70, "#a08f72", "center", INK, 0);
+    // opened city: its current money on a pill at the top left of the medallion
+    if (cityOpen(c)) {
+      const mv = cur ? save.money : (save.cities[c.key] || {}).money || 0, label = rp(mv);
+      ctx.font = "22px " + FONT; const pw = ctx.measureText(label).width + 56, px = Math.max(m.x + 6, p.x - 52 - pw / 2), py = p.y - 104 + bob;
+      ctx.fillStyle = "#1e120a"; rr(px, py + 4, pw, 38, 19); ctx.fill();
+      ctx.fillStyle = "#fff7d6"; rr(px, py, pw, 38, 19); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+      if (ok(IMG.money)) { const mh = 30, mw = mh * IMG.money.naturalWidth / IMG.money.naturalHeight; ctx.drawImage(IMG.money, px + 22 - mw / 2, py + 19 - mh / 2, mw, mh); }
+      text(label, px + 40 + (pw - 56) / 2, py + 20, 22, "#2e9a49", "center", INK, 0);
+    }
     // name plate
     ctx.font = "30px " + FONT; const nw = Math.max(170, ctx.measureText(c.name).width + 50);
     ctx.fillStyle = "#1e120a"; rr(p.x - nw / 2, p.y + 52, nw, 50, 25); ctx.fill();
