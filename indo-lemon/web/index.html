@@ -517,7 +517,7 @@ function drawStandAndSeller() {
     const aw = r.y + r.h * st.aw, ct = r.y + r.h * st.ct;
     const top = aw + (ct - aw) * 0.06, sh2 = (ct - top) / 0.5, sw2 = sh2 * sim.naturalWidth / sim.naturalHeight;
     const sx = r.x + r.w * st.sx, breathe = sellerMake > 0 ? Math.sin(time * 18) * 1.5 : Math.sin(time * 2.2) * 1.2;
-    BUYER_H = sh2;
+    BUYER_H = sh2 * 1.25;
     ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, ct - r.y + 2); ctx.clip();
     ctx.drawImage(sim, sx - sw2 / 2, top + breathe, sw2, sh2);
     ctx.restore();
