@@ -39,9 +39,11 @@ function resize() {
 // ---------- assets ----------
 const IMG = {};
 const SRC = {
-  bg: "assets/img/bg_balikpapan.webp",
+  bg: "assets/img/bg_balikpapan.webp", bg_yogyakarta: "assets/img/bg_yogyakarta.webp",
   stand1: "assets/img/stand1.webp", stand2: "assets/img/stand2.webp", stand3: "assets/img/stand3.webp",
   stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
+  yog_stand1: "assets/img/yog_stand1.webp", yog_stand2: "assets/img/yog_stand2.webp", yog_stand3: "assets/img/yog_stand3.webp",
+  yog_stand4: "assets/img/yog_stand4.webp", yog_stand5: "assets/img/yog_stand5.webp", yog_stand6: "assets/img/yog_stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
   city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp",
@@ -69,7 +71,7 @@ const BG = { w: 819, h: 1920, ground: 1580, pavement: 1455 }; // pavement = firs
 const PERSON = 340; // full height of the seller and every buyer, in game units
 // Stand levels: display width + seller anchors (fractions of the stand picture).
 // sx = seller centre x, aw = awning bottom, ct = counter top.
-const STANDS = [
+const STANDS_BPN = [
   { name: "Gerobak Kayu",    w: 500, sx: 0.46, aw: 0.40, ct: 0.665, cost: 0,        mult: 1 },
   { name: "Gerobak Daun",    w: 530, sx: 0.46, aw: 0.42, ct: 0.655, cost: 500e3,    mult: 1.5 },
   { name: "Gerobak Besar",   w: 640, sx: 0.60, aw: 0.40, ct: 0.655, cost: 5e6,      mult: 2.25 },
@@ -77,6 +79,21 @@ const STANDS = [
   { name: "Kafe Lemon",      w: 680, sx: 0.47, aw: 0.47, ct: 0.745, cost: 500e6,    mult: 5.0625 },
   { name: "Kafe Bunga",      w: 710, sx: 0.46, aw: 0.44, ct: 0.735, cost: 5e9,      mult: 7.59375 },
 ];
+// Yogyakarta stands (the user's art, 2026-12-07); cost and price mult follow Balikpapan's, scaled by the city's cost/price
+const STANDS_YOG = [
+  { name: "Angkringan Kayu",  w: 520, sx: 0.50, aw: 0.43, ct: 0.72 },
+  { name: "Gerobak Melati",   w: 540, sx: 0.50, aw: 0.47, ct: 0.72 },
+  { name: "Gerobak Keraton",  w: 570, sx: 0.50, aw: 0.47, ct: 0.71 },
+  { name: "Kios Prambanan",   w: 600, sx: 0.50, aw: 0.43, ct: 0.73 },
+  { name: "Kios Malioboro",   w: 660, sx: 0.50, aw: 0.47, ct: 0.76 },
+  { name: "Pendopo Lemon",    w: 700, sx: 0.50, aw: 0.45, ct: 0.75 },
+].map((st, i) => Object.assign(st, { cost: STANDS_BPN[i].cost, mult: STANDS_BPN[i].mult }));
+// Each city: background, stand pictures (<stand>1..6), stand list, height/width of each stand picture,
+// cup price and cost multipliers, unlock price (paid from the money of the city you are in).
+const CITY_CFG = {
+  balikpapan: { bg: "bg", stand: "stand", stands: STANDS_BPN, asp: [638 / 526, 649 / 557, 606 / 736, 440 / 497, 529 / 779, 552 / 777], price: 1, cost: 1 },
+  yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 3, cost: 10, unlock: 100e9 },
+};
 const BASE_PRICE = 1000;
 const UPG = {
   recipe: { base: 5e3,  grow: 1.6 },
@@ -90,14 +107,19 @@ const KEY = "indo-lemon-save";
 let save = { money: 0, earned: 0, served: 0, stand: 0, recipe: 0, speed: 0, promo: 0, double: 0, t: Date.now(), hint: 0, mute: 0 };
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) Object.assign(save, s); } catch (e) {}
 let noSave = false;
+if (!save.city || !CITY_CFG[save.city]) save.city = "balikpapan";
+if (!save.unlocked) save.unlocked = ["balikpapan"];
+if (!save.cities) save.cities = {}; // progress of the cities you are not in
+let CC = CITY_CFG[save.city], STANDS = CC.stands, ASP = CC.asp;
+const standImg = i => IMG[CC.stand + (i + 1)];
 function writeSave() { if (noSave) return; save.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
 
-const price = () => Math.round(BASE_PRICE * STANDS[save.stand].mult * (1 + 0.2 * save.recipe) * Math.pow(2, save.double));
+const price = () => Math.round(BASE_PRICE * CC.price * STANDS[save.stand].mult * (1 + 0.2 * save.recipe) * Math.pow(2, save.double));
 const brewTime = () => Math.max(0.6, 3 * Math.pow(0.9, save.speed));
 const spawnTime = () => Math.max(0.6, 5 * Math.pow(0.9, save.promo));
 const maxQueue = () => 5 + 2 * save.stand;
 const perMin = () => 60 * price() / Math.max(brewTime(), spawnTime());
-const upCost = k => k === "stand" ? (STANDS[save.stand + 1] || {}).cost : Math.round(UPG[k].base * Math.pow(UPG[k].grow, save[k]));
+const upCost = k => { const c = k === "stand" ? (STANDS[save.stand + 1] || {}).cost : Math.round(UPG[k].base * Math.pow(UPG[k].grow, save[k])); return c == null ? c : c * CC.cost; };
 const isMax = k => k === "stand" ? save.stand >= STANDS.length - 1 : (UPG[k].max != null && save[k] >= UPG[k].max);
 
 function fmt(n) {
@@ -162,8 +184,6 @@ sfx.welcome = () => { if (!play("welcome", 0.9)) synth.big(); };
 
 // ---------- layout ----------
 let L = {};
-// height / width of each stand picture (stand1..6.webp)
-const ASP = [638 / 526, 649 / 557, 606 / 736, 440 / 497, 529 / 779, 552 / 777];
 function layout() {
   const s = Math.max(W / BG.w, H / BG.h), bh = BG.h * s, bw = BG.w * s;
   const barH = 150 + SAFE_B, barY = H - barH;
@@ -244,7 +264,7 @@ function assignSlots() {
 }
 
 function standRect() {
-  const st = STANDS[save.stand], im = IMG["stand" + (save.stand + 1)];
+  const st = STANDS[save.stand], im = standImg(save.stand);
   const w = st.w, h = ok(im) ? w * im.naturalHeight / im.naturalWidth : w * 1.1;
   return { x: L.cx - w / 2, y: L.ground - h, w, h };
 }
@@ -588,9 +608,9 @@ function drawHud() {
   const k = w / 2091, h = 643 * k, X = v => x + v * k, Y = v => y + v * k;
   ctx.drawImage(IMG.hud, x, y, w, h);
   // row 1: city logo + name
-  const cl = IMG.city_balikpapan;
+  const cc = CITIES.find(c => c.key === save.city), cl = ok(IMG[cc.logo]) ? IMG[cc.logo] : IMG[cc.icon];
   if (ok(cl)) { const ch = 205 * k, cw = ch * cl.naturalWidth / cl.naturalHeight; ctx.drawImage(cl, X(215) - cw / 2, Y(150) - ch / 2, cw, ch); }
-  fitText("Balikpapan", X(365), Y(158), 38, X(1960) - X(365), "#fff", "left", INK, 7);
+  fitText(cc.name, X(365), Y(158), 38, X(1960) - X(365), "#fff", "left", INK, 7);
   // row 2: money logo + money
   const p = 1 + moneyPulse * 0.18, mi = IMG.money;
   if (ok(mi)) { const mh = 185 * k * (1 + moneyPulse * 0.12), mw = mh * mi.naturalWidth / mi.naturalHeight; ctx.drawImage(mi, X(210) - mw / 2, Y(350) - mh / 2, mw, mh); }
@@ -615,10 +635,29 @@ function drawHud() {
 // all cities earn at once and money can be moved between them (save.city = the one being played).
 const CITIES = [
   { key: "balikpapan", name: "Balikpapan", island: "Kalimantan", logo: "city_balikpapan", icon: "map_balikpapan", open: true },
-  { key: "yogyakarta", name: "Yogyakarta", island: "Jawa", icon: "map_yogyakarta" },
+  { key: "yogyakarta", name: "Yogyakarta", island: "Jawa", icon: "map_yogyakarta", open: true },
   { key: "c3", name: "???" }, { key: "c4", name: "???" }, { key: "c5", name: "???" },
 ];
-if (!save.city) save.city = "balikpapan";
+const cityOpen = c => save.unlocked.includes(c.key);
+const CITY_FIELDS = ["money", "earned", "served", "stand", "recipe", "speed", "promo", "double"];
+// switch the city being played: park the current city's progress in save.cities, load the other one
+function switchCity(key) {
+  const park = { t: Date.now() };
+  for (const f of CITY_FIELDS) park[f] = save[f];
+  save.cities[save.city] = park;
+  const d = save.cities[key] || {};
+  for (const f of CITY_FIELDS) save[f] = d[f] || 0;
+  delete save.cities[key];
+  save.city = key; CC = CITY_CFG[key]; STANDS = CC.stands; ASP = CC.asp;
+  customers = []; brew = null; coins = []; floats = []; bubbles = []; spawnT = 0;
+  layout(); standPop = 1;
+  // a city you were not in kept selling at the offline rate (max 1 day)
+  const away = d.t ? Math.min(OFFLINE_MAX, (Date.now() - d.t) / 1000) : 0;
+  if (save.earned > 0 && away > 60)
+    welcome = { amount: Math.round(perMin() / 60 * away * OFFLINE_RATE), mins: Math.round(away / 60), btn: { x: W / 2 - 150, y: H / 2 + 70, w: 300, h: 84 } };
+  else toast = { t: 0, text: CITIES.find(c => c.key === key).name + "!" };
+  writeSave();
+}
 let world = null;
 const NODE_GAP = 300;
 function openWorld() { sfx.pop(); world = { t: 0, scroll: 0, drag: null, v: 0, msg: null }; }
@@ -647,11 +686,20 @@ cv.addEventListener("pointerup", e => {
   if (d.moved > 12) return;
   world.v = 0;
   const m = worldBox().map, x = e.clientX / SC, y = e.clientY / SC;
+  const sc = world.scroll;
   CITIES.forEach((c, i) => {
-    const p = nodePos(i, m, world.scroll);
-    if (Math.hypot(x - p.x, y - p.y) < 90) {
+    const p = nodePos(i, m, sc);
+    if (world && Math.hypot(x - p.x, y - p.y) < 90) {
       if (c.key === save.city) { sfx.pop(); world.msg = { t: 0, text: "Kamu sedang di " + c.name + "!" }; }
-      else if (c.open) { sfx.big(); save.city = c.key; writeSave(); world = null; }
+      else if (cityOpen(c)) { sfx.big(); world = null; switchCity(c.key); }
+      else if (c.open && CITY_CFG[c.key] && CITY_CFG[c.key].unlock) {
+        const cost = CITY_CFG[c.key].unlock;
+        if (save.money < cost) { sfx.no(); world.msg = { t: 0, text: "Butuh " + rp(cost) + " untuk buka!" }; }
+        else if (world.ask === c.key) { // second tap: buy it
+          save.money -= cost; save.unlocked.push(c.key); sfx.big(); world = null; switchCity(c.key);
+          toast = { t: 0, text: c.name + " terbuka!" };
+        } else { sfx.pop(); world.ask = c.key; world.msg = { t: 0, text: "Ketuk lagi untuk buka (" + rp(cost) + ")" }; }
+      }
       else { sfx.no(); world.msg = { t: 0, text: c.name === "???" ? "Kota rahasia, segera hadir!" : c.name + " segera hadir!" }; }
     }
   });
@@ -702,11 +750,11 @@ function drawWorld() {
     // medallion
     const bob = cur ? Math.sin(time * 3) * 4 : 0, r = 66;
     ctx.fillStyle = "rgba(40,25,10,.3)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + 50, 62, 16, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = cur ? "#ffd523" : c.open ? "#fff7d6" : "#d8cfbd"; ctx.beginPath(); ctx.arc(p.x, p.y - 20 + bob, r, 0, 7); ctx.fill();
+    ctx.fillStyle = cur ? "#ffd523" : cityOpen(c) ? "#fff7d6" : "#d8cfbd"; ctx.beginPath(); ctx.arc(p.x, p.y - 20 + bob, r, 0, 7); ctx.fill();
     ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
     const lg = IMG[c.icon] || IMG[c.logo];
     if (ok(lg)) { const f = Math.min(r * 1.75 / lg.naturalWidth, r * 2.05 / lg.naturalHeight), lw = lg.naturalWidth * f, lh = lg.naturalHeight * f; ctx.drawImage(lg, p.x - lw / 2, p.y - 26 + bob - lh / 2, lw, lh); }
-    if (known && !c.open && ok(lg)) { // locked city with art: small padlock badge
+    if (known && !cityOpen(c) && ok(lg)) { // locked city with art: small padlock badge
       const lx = p.x + 50, ly = p.y + 18 + bob;
       ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(lx, ly - 7, 11, Math.PI, 0); ctx.stroke();
       ctx.fillStyle = "#ffd523"; rr(lx - 17, ly - 7, 34, 27, 6); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
@@ -723,7 +771,8 @@ function drawWorld() {
     ctx.fillStyle = "#1e120a"; rr(p.x - nw / 2, p.y + 52, nw, 50, 25); ctx.fill();
     ctx.fillStyle = cur ? "#3ab36c" : "#8a5a2e"; rr(p.x - nw / 2, p.y + 47, nw, 50, 25); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
     text(c.name, p.x, p.y + 72, 30, "#fff", "center", INK, 6);
-    const tag = cur ? "Sedang main" : c.open ? "Ketuk untuk main" : known ? "Segera hadir" : "Rahasia";
+    const un = CITY_CFG[c.key] && CITY_CFG[c.key].unlock;
+    const tag = cur ? "Sedang main" : cityOpen(c) ? "Ketuk untuk main" : c.open && un ? "Buka: " + rp(un) : known ? "Segera hadir" : "Rahasia";
     ctx.font = "20px " + FONT; const tw = ctx.measureText(tag).width + 28;
     ctx.fillStyle = cur ? "#ffd523" : "#fff7d6"; rr(p.x - tw / 2, p.y + 104, tw, 32, 16); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
     text(tag, p.x, p.y + 121, 20, cur ? INK : "#7d6a52");
@@ -1015,7 +1064,7 @@ function drawBar() {
 }
 
 function drawStandAndSeller() {
-  const r = standRect(), st = STANDS[save.stand], im = IMG["stand" + (save.stand + 1)];
+  const r = standRect(), st = STANDS[save.stand], im = standImg(save.stand);
   const pop = 1 + Math.sin(standPop * Math.PI) * 0.08 * standPop;
   const sh = shake > 0 ? Math.sin(time * 70) * shake * 3 : 0;
   ctx.save();
@@ -1057,7 +1106,7 @@ function drawHint() {
 function draw() {
   ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0);
   ctx.fillStyle = "#2f8fd8"; ctx.fillRect(0, 0, W, H);
-  if (ok(IMG.bg)) ctx.drawImage(IMG.bg, L.bgX, L.bgY, L.bgW, L.bgH);
+  if (ok(IMG[CC.bg])) ctx.drawImage(IMG[CC.bg], L.bgX, L.bgY, L.bgW, L.bgH);
 
   if (!started) return drawTitle();
 
@@ -1148,7 +1197,7 @@ function drawShop() {
     // icon tile
     ctx.fillStyle = "#fff7d6"; rr(rx + 12, ry + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
     if (r.k === "stand") {
-      const im = IMG["stand" + (Math.min(STANDS.length - 1, save.stand + (max ? 0 : 1)) + 1)];
+      const im = standImg(Math.min(STANDS.length - 1, save.stand + (max ? 0 : 1)));
       if (ok(im)) { const f = Math.min(84 / im.naturalWidth, 84 / im.naturalHeight); ctx.drawImage(im, rx + 62 - im.naturalWidth * f / 2, ry + 62 - im.naturalHeight * f / 2, im.naturalWidth * f, im.naturalHeight * f); }
     } else drawIcon(r.k, rx + 62, ry + 62);
     // name, level, effect
