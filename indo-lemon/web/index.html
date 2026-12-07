@@ -812,12 +812,12 @@ function gpTap(x, y) {
   const p = gpPanel;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); gpPanel = null; return; }
   if (save.noAds) return;
-  if (hit(p.banner, x, y) || hit(p.buy, x, y)) { p.press = 1; buyNoAds(); }
+  if (hit(p.banner, x, y)) { p.press = 1; buyNoAds(); }
 }
 function drawGamepass() {
   const p = gpPanel; p.t += 1 / 60; p.press = Math.max(0, (p.press || 0) - 0.08);
   const a = Math.min(1, p.t / 0.18), w = 650, bw = w - 40, bh = bw * 327 / 1000;
-  const h = 126 + bh + 250, x = W / 2 - w / 2, y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
+  const h = 126 + bh + 150, x = W / 2 - w / 2, y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
   p.box = { x, y, w, h };
   ctx.save();
   p.close = panelFrame(x, y, w, h, IMG.icon_gamepass, "Gamepass", a);
@@ -826,13 +826,17 @@ function drawGamepass() {
   p.banner = { x: x + 20, y: by, w: bw, h: bh };
   const im = IMG.banner_noads;
   if (ok(im)) { ctx.save(); ctx.translate(W / 2, by + bh / 2 + bob); ctx.scale(sq, sq); ctx.drawImage(im, -bw / 2, -bh / 2, bw, bh); ctx.restore(); }
-  // buy button (price) or "owned"
-  const b = { x: W / 2 - 150, y: by + bh + 8, w: 300, h: 84 }; p.buy = b;
-  const bb = save.noAds ? 0 : Math.sin(time * 5) * 2;
-  drawBtnArt(save.noAds ? "brown" : "green", b.x, b.y + bb, b.w, b.h);
-  text(save.noAds ? "DIMILIKI" : NOADS_PRICE, b.x + b.w / 2, b.y + b.h / 2 - 2 + bb, 32, save.noAds ? "#ffe9c2" : "#fff", "center", INK, 6);
+  // price badge on the banner's top-right corner (green "DIMILIKI" once owned)
+  { const lab = save.noAds ? "DIMILIKI" : NOADS_PRICE, sc = save.noAds ? 1 : 1 + Math.sin(time * 5) * 0.05;
+    ctx.save(); ctx.translate(x + w - 100, by + 16 + bob); ctx.rotate(0.1); ctx.scale(sc, sc);
+    ctx.font = "26px " + FONT; const tw = ctx.measureText(lab).width + 34;
+    ctx.fillStyle = "#1e120a"; rr(-tw / 2, -21, tw, 46, 23); ctx.fill();
+    ctx.fillStyle = save.noAds ? "#3ab36c" : "#e8483f"; rr(-tw / 2, -24, tw, 46, 23); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.3)"; rr(-tw / 2 + 8, -20, tw - 16, 10, 5); ctx.fill();
+    text(lab, 0, -1, 26, "#fff", "center", INK, 5);
+    ctx.restore(); }
   // top-up area (placeholder)
-  const ty = b.y + b.h + 18;
+  const ty = by + bh + 14;
   ctx.fillStyle = "#f3e6bd"; rr(x + 20, ty, w - 40, 110, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
   text("Top Up", W / 2, ty + 38, 34, INK);
   text("Segera hadir!", W / 2, ty + 78, 24, "#7d6a52");
