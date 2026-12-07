@@ -173,7 +173,7 @@ function layout() {
   const depth = (1 - st.ct) * sh;
   let rowOff = Math.max(70, BUYER_H - depth + 10);
   let ground = barY + 30 - 52 - rowOff;
-  ground = Math.max(ground, sh + SAFE_T + 212); // keep the stand's sign below the money board
+  ground = Math.max(ground, sh + SAFE_T + 242); // keep the stand's sign below the money board
   // background: bottom of the picture on the bottom of the screen; the stand never floats above the pavement
   const bgY = H - bh, pavement = bgY + BG.pavement * s;
   if (ground < pavement + 8) { ground = pavement + 8; rowOff = Math.max(60, Math.min(rowOff, barY + 30 - 52 - ground)); }
@@ -203,6 +203,18 @@ function buildSlots() {
 // ---------- game state ----------
 let customers = [], coins = [], floats = [], bubbles = [], stars = [];
 let brew = null; // { c: customer, t: progress seconds }
+// fever bar: ~200 quick taps fill it, then the seller serves instantly for 6 s
+const FEVER = { taps: 200, time: 6, decay: 25, idle: 0.6 };
+let fever = { v: 0, idle: 0, on: 0, flash: 0 };
+function feverTap(x, y) {
+  if (fever.on) return;
+  fever.v = Math.min(FEVER.taps, fever.v + 1); fever.idle = 0;
+  if (fever.v >= FEVER.taps) {
+    fever.on = FEVER.time; fever.flash = 1; sfx.big(); shake = 1.2;
+    toast = { t: 0, text: "SUPER CEPAT!" };
+    for (let i = 0; i < 24; i++) stars.push({ x: Math.random() * W, y: SAFE_T + 20, vx: (Math.random() - 0.5) * 200, vy: 80 + Math.random() * 260, t: 0, life: 1.1, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f", "#ff9f1c"]), sz: 9 + Math.random() * 8 });
+  }
+}
 let spawnT = 1, bubbleT = 2, saveT = 0;
 let moneyPulse = 0, standPop = 0, sellerMake = 0, shake = 0, hintT = 0;
 let started = false, welcome = null, toast = null;
@@ -281,9 +293,13 @@ function update(dt) {
   if (!brew && front && front.state === "wait") { brew = { c: front, t: 0 }; sfx.pour(); }
   if (brew) {
     if (!customers.includes(brew.c) || brew.c.state === "leave") brew = null;
-    else { brew.t += dt; sellerMake = 0.25; if (brew.t >= brewTime()) finishBrew(); }
+    else { brew.t += dt; sellerMake = 0.25; if (brew.t >= (fever.on ? Math.min(0.12, brewTime()) : brewTime())) finishBrew(); }
   }
   sellerMake = Math.max(0, sellerMake - dt);
+  // fever bar
+  fever.flash = Math.max(0, fever.flash - dt * 1.5);
+  if (fever.on) { fever.on -= dt; if (fever.on <= 0) { fever.on = 0; fever.v = 0; } }
+  else { fever.idle += dt; if (fever.idle > FEVER.idle) fever.v = Math.max(0, fever.v - FEVER.decay * dt); }
 
   // comic shouts from the crowd
   bubbleT -= dt;
@@ -323,7 +339,7 @@ function buildButtons() {
   const n = 4, gap = 10, pad = 14, bw = (W - pad * 2 - gap * (n - 1)) / n, bh = 124, y = L.barY + 14;
   const keys = ["upgrade", "world", "soon2", "soon3"]; // the other 3 get their own use later
   BTN = keys.map((k, i) => ({ k, x: pad + i * (bw + gap), y, w: bw, h: bh, press: 0 }));
-  L.mute = { x: W - 100, y: SAFE_T + 12, w: 90, h: 80 }; // settings button (L.mute kept as its name)
+  L.mute = { x: W - 100, y: SAFE_T + 42, w: 90, h: 80 }; // settings button (L.mute kept as its name)
 }
 function hit(r, x, y) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
 
@@ -342,6 +358,7 @@ cv.addEventListener("pointerdown", e => {
 });
 
 function tapBrew(x, y) {
+  feverTap(x, y);
   if (!brew) { // no one to serve: tapping calls the next buyer sooner (about 3 taps = 1 buyer)
     spawnT -= spawnTime() * 0.35; sfx.tap(); shake = 0.3;
     for (let i = 0; i < 4; i++) stars.push({ x, y, vx: (Math.random() - 0.5) * 260, vy: -120 - Math.random() * 200, t: 0, life: 0.5, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f"]), sz: 6 + Math.random() * 5, drop: true });
@@ -524,10 +541,34 @@ function drawBubble(b) {
 }
 
 const HUD = { moneyX: 120, moneyY: 120 };
+function drawFever() {
+  const x = 8, y = SAFE_T + 6, w = W - 16, h = 28, on = fever.on > 0;
+  const k = on ? fever.on / FEVER.time : fever.v / FEVER.taps;
+  ctx.save();
+  if (on) { ctx.shadowColor = "#ffd523"; ctx.shadowBlur = 18 + Math.sin(time * 14) * 8; }
+  ctx.fillStyle = "#2b1a0c"; rr(x, y, w, h, h / 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  if (k > 0) {
+    const fw = Math.max(h, (w - 8) * k);
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    if (on) { g.addColorStop(0, "#ff7a1c"); g.addColorStop(0.5, "#ffd523"); g.addColorStop(1, "#fff6a8"); }
+    else { g.addColorStop(0, "#5fbf3a"); g.addColorStop(1, "#ffe14d"); }
+    ctx.save(); rr(x + 4, y + 4, w - 8, h - 8, (h - 8) / 2); ctx.clip();
+    ctx.fillStyle = g; rr(x + 4, y + 4, fw, h - 8, (h - 8) / 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(x + 4, y + 5, fw, 5);
+    if (on) { ctx.fillStyle = "rgba(255,255,255,.4)"; for (let i = 0; i < 8; i++) { const sx = x + ((time * 260 + i * 110) % (w + 60)) - 30; ctx.beginPath(); ctx.moveTo(sx, y + h); ctx.lineTo(sx + 16, y); ctx.lineTo(sx + 30, y); ctx.lineTo(sx + 14, y + h); ctx.fill(); } }
+    ctx.restore();
+  }
+  const label = on ? "SUPER CEPAT! " + fever.on.toFixed(1) + "s" : fever.v > 0 ? "TAP TAP! " + Math.floor(fever.v) + "/" + FEVER.taps : "TAP TERUS UNTUK SUPER CEPAT!";
+  text(label, W / 2, y + h / 2 + 1, on ? 21 + Math.sin(time * 12) * 1.5 : 19, "#fff", "center", INK, 5);
+  if (fever.flash > 0) { ctx.globalAlpha = fever.flash * 0.35; ctx.fillStyle = "#fff6a8"; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
 function drawHud() {
   if (!ok(IMG.hud)) return;
   // hud.webp = the wide art panel (2091 x 643 px in its source); positions below are source px
-  const x = 12, y = SAFE_T + 10, w = Math.min(624, L.mute.x - 10 - x);
+  const x = 12, y = SAFE_T + 40, w = Math.min(624, L.mute.x - 10 - x);
   const k = w / 2091, h = 643 * k, X = v => x + v * k, Y = v => y + v * k;
   ctx.drawImage(IMG.hud, x, y, w, h);
   // row 1: city logo + name
@@ -869,6 +910,7 @@ function draw() {
   }
   for (const k of coins) drawCoin(k.x, k.y, 14);
   drawHud();
+  drawFever();
   drawBar();
   if (shop) drawShop();
   if (setPanel) drawSettings();
