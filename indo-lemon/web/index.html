@@ -766,7 +766,7 @@ function adTap(x, y) {
   const p = adPanel;
   if (p.play != null) return;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); closeAd(); return; }
-  if (hit(p.btn, x, y)) { sfx.pop(); showRewardedAd(); }
+  if (hit(p.btn, x, y)) { sfx.pop(); if (save.noAds) giveAd(); else showRewardedAd(); }
 }
 function drawAdIcon() {
   if (!AD.offer || adPanel) return;
@@ -798,20 +798,26 @@ function drawAdPanel() {
   const b = { x: W / 2 - 150, y: y + 368, w: 300, h: 84 }; p.btn = b;
   const bob = Math.sin(time * 5) * 2;
   drawBtnArt("green", b.x, b.y + bob, b.w, b.h);
-  text("TONTON", b.x + b.w / 2, b.y + b.h / 2 - 2 + bob, 34, "#fff", "center", INK, 6);
+  text(save.noAds ? "AMBIL" : "TONTON", b.x + b.w / 2, b.y + b.h / 2 - 2 + bob, 34, "#fff", "center", INK, 6);
   ctx.restore();
 }
 // ---------- Gamepass panel: No Ads banner on top, top-up page comes later ----------
 let gpPanel = null;
+const NOADS_PRICE = "Rp 15.000";
+function buyNoAds() { // store payment not connected yet; when it is, a successful purchase sets save.noAds = 1
+  if (window.nativePurchase) { window.nativePurchase("no_ads").then(ok => { if (ok) { save.noAds = 1; writeSave(); sfx.big(); toast = { t: 0, text: "Tanpa Iklan aktif!" }; } }); return; }
+  sfx.no(); toast = { t: 0, text: "Pembayaran segera hadir!" };
+}
 function gpTap(x, y) {
   const p = gpPanel;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); gpPanel = null; return; }
-  if (hit(p.banner, x, y)) { p.press = 1; sfx.no(); toast = { t: 0, text: "Segera hadir!" }; }
+  if (save.noAds) return;
+  if (hit(p.banner, x, y) || hit(p.buy, x, y)) { p.press = 1; buyNoAds(); }
 }
 function drawGamepass() {
   const p = gpPanel; p.t += 1 / 60; p.press = Math.max(0, (p.press || 0) - 0.08);
   const a = Math.min(1, p.t / 0.18), w = 650, bw = w - 40, bh = bw * 327 / 1000;
-  const h = 126 + bh + 150, x = W / 2 - w / 2, y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
+  const h = 126 + bh + 250, x = W / 2 - w / 2, y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
   p.box = { x, y, w, h };
   ctx.save();
   p.close = panelFrame(x, y, w, h, IMG.icon_gamepass, "Gamepass", a);
@@ -820,8 +826,13 @@ function drawGamepass() {
   p.banner = { x: x + 20, y: by, w: bw, h: bh };
   const im = IMG.banner_noads;
   if (ok(im)) { ctx.save(); ctx.translate(W / 2, by + bh / 2 + bob); ctx.scale(sq, sq); ctx.drawImage(im, -bw / 2, -bh / 2, bw, bh); ctx.restore(); }
+  // buy button (price) or "owned"
+  const b = { x: W / 2 - 150, y: by + bh + 8, w: 300, h: 84 }; p.buy = b;
+  const bb = save.noAds ? 0 : Math.sin(time * 5) * 2;
+  drawBtnArt(save.noAds ? "brown" : "green", b.x, b.y + bb, b.w, b.h);
+  text(save.noAds ? "DIMILIKI" : NOADS_PRICE, b.x + b.w / 2, b.y + b.h / 2 - 2 + bb, 32, save.noAds ? "#ffe9c2" : "#fff", "center", INK, 6);
   // top-up area (placeholder)
-  const ty = by + bh + 14;
+  const ty = b.y + b.h + 18;
   ctx.fillStyle = "#f3e6bd"; rr(x + 20, ty, w - 40, 110, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
   text("Top Up", W / 2, ty + 38, 34, INK);
   text("Segera hadir!", W / 2, ty + 78, 24, "#7d6a52");
