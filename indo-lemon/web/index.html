@@ -44,7 +44,7 @@ const SRC = {
   stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
-  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp",
   icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp", icon_ad: "assets/img/icon_ad.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
@@ -804,6 +804,18 @@ function drawAdPanel() {
 // ---------- Gamepass panel: No Ads banner on top, top-up page comes later ----------
 let gpPanel = null;
 const NOADS_PRICE = "Rp 15.000";
+// top-up packs: instant money = mins x current money per minute
+const TOPUP = [
+  { id: "topup_1", name: "Tumpukan Uang", mins: 15,  price: "Rp 5.000" },
+  { id: "topup_2", name: "Brangkas Uang", mins: 25,  price: "Rp 7.000",  tag: "POPULER" },
+  { id: "topup_3", name: "Peti Uang",     mins: 50,  price: "Rp 10.000" },
+  { id: "topup_4", name: "Truck Uang",     mins: 100, price: "Rp 15.000", tag: "TERBAIK" },
+];
+const topupAmount = t => Math.round(perMin() * t.mins);
+function buyTopup(t) { // store payment not connected yet
+  if (window.nativePurchase) { window.nativePurchase(t.id).then(ok => { if (ok) { earn(topupAmount(t), W / 2, H / 2); sfx.welcome(); writeSave(); } }); return; }
+  sfx.no(); toast = { t: 0, text: "Pembayaran segera hadir!" };
+}
 function buyNoAds() { // store payment not connected yet; when it is, a successful purchase sets save.noAds = 1
   if (window.nativePurchase) { window.nativePurchase("no_ads").then(ok => { if (ok) { save.noAds = 1; writeSave(); sfx.big(); toast = { t: 0, text: "Tanpa Iklan aktif!" }; } }); return; }
   sfx.no(); toast = { t: 0, text: "Pembayaran segera hadir!" };
@@ -812,12 +824,13 @@ function gpTap(x, y) {
   const p = gpPanel;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); gpPanel = null; return; }
   if (save.noAds) return;
-  if (hit(p.banner, x, y)) { p.press = 1; buyNoAds(); }
+  if (hit(p.banner, x, y)) { p.press = 1; buyNoAds(); return; }
+  for (const tl of p.tiles || []) if (hit(tl.r, x, y)) { tl.t.press = 1; sfx.pop(); buyTopup(tl.t); return; }
 }
 function drawGamepass() {
   const p = gpPanel; p.t += 1 / 60; p.press = Math.max(0, (p.press || 0) - 0.08);
   const a = Math.min(1, p.t / 0.18), w = 650, bw = w - 40, bh = bw * 327 / 1000;
-  const h = 126 + bh + 150, x = W / 2 - w / 2, y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
+  const tileH = 300, h = 126 + bh + 70 + tileH * 2 + 16 + 20, x = W / 2 - w / 2, y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
   p.box = { x, y, w, h };
   ctx.save();
   p.close = panelFrame(x, y, w, h, IMG.icon_gamepass, "Gamepass", a);
@@ -835,11 +848,32 @@ function drawGamepass() {
     ctx.fillStyle = "rgba(255,255,255,.3)"; rr(-tw / 2 + 8, -20, tw - 16, 10, 5); ctx.fill();
     text(lab, 0, -1, 26, "#fff", "center", INK, 5);
     ctx.restore(); }
-  // top-up area (placeholder)
-  const ty = by + bh + 14;
-  ctx.fillStyle = "#f3e6bd"; rr(x + 20, ty, w - 40, 110, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
-  text("Top Up", W / 2, ty + 38, 34, INK);
-  text("Segera hadir!", W / 2, ty + 78, 24, "#7d6a52");
+  // top-up packs, 2x2 grid
+  const ty = by + bh + 12;
+  text("Top Up", W / 2, ty + 28, 34, INK);
+  const tw = (w - 40 - 16) / 2; p.tiles = [];
+  TOPUP.forEach((t, i) => {
+    t.press = Math.max(0, (t.press || 0) - 0.08);
+    const tx = x + 20 + (i % 2) * (tw + 16), tyy = ty + 58 + Math.floor(i / 2) * (tileH + 16), r = { x: tx, y: tyy, w: tw, h: tileH };
+    p.tiles.push({ t, r });
+    const best = t.tag === "TERBAIK", pop = t.tag === "POPULER";
+    ctx.save(); const sq = 1 - t.press * 0.04; ctx.translate(tx + tw / 2, tyy + tileH / 2); ctx.scale(sq, sq); ctx.translate(-(tx + tw / 2), -(tyy + tileH / 2));
+    ctx.fillStyle = best ? "#ffe9a8" : pop ? "#ffe0d6" : "#f3e6bd"; rr(tx, tyy, tw, tileH, 22); ctx.fill();
+    ctx.lineWidth = best || pop ? 5 : 3; ctx.strokeStyle = best ? "#f0a500" : pop ? "#e8483f" : "#d9c49a"; ctx.stroke();
+    const im = IMG[t.id];
+    if (ok(im)) { const f = Math.min(130 / im.naturalWidth, 130 / im.naturalHeight), iw = im.naturalWidth * f, ih = im.naturalHeight * f, bb = Math.sin(time * 3 + i) * 3; ctx.drawImage(im, tx + tw / 2 - iw / 2, tyy + 18 + bb, iw, ih); }
+    text(t.name, tx + tw / 2, tyy + 164, 26, INK);
+    fitText("+" + rp(topupAmount(t)), tx + tw / 2, tyy + 207, 30, tw - 24, "#3ab36c", "center", INK, 6);
+    drawBtnArt("green", tx + 18, tyy + tileH - 78, tw - 36, 64);
+    fitText(t.price, tx + tw / 2, tyy + tileH - 48, 27, tw - 80, "#fff", "center", INK, 6);
+    if (t.tag) { // corner ribbon
+      ctx.save(); ctx.translate(tx + tw - 18, tyy + 14); ctx.rotate(0.12);
+      ctx.font = "20px " + FONT; const lw = ctx.measureText(t.tag).width + 24;
+      ctx.fillStyle = best ? "#f0a500" : "#e8483f"; rr(-lw + 12, -16, lw, 34, 17); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+      text(t.tag, 12 - lw / 2, 1, 20, "#fff", "center", INK, 4); ctx.restore();
+    }
+    ctx.restore();
+  });
   ctx.restore();
 }
 function panelFrame(x, y, w, h, icon, title, a) {
