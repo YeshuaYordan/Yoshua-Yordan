@@ -951,8 +951,8 @@ function drawGamepass() {
   ctx.restore();
 }
 // ---------- Transfer Uang: send money from the city you are in to another opened city ----------
-// to a harder city (higher costs) only 0.5% arrives; to an easier or equal city all of it arrives
-const TRANSFER_TAX = 0.005, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
+// to a harder city (higher costs) only 0.001% arrives; to an easier or equal city all of it arrives
+const TRANSFER_TAX = 0.00001, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
 let tfPanel = null;
 const transferRate = to => CITY_CFG[to].cost > CC.cost ? TRANSFER_TAX : 1;
 const cityIcon = c => ok(IMG[c.logo]) ? IMG[c.logo] : IMG[c.icon];
@@ -1026,7 +1026,7 @@ function drawTransfer() {
   } else for (const c of others) {
     const r = { x: x + 20, y: ry, w: w - 40, h: rowH }, rate = transferRate(c.key);
     p.rows.push({ key: c.key, r });
-    row(c, r.x, r.y, r.w, (save.cities[c.key] || {}).money || 0, p.to === c.key, rate < 1 ? ["Sampai 0,5%", "#e8483f"] : ["Sampai 100%", "#3ab36c"]);
+    row(c, r.x, r.y, r.w, (save.cities[c.key] || {}).money || 0, p.to === c.key, rate < 1 ? ["Sampai " + String(+(rate * 100).toFixed(4)).replace(".", ",") + "%", "#e8483f"] : ["Sampai 100%", "#3ab36c"]);
     ry += rowH + 12;
   }
   // how much: chips
