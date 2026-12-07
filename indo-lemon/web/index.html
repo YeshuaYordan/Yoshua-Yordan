@@ -41,6 +41,7 @@ const SRC = {
   stand1: "assets/img/stand1.webp", stand2: "assets/img/stand2.webp", stand3: "assets/img/stand3.webp",
   stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
+  hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
 };
 // Buyers: before (walking in, waiting) and after (happy with a cup). The art faces left.
 const BUYERS = ["boy", "girl", "office", "hijab", "ojek", "tourist"];
@@ -383,6 +384,7 @@ function text(s, x, y, size, fill, align = "center", stroke = "#3b2412", sw = 0)
 const INK = "#3b2412";
 
 function drawCoin(x, y, r) {
+  if (ok(IMG.coin)) { ctx.drawImage(IMG.coin, x - r * 1.04, y - r * 1.04, r * 2.08, r * 2.08); return; }
   ctx.fillStyle = "#c98a12"; ctx.beginPath(); ctx.arc(x, y + r * 0.12, r, 0, 7); ctx.fill();
   ctx.fillStyle = "#ffc928"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
   ctx.lineWidth = Math.max(2, r * 0.16); ctx.strokeStyle = INK; ctx.stroke();
@@ -480,23 +482,21 @@ function drawBubble(b) {
 
 const HUD = { moneyX: 120, moneyY: 120 };
 function drawHud() {
-  const x = 16, y = SAFE_T + 14, w = 430, h = 168;
-  // board
-  ctx.fillStyle = "rgba(59,36,18,.35)"; rr(x + 5, y + 8, w, h, 26); ctx.fill();
-  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 26); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
-  ctx.fillStyle = "#ffd523"; rr(x + 10, y + 10, w - 20, 48, 16); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
-  drawLemon(x + 40, y + 34, 18);
-  text("Balikpapan", x + 68, y + 35, 32, "#fff", "left", INK, 7);
+  const x = 14, y = SAFE_T + 12, w = 440;
+  if (!ok(IMG.hud)) return;
+  // hud.webp = the art panel (1552 x 643 px in its source): positions below are source px
+  const k = w / 1552, h = 643 * k, X = v => x + (v - 109) * k, Y = v => y + (v - 126) * k;
+  ctx.drawImage(IMG.hud, x, y, w, h);
+  text("Balikpapan", X(430), Y(282), 34, "#fff", "left", INK, 7);
   // money
   const p = 1 + moneyPulse * 0.18;
-  drawCoin(x + 40, y + 92, 20);
-  ctx.save(); ctx.translate(x + 70, y + 93); ctx.scale(p, p);
-  text(rp(save.money), 0, 0, 40, moneyPulse > 0.05 ? "#ffcf1f" : "#3ab36c", "left", INK, 8);
+  ctx.save(); ctx.translate(X(412), Y(484)); ctx.scale(p, p);
+  text(rp(save.money), 0, 0, 44, moneyPulse > 0.05 ? "#ffcf1f" : "#4fc25a", "left", INK, 8);
   ctx.restore();
-  HUD.moneyX = x + 40; HUD.moneyY = y + 92;
-  // rate + price
-  text(rp(perMin()) + " /menit", x + 22, y + 138, 24, INK, "left");
-  text(rp(price()) + " /gelas", x + w - 20, y + 138, 24, "#e0801a", "right");
+  HUD.moneyX = X(307); HUD.moneyY = Y(482);
+  // rate + price pills
+  text(rp(perMin()) + " /menit", X(593), Y(629), 23, INK);
+  text(rp(price()) + " /gelas", X(1286), Y(629), 23, "#e0801a");
   // mute button
   const m = L.mute;
   ctx.fillStyle = "rgba(59,36,18,.35)"; rr(m.x + 3, m.y + 5, m.w, m.h, 16); ctx.fill();
@@ -640,8 +640,8 @@ function drawWelcome() {
   text("Selamat datang!", W / 2, y + 60, 48, "#ffd523", "center", INK, 10);
   text("Tokomu jualan " + welcome.mins + " menit", W / 2, y + 130, 30, INK);
   text("waktu kamu pergi.", W / 2, y + 168, 30, INK);
-  drawCoin(W / 2 - 150, y + 240, 26);
-  text(rp(welcome.amount), W / 2 + 20, y + 240, 54, "#3ab36c", "center", INK, 9);
+  if (ok(IMG.money)) ctx.drawImage(IMG.money, W / 2 - 230, y + 196, 112, 88); else drawCoin(W / 2 - 170, y + 240, 26);
+  text(rp(welcome.amount), W / 2 + 40, y + 240, 54, "#3ab36c", "center", INK, 9);
   const b = welcome.btn;
   ctx.fillStyle = "#1e120a"; rr(b.x, b.y + 6, b.w, b.h, 22); ctx.fill();
   ctx.fillStyle = "#3ab36c"; rr(b.x, b.y, b.w, b.h, 22); ctx.fill(); ctx.lineWidth = 5; ctx.stroke();
