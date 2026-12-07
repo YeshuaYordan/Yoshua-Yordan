@@ -13749,7 +13749,7 @@ function drawLoading(now) {
 let fpsAvg = 60, fpsLast = 0;
 // TEMP DIAGNOSTIC (resume FPS bug): every running copy of the game writes a heartbeat from its frame loop into the shared
 // storage; the FPS box then shows how many copies are drawing right now, plus this copy's age and canvas/screen size
-const DIAG_ID = Math.random().toString(36).slice(2, 6), DIAG_T0 = Date.now(); let diagHb = 0, diagLine = "", diagAt = 0;
+const DIAG_ID = Math.random().toString(36).slice(2, 6), DIAG_T0 = Date.now(); let diagHb = 0, diagLine = "", diagAt = 0, diagJs = 0, diagS0 = 0, diagMax = 0, diagMaxShow = 0;
 function diagTick(now) {
   if (now - diagHb > 400) { diagHb = now; try { localStorage.setItem("af_diag_" + DIAG_ID, String(Date.now())); } catch (e) {} }
   if (now - diagAt > 1000) { diagAt = now; let live = 0, old = []; const t = Date.now();
@@ -13765,7 +13765,7 @@ function frame(now) {
     if (LOAD.go && now - LOAD.go > 450) { if (CG.ready) try { CG.sdk.game.loadingStop(); } catch (e) {} LOAD.finished = true; fadeIn = 0.6; last = now; }
     else { last = now; ctx.setTransform(1, 0, 0, 1, 0, TOP); drawLoading(now); requestAnimationFrame(frame); return; }
   }
-  diagTick(now);
+  diagTick(now); diagS0 = performance.now();
   if (state === "wave" || state === "break") perfWatch(now - last);
   const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
   if (LOWFX() && now < 20000 && now - snapClearT > 2500) { CARD_SNAP.clear(); snapClearT = now; }
@@ -13815,7 +13815,9 @@ function frame(now) {
     rrect(fx, fy, 108, 36, 10); ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fill();
     text(`${f} FPS`, fx + 54, fy + 19, 20, col, { weight: 900, baseline: "middle" });
     text(diagLine, W - 8, fy + 56, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
+    text(`js ${diagJs.toFixed(1)} ms (max ${diagMaxShow.toFixed(0)}) | frame ${(1000 / Math.max(1, fpsAvg)).toFixed(1)} ms | sky ${((lobbyT / 2) % 20).toFixed(1)} | ${state} | perf ${perfLevel} | low ${settings.lite ? 1 : 0}`, W - 8, fy + 78, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
   } else fpsLast = 0;
+  { const js = performance.now() - diagS0; diagJs += (js - diagJs) * 0.05; diagMax = Math.max(diagMax, js); if (diagAt === now) { diagMaxShow = diagMax; diagMax = 0; } }
   requestAnimationFrame(frame);
 }
 { const dark = f => function (...a) { PANEL_DARK++; try { return f.apply(this, a); } finally { PANEL_DARK--; } };
