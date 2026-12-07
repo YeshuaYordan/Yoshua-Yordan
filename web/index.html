@@ -9379,7 +9379,12 @@ const btn = {
   bioClose: makeBtn("Close", W / 2 - 110, 0, 220, 72, () => { bioOpen = false; }, 26),
   revive: Object.assign(makeBtn("Watch ad: Revive", W / 2 - 200, 0, 400, 92, () => watchAdToRevive(), 30), { fill: "#ffcd50", fillDown: "#e0a830" }),
   reviveNo: makeBtn("No thanks", W / 2 - 120, 0, 240, 64, () => { reviveOffer = null; gameOver(); }, 24),
-  settingsBtn: makeBtn("Settings", 516, 14, 190, 58, () => { settingsOpen = true; playUi("ui_pick"); }, 24),
+  settingsBtn: makeBtn("", W - 70, 14, 56, 56, () => { settingsOpen = true; playUi("ui_pick"); }, 24),
+  tabCards: makeBtn("Cards", W / 2 - 180, 89, 116, 26, () => setLobbyPage(-1)),
+  tabHome: makeBtn("Home", W / 2 - 58, 89, 116, 26, () => setLobbyPage(0)),
+  tabSummon: makeBtn("Summon", W / 2 + 64, 89, 116, 26, () => setLobbyPage(1)),
+  modeNormal: makeBtn("Campaign", W / 2 - 170, 0, 170, 40, () => setPlayMode(0)),
+  modeBoss: makeBtn("Boss Break Out", W / 2, 0, 170, 40, () => setPlayMode(1)),
   settingsClose: makeBtn("Close", W / 2 - 110, 0, 220, 72, () => { settingsOpen = false; }, 26),
   adPrivacy: makeBtn("Ad privacy choices", 0, 0, 290, 56, () => { try { window.AndroidAds.showPrivacy(); } catch (e) {} }, 20),
   deleteData: Object.assign(makeBtn("Delete my data", 0, 0, 290, 56, () => { deleteAsk = true; playUi("ui_pick"); }, 20), { fill: "#e9a59a", fillDown: "#d98478" }),
@@ -9508,8 +9513,8 @@ function baseButtons() {
     if (summonReveal) return summonDone() ? [btn.revealOk, btn.revealAgain] : [];
     if (ratesOpen) return [btn.closeRates];
     if (!lobbySettled()) return [];
-    const top = [btn.bio, btn.settingsBtn, btn.gemPill];
-    if (lobbyPage === 0) return [...(playMode === 1 && bossAdAvailable() ? [btn.bossAd] : []), btn.play, btn.challenge, btn.leaderboard, btn.daily, btn.help, btn.getGems, btn.titleBook, btn.missions, btn.castleUp, ...(starterAvailable() ? [btn.starter] : []), ...top].filter(b => !(NO_IAP && (b === btn.getGems || b === btn.gemPill)) || ((NO_IAP || ON_CG) && b === btn.leaderboard));
+    const top = [btn.bio, btn.settingsBtn, btn.gemPill, btn.tabCards, btn.tabHome, btn.tabSummon];
+    if (lobbyPage === 0) return [...(playMode === 1 && bossAdAvailable() ? [btn.bossAd] : []), btn.play, btn.modeNormal, btn.modeBoss, btn.challenge, btn.leaderboard, btn.daily, btn.help, btn.getGems, btn.titleBook, btn.missions, btn.castleUp, ...(starterAvailable() ? [btn.starter] : []), ...top].filter(b => !(NO_IAP && (b === btn.getGems || b === btn.gemPill)) || ((NO_IAP || ON_CG) && b === btn.leaderboard));
     if (lobbyPage === 1) return [btn.summon, btn.summon10, btn.rates, ...top];
     return [...visibleUpgradeBtns(), btn.mergeGuide, ...top];
   }
@@ -12206,7 +12211,9 @@ function openLeaderboard() {
   else shopToast = { text: "Android app only", color: "#ffd77a", t: 0 };
 }
 // Lobby icon label on a dark pill so it reads over the room art
+let lobbyLabelOff = false;
 function lobbyLabel(s, x, y, size = 20) {
+  if (lobbyLabelOff) return;
   ctx.font = `800 ${size}px ${FONT}`; const w = ctx.measureText(s).width + 20;
   rrect(x - w / 2, y - size + 1, w, size + 9, (size + 9) / 2); ctx.fillStyle = "rgba(26,12,24,0.62)"; ctx.fill(); ctx.strokeStyle = "rgba(242,193,78,0.5)"; ctx.lineWidth = 1.5; ctx.stroke();
   text(s, x, y, size, PARCH, { weight: 800, outline: 5 });
@@ -12992,10 +12999,11 @@ function drawLobbyUi() {
     try { if (page === -1) drawCardsUi(dt); else if (page === 0) drawHomeUi(); else drawSummonUi(); } finally { TEXT_PAGE_OFF = 0; }
     ctx.restore();
   }
+  drawLobbyTopBar(pos);
   drawBioPill();
-  drawBtn(btn.settingsBtn);
+  drawGearBtn(btn.settingsBtn);
   ctx.font = `700 28px ${FONT}`;
-  const gTxt = fmtNum(save.gems), pw = Math.min(240, Math.max(132, ctx.measureText(gTxt).width + 100)), gx0 = Math.max(btn.bio.x + btn.bio.w + 10, W / 2 - pw / 2 + 20);
+  const gTxt = fmtNum(save.gems), pw = Math.min(240, Math.max(132, ctx.measureText(gTxt).width + 100)), gx0 = clamp((btn.bio.x + btn.bio.w + btn.settingsBtn.x) / 2 - pw / 2, btn.bio.x + btn.bio.w + 10, btn.settingsBtn.x - pw - 10);
   btn.gemPill.x = gx0; btn.gemPill.w = pw;
   rrect(gx0, 18, pw, 50, 25); ctx.fillStyle = "rgba(20,10,30,0.7)"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
   { const sc = 1 + gemPulse * 0.18; ctx.save(); ctx.translate(gx0 + 26, 43); ctx.scale(sc, sc); drawGem(0, 0, 14); ctx.restore();
@@ -13004,10 +13012,7 @@ function drawLobbyUi() {
   const plx = gx0 + pw - 26;
   if (!NO_IAP) { circle(plx, 43, 15, btn.gemPill.down ? "#4fa84d" : "#6cc56a"); ring(plx, 43, 15, INK, 2.5);
   ctx.fillStyle = INK; ctx.fillRect(plx - 7, 41, 14, 4); ctx.fillRect(plx - 2, 36, 4, 14); }
-  for (let i = -1; i <= 1; i++) {
-    const on = Math.abs(pos - i) < 0.5;
-    circle(W / 2 + i * 24, 88, 7, INK); circle(W / 2 + i * 24, 88, 4.5, on ? GOLD : hexA(PARCH, 0.5));
-  }
+  drawLobbyTabs(pos);
   if (summonReveal) drawSummonReveal(dt);
   if (ratesOpen) drawRates();
   if (cardInfo) drawCardInfo(dt);
@@ -13020,6 +13025,7 @@ function drawLobbyUi() {
 }
 
 let playMode = 0, playModeT = 0, playDrag = 0, lobbyBossK = 0, playSliderLast = 0;
+function setPlayMode(m) { if (playMode !== m) { playMode = m; playUi("ui_pick"); } }
 async function tapPlay() {
   if (playMode === 0) { if (!save.trained && !(save.tut && save.tut.run1)) startTraining(); else startRun(); fadeIn = 0.6; return; }
   if (!(await timeOk())) return;
@@ -13029,7 +13035,7 @@ async function tapPlay() {
 function drawPlaySlider() {
   const now = performance.now(), dt = Math.min(0.05, (now - (playSliderLast || now)) / 1000); playSliderLast = now;
   if (!lobbySwipe || !lobbySwipe.sliding) playModeT += (playMode - playModeT) * Math.min(1, dt * 7);
-  const b = btn.play; b.x = W / 2 - 150; b.y = H - 140; b.w = 300; b.h = 96;
+  const b = btn.play; b.x = W / 2 - 170; b.y = H - 146; b.w = 340; b.h = 98;
   const pos = clamp(playModeT - playDrag, 0, 1); lobbyBossK = pos;
   const press = b.down ? 3 : 0, wait = bossReadyIn(), pul = 0.5 + 0.5 * Math.sin(lobbyT * 4);
   if (pos > 0.01) { ctx.save(); ctx.globalAlpha = pos; ctx.shadowColor = `rgba(255,60,30,${0.5 + 0.4 * pul})`; ctx.shadowBlur = LOWFX() ? 0 : 20 + 12 * pul; rrect(b.x, b.y + press, b.w, b.h, 16); ctx.fillStyle = "#c0392b"; ctx.fill(); ctx.restore(); }
@@ -13054,18 +13060,18 @@ function drawPlaySlider() {
   bubbleGloss(b.x, b.y, b.w, b.h, press);
   ctx.restore();
   rrect(b.x, b.y + press, b.w, b.h, 24); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
-  const dy = b.y - 18;
-  rrect(W / 2 - 112, dy - 15, 224, 30, 15); ctx.fillStyle = "rgba(20,10,30,0.72)"; ctx.fill();
-  for (let i = 0; i < 2; i++) { const on = Math.abs(pos - i) < 0.5; circle(W / 2 + (i - 0.5) * 22, dy, 7, INK); circle(W / 2 + (i - 0.5) * 22, dy, 4.5, on ? (i ? "#ff6a4a" : GOLD) : hexA(PARCH, 0.5)); }
-  const ha = 0.55 + 0.35 * Math.sin(lobbyT * 3);
-  if (pos < 0.5 && !wait) {
-    const ex = W / 2 + 62, ey = dy - 26 - Math.abs(Math.sin(lobbyT * 4)) * 5;
-    circle(ex, ey, 12, INK); circle(ex, ey, 10, "#e0533f"); text("!", ex, ey + 1, 17, "#fff", { weight: 900, baseline: "middle" });
-  }
-  text(pos < 0.5 ? "Boss ›" : "‹ Play", W / 2 + (pos < 0.5 ? 66 : -66), dy + 6, 17, pos < 0.5 ? `rgba(255,150,120,${ha})` : `rgba(255,224,140,${ha})`, { weight: 800 });
+  // mode switch: two labelled halves above PLAY (tap one, or slide PLAY as before)
+  const my = b.y - 50, mw = 170, mx = W / 2 - mw;
+  btn.modeNormal.x = mx; btn.modeNormal.y = my; btn.modeBoss.x = W / 2; btn.modeBoss.y = my;
+  rrect(mx - 4, my - 4, mw * 2 + 8, 48, 24); ctx.fillStyle = "rgba(18,8,28,0.82)"; ctx.fill(); ctx.strokeStyle = "rgba(242,193,78,0.45)"; ctx.lineWidth = 2; ctx.stroke();
+  { const hx = mx + pos * mw; rrect(hx, my, mw, 40, 20); ctx.fillStyle = pos > 0.5 ? "#c0392b" : GOLD; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(); }
+  text("Campaign", mx + mw / 2, my + 21, 19, pos < 0.5 ? INK : PARCH, { weight: 900, baseline: "middle", ...(pos < 0.5 ? {} : { outline: 4 }) });
+  text("Boss Break Out", W / 2 + mw / 2, my + 21, 19, pos > 0.5 ? "#fff2d0" : "#ffb59a", { weight: 900, baseline: "middle", outline: 4 });
+  if (pos < 0.5 && !wait) { const ex = W / 2 + mw - 6, ey = my - 2 - Math.abs(Math.sin(lobbyT * 4)) * 4; circle(ex, ey, 12, INK); circle(ex, ey, 10, "#e0533f"); text("!", ex, ey + 1, 17, "#fff", { weight: 900, baseline: "middle" }); }
+  const dy = my;
   if (pos > 0.5) {
-    if (!wait && save.bossBest) text(`Best: ${save.bossBest} bosses`, W / 2, dy - 26, 18, "#ffb08a", { weight: 800, outline: 5 });
-    if (wait && bossAdAvailable()) { const a = btn.bossAd; a.w = 240; a.h = 56; a.x = W / 2 - 120; a.y = dy - 82; a.label = save.noAds ? "Play now (No Ads)" : "▶ Watch ad: play now"; a.size = 20; drawBtn(a); }
+    if (!wait && save.bossBest) text(`Best: ${save.bossBest} bosses`, W / 2, dy - 22, 18, "#ffb08a", { weight: 800, outline: 5 });
+    if (wait && bossAdAvailable()) { const a = btn.bossAd; a.w = 240; a.h = 56; a.x = W / 2 - 120; a.y = dy - 72; a.label = save.noAds ? "Play now (No Ads)" : "▶ Watch ad: play now"; a.size = 20; drawBtn(a); }
   }
 }
 const LOBBY_BOSSES = [["frostGiant", 395, 900, 1.6, 2.3, [[-0.168, -0.36], [0.168, -0.36]], 0.12], ["lichKing", 560, 860, 1.55, 4.2, [[-0.2, -0.6], [0.2, -0.6]], 0.14], ["lavaDragon", 725, 905, 1.6, 5.4, [[-0.176, -0.62], [0.176, -0.62]], 0.11], ["kingOrc", 300, 1090, 2.4, 0, [[-0.163, -0.381], [0.163, -0.381]], 0.13], ["kingSlime", 560, 1100, 2.7, 1.7, [[-0.274, -0.194], [0.274, -0.194]], 0.2], ["kingGoblin", 812, 1085, 2.3, 3.1, [[-0.188, -0.481], [0.188, -0.481]], 0.15]];
@@ -13087,46 +13093,97 @@ function drawLobbyBosses(k) {
     ctx.restore();
   }
 }
+// Lobby layout (2026-12-07 redesign): the side buttons sit in two dark trays whose size follows the screen: from just under the
+// top bar down to the candle / card pile, so nothing overlaps on 16:9 and nothing floats on 20:9. Order is the user's.
+function lobbyCols() {
+  const v = lobbyView(), dy = Math.max(0, (H - 150) / v.s - 1710);
+  const pileTop = v.oy + (1255 + dy) * v.s, candleTop = v.oy + 1075 * v.s;
+  const left = [btn.castleUp, ...(NO_IAP ? [] : [btn.getGems]), btn.daily, ...(starterAvailable() ? [btn.starter] : [])];
+  const right = [...(ON_CG ? [] : [btn.leaderboard]), btn.missions, btn.titleBook, btn.help, btn.challenge];
+  const y0 = 150, yB = Math.min(pileTop, candleTop) - 12, n = 5;
+  const step = clamp((yB - y0) / n, 118, 150), icon = clamp(step - 40, 78, 104);
+  const TW = 140;
+  const place = (list, cx) => list.forEach((b, i) => { b.w = b.h = icon; b.x = cx - icon / 2; b.y = y0 + 8 + i * step; });
+  place(left, 6 + TW / 2); place(right, W - 6 - TW / 2);
+  const extra = starterAvailable() ? 22 : 0;
+  return { left, right, step, icon, TW, y0, trayH: l => l.length * step + 4 + (l === left ? extra : 0) };
+}
+function lobbyTray(x, y, w, h) {
+  rrect(x, y, w, h, 24); ctx.fillStyle = "rgba(20,10,32,0.5)"; ctx.fill();
+  ctx.strokeStyle = "rgba(242,193,78,0.42)"; ctx.lineWidth = 2; ctx.stroke();
+  rrect(x + 4, y + 4, w - 8, 10, 5); ctx.fillStyle = "rgba(255,255,255,0.05)"; ctx.fill();
+}
+function trayLabel(s, x, y, maxW) {
+  let size = 19; ctx.font = `800 ${size}px ${FONT}`; const w = ctx.measureText(s).width; if (w > maxW) size = Math.max(14, Math.floor(size * maxW / w));
+  text(s, x, y, size, PARCH, { weight: 800, outline: 5 });
+}
+// draws an old 112 px icon function at the new size; their own labels are switched off
+function drawIconAt(b, fn) {
+  const k = b.w / 112; ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.scale(k, k); lobbyLabelOff = true;
+  try { fn({ x: -56, y: -56, w: 112, h: 112, down: b.down }); } finally { lobbyLabelOff = false; ctx.restore(); }
+}
+function drawSheetIcon(slot, b, fps = 12, grow = 1) {
+  if (!slot || !slot.ready) return; const sz = b.w * grow * (b.down ? 0.92 : 1);
+  ctx.drawImage(slot.img, (Math.floor(lobbyT * fps) % 12) * 128, 0, 128, 128, b.x + (b.w - sz) / 2, b.y + (b.h - sz) / 2, sz, sz);
+}
 function drawHomeUi() {
-  const g = ctx.createLinearGradient(0, 90, 0, 330); g.addColorStop(0, "rgba(20,10,30,0.45)"); g.addColorStop(1, "rgba(20,10,30,0)");
-  ctx.fillStyle = g; ctx.fillRect(0, 90, W, 240);
-  text("ARCANE", W / 2, 172, 78, GOLD, { font: DISPLAY, weight: 900, outline: 14 });
-  text("FUSION", W / 2, 252, 78, GOLD, { font: DISPLAY, weight: 900, outline: 14 });
-  text("~ Merge & Defend ~", W / 2, 306, 30, PARCH, { outline: 8 });
+  const g = ctx.createLinearGradient(0, 84, 0, 330); g.addColorStop(0, "rgba(20,10,30,0.4)"); g.addColorStop(1, "rgba(20,10,30,0)");
+  ctx.fillStyle = g; ctx.fillRect(0, 84, W, 246);
+  text("ARCANE", W / 2, 206, 70, GOLD, { font: DISPLAY, weight: 900, outline: 13 });
+  text("FUSION", W / 2, 278, 70, GOLD, { font: DISPLAY, weight: 900, outline: 13 });
+  text("~ Merge & Defend ~", W / 2, 324, 26, PARCH, { outline: 7 });
+  const L = lobbyCols(), lx = 6, rx = W - 6 - L.TW, ty = L.y0 - 2;
+  lobbyTray(lx, ty, L.TW, L.trayH(L.left)); lobbyTray(rx, ty, L.TW, L.trayH(L.right));
+  const lab = (b, s) => trayLabel(s, b.x + b.w / 2, b.y + b.h + 18, L.TW - 12);
+  // left: Castle, Shop, Daily, deal
+  { const cb = btn.castleUp; drawIconAt(cb, vb => { const cp = vb.down ? 0.92 : 1; ctx.save(); ctx.translate(0, 4 + Math.sin(lobbyT * 2) * 2); ctx.scale(cp * 1.05, cp * 1.05); drawCastleBtn(lobbyT); ctx.restore(); }); lab(cb, "Castle"); }
+  if (!NO_IAP) { drawSheetIcon(CART_ICON, btn.getGems); lab(btn.getGems, "Shop"); }
+  drawSheetIcon(CAL_ICON[dailyReady() ? "calendar_notify" : "calendar"], btn.daily); lab(btn.daily, "Daily");
+  if (starterAvailable()) { const b = btn.starter;
+    drawIconAt(b, vb => { if (OFFER_ICON.ready) { const sz = 112 * 1.12 * (vb.down ? 0.92 : 1); ctx.drawImage(OFFER_ICON.img, (Math.floor(lobbyT * 12) % 12) * 128, 0, 128, 128, -sz / 2, -sz / 2, sz, sz); } else drawStarterGift(vb); });
+    const sx = b.x + b.w - 44, sy = b.y + 14; rrect(sx, sy - 12, 60, 24, 12); ctx.fillStyle = "#e0533f"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
+    text(`-${curDeal().off}%`, sx + 30, sy + 1, 15, "#fff", { weight: 900, baseline: "middle" });
+    lab(b, curDeal().name); text(fmtClock(starterLeft()), b.x + b.w / 2, b.y + b.h + 40, 17, "#ffd75a", { weight: 800, outline: 5 }); }
+  // right: Leaderboard, Missions, Spellbook, Tutorial, Challenge
+  if (!ON_CG) { drawIconAt(btn.leaderboard, drawLeaderboardIcon); lab(btn.leaderboard, "Leaderboard"); }
+  drawSheetIcon(MISSION_ICON[missionsClaimable() ? "mission_notify" : "mission"], btn.missions); lab(btn.missions, "Missions");
+  drawSheetIcon(BOOK_ICON[bookHasNew() ? "spellbook_notify" : "spellbook"], btn.titleBook, 7); lab(btn.titleBook, "Spellbook");
+  drawSheetIcon(GUIDE_ICON[save.tut && save.tut.lobby ? "tutorial" : "tutorial_notify"], btn.help); lab(btn.help, "Tutorial");
+  drawIconAt(btn.challenge, drawChallengeIcon); lab(btn.challenge, "Challenge");
+  // bottom: element badges, PLAY + mode switch, stats
   const by = H - 92;
   LOBBY_BADGES.forEach((el, i) => {
     const slot = LOBBY["badge_" + el]; if (!slot.ready) return;
-    const x = i < 2 ? 54 + i * 80 : W - 54 - (3 - i) * 80, y = by + Math.sin(lobbyT * 2 + i * 1.3) * 5, s = 76;
+    const x = i < 2 ? 50 + i * 76 : W - 50 - (3 - i) * 76, y = by + Math.sin(lobbyT * 2 + i * 1.3) * 5, s = 70;
     ctx.drawImage(slot.img, (Math.floor(lobbyT * 12 + i * 3) % 12) * 128, 0, 128, 128, x - s / 2, y - s / 2, s, s);
   });
   drawPlaySlider();
-  drawIconBtn(GUIDE_ICON[save.tut && save.tut.lobby ? "tutorial" : "tutorial_notify"], btn.help, "Tutorial");
-  drawChallengeIcon(btn.challenge);
-  if (!ON_CG) drawLeaderboardIcon(btn.leaderboard);
-  const mi = MISSION_ICON[missionsClaimable() ? "mission_notify" : "mission"], mb = btn.missions, mp = mb.down ? 0.92 : 1;
-  if (mi && mi.ready) { const sz = mb.w * mp; ctx.drawImage(mi.img, (Math.floor(lobbyT * 12) % 12) * 128, 0, 128, 128, mb.x + (mb.w - sz) / 2, mb.y + (mb.h - sz) / 2, sz, sz); }
-  lobbyLabel("Missions", mb.x + mb.w / 2, mb.y + mb.h + 8, 20);
-  const bk = BOOK_ICON[bookHasNew() ? "spellbook_notify" : "spellbook"], bb = btn.titleBook, bp = bb.down ? 0.92 : 1;
-  if (bk && bk.ready) { const sz = bb.w * bp; ctx.drawImage(bk.img, (Math.floor(lobbyT * 7) % 12) * 128, 0, 128, 128, bb.x + (bb.w - sz) / 2, bb.y + (bb.h - sz) / 2, sz, sz); }
-  lobbyLabel("Spellbook", bb.x + bb.w / 2, bb.y + bb.h + 8, 20);
-  const sb = btn.getGems, sp = sb.down ? 0.92 : 1;
-  if (!NO_IAP) {
-  if (CART_ICON.ready) { const sz = sb.w * sp; ctx.drawImage(CART_ICON.img, (Math.floor(lobbyT * 12) % 12) * 128, 0, 128, 128, sb.x + (sb.w - sz) / 2, sb.y + (sb.h - sz) / 2, sz, sz); }
-  lobbyLabel("Shop", sb.x + sb.w / 2, sb.y + sb.h + 8, 20);
-  }
-  const cb = btn.castleUp, cp = cb.down ? 0.92 : 1;
-  ctx.save(); ctx.translate(cb.x + cb.w / 2, cb.y + cb.h / 2 + 4 + Math.sin(lobbyT * 2) * 2); ctx.scale(cp * 1.1, cp * 1.1); drawCastleBtn(lobbyT); ctx.restore();
-  lobbyLabel("Castle", cb.x + cb.w / 2, cb.y + cb.h + 8, 20);
-  if (starterAvailable()) drawStarterIcon(btn.starter);
-  const cal = CAL_ICON[dailyReady() ? "calendar_notify" : "calendar"], db = btn.daily, press = db.down ? 0.92 : 1;
-  if (cal && cal.ready) {
-    const sz = db.w * press, f = Math.floor(lobbyT * 12) % 12;
-    ctx.drawImage(cal.img, f * 128, 0, 128, 128, db.x + (db.w - sz) / 2, db.y + (db.h - sz) / 2, sz, sz);
-  }
-  lobbyLabel("Daily", db.x + db.w / 2, db.y + db.h + 8, 20);
   const found = RECIPE_LIST.filter(r => save.discovered[r[2]]).length;
   const stats = (save.best > 0 ? `Best: Wave ${waveLabel(save.best)}   ·   ` : "") + `${found}/${RECIPE_LIST.length} fusions found`;
-  text(stats, W / 2, H - 20, 20, PARCH, { outline: 6 });
+  ctx.font = `700 19px ${FONT}`; const sw = ctx.measureText(stats).width + 32;
+  rrect(W / 2 - sw / 2, H - 40, sw, 32, 16); ctx.fillStyle = "rgba(18,8,28,0.72)"; ctx.fill();
+  text(stats, W / 2, H - 18, 19, PARCH, { weight: 700, outline: 4 });
+}
+function drawLobbyTopBar() {
+  const g = ctx.createLinearGradient(0, -TOP, 0, 84); g.addColorStop(0, "rgba(14,6,24,0.92)"); g.addColorStop(1, "rgba(24,12,36,0.78)");
+  ctx.fillStyle = g; ctx.fillRect(0, -TOP, W, 84 + TOP);
+  ctx.fillStyle = "rgba(242,193,78,0.55)"; ctx.fillRect(0, 83, W, 2); ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(0, 85, W, 3);
+}
+function drawLobbyTabs(pos) {
+  const t = [btn.tabCards, btn.tabHome, btn.tabSummon], x0 = t[0].x, y = t[0].y, w = t[0].w, step = t[1].x - t[0].x;
+  rrect(x0 - 4, y - 3, step * 2 + w + 8, 32, 16); ctx.fillStyle = "rgba(18,8,28,0.78)"; ctx.fill(); ctx.strokeStyle = "rgba(242,193,78,0.42)"; ctx.lineWidth = 2; ctx.stroke();
+  const hx = x0 + (clamp(pos, -1, 1) + 1) * step; rrect(hx, y, w, 26, 13); ctx.fillStyle = GOLD; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+  t.forEach((b, i) => { const on = Math.abs(pos - (i - 1)) < 0.5, k = b.down ? 0.94 : 1;
+    text(b.label, b.x + b.w / 2, b.y + 14, 16 * k, on ? INK : PARCH, { weight: 900, baseline: "middle", ...(on ? {} : { outline: 4 }) }); });
+}
+function drawGearBtn(b) {
+  const press = b.down ? 2 : 0, cx = b.x + b.w / 2, cy = b.y + b.h / 2 + press;
+  rrect(b.x, b.y + press, b.w, b.h, 18); ctx.fillStyle = "rgba(20,10,30,0.72)"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+  ctx.save(); ctx.translate(cx, cy); ctx.beginPath();
+  for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 13 : 18; const a0 = a - Math.PI / 16 * 0.62, a1 = a + Math.PI / 16 * 0.62;
+    ctx.lineTo(Math.cos(a0) * r, Math.sin(a0) * r); ctx.lineTo(Math.cos(a1) * r, Math.sin(a1) * r); }
+  ctx.closePath(); ctx.fillStyle = GOLD; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
+  circle(0, 0, 6, "rgba(20,10,30,1)"); ring(0, 0, 6, INK, 2); ctx.restore();
 }
 
 const EPIC_RECIPES = RECIPE_LIST.filter(r => EL[r[2]].tier === 3);
