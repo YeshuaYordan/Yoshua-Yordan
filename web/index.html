@@ -813,7 +813,7 @@ function cachedSprite(key, w, h, fn, res = 2) {
   }
   return sp;
 }
-if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => SPR_CACHE.clear());
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => { SPR_CACHE.clear(); if (typeof BTN_CACHE !== "undefined") BTN_CACHE.clear(); });
 function drawCached(key, w, h, fn, x = 0, y = 0, s = 1, res = 2) { const sp = cachedSprite(key, w, h, fn, res); ctx.drawImage(sp.c, x - w * s / 2, y - h * s / 2, w * s, h * s); }
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -868,6 +868,8 @@ const panelText = c => { if (typeof c !== "string") return c; const m = PANEL_TE
     d.set.call(this, v); } }); }
 const lightTheme = fn => { const k = PANEL_DARK; PANEL_DARK = 0; try { return fn(); } finally { PANEL_DARK = k; } };
 const TEXT_EDGE = 6;
+const TEXT_W = new Map(); // remembered text widths (font + text), so text() doesn't measure every line every frame
+function measW(s) { const k = ctx.font + "\u0001" + s; let w = TEXT_W.get(k); if (w === undefined) { if (TEXT_W.size > 4000) TEXT_W.clear(); w = ctx.measureText(s).width; TEXT_W.set(k, w); } return w; }
 let TEXT_PAGE_OFF = 0; // x offset of the lobby page being drawn while pages slide: texts are kept on screen relative to their own page
 function text(s, x, y, size, color, opt = {}) {
   if (PANEL_DARK > 0) { if (opt.font === DISPLAY && (color === INK || color === "#6b3a22")) { color = GOLD; opt = { ...opt, outline: opt.outline || 7, outlineColor: "#140a20" }; } else color = panelText(color); }
@@ -879,8 +881,8 @@ function text(s, x, y, size, color, opt = {}) {
     const m = ctx.getTransform();
     if (Math.abs(m.b) < 1e-4 && Math.abs(m.c) < 1e-4 && m.a > 0) {
       const pad = TEXT_EDGE + (opt.outline || 0) / 2, al = ctx.textAlign;
-      let w = ctx.measureText(s).width, sw = w * m.a;
-      if (sw > W - pad * 2) { size *= (W - pad * 2) / sw; ctx.font = `${opt.weight || 600} ${size}px ${opt.font || FONT}`; w = ctx.measureText(s).width; sw = w * m.a; }
+      let w = measW(s), sw = w * m.a;
+      if (sw > W - pad * 2) { size *= (W - pad * 2) / sw; ctx.font = `${opt.weight || 600} ${size}px ${opt.font || FONT}`; w = measW(s); sw = w * m.a; }
       const left = (al === "left" || al === "start" ? x : al === "right" || al === "end" ? x - w : x - w / 2) * m.a + m.e - TEXT_PAGE_OFF, mid = left + sw / 2;
       if (mid > 0 && mid < W) { if (left < pad) x += (pad - left) / m.a; else if (left + sw > W - pad) x -= (left + sw - (W - pad)) / m.a; } // texts of another lobby page (centre off screen) are left alone
     }
@@ -1553,7 +1555,8 @@ class Card {
     ctx.restore();
   }
   drawBattle() {
-    if (!LOWFX() || this.evolveAt >= 0 || this.burnAway !== undefined || (this.ssjFlare || 0) > 0.01) return this.draw();
+    const busy = this.evolveAt >= 0 || this.burnAway !== undefined || (this.ssjFlare || 0) > 0.01;
+    if (!LOWFX() || busy) { if (!busy && LIVE_ON && this.drawLive()) return; return this.draw(); }
     const d = EL[this.element];
     if (d.art && !(CARD_ILLUS[d.art] && CARD_ILLUS[d.art].ready)) return this.draw();
     const maxed = (this.stars || 0) >= MAX_STARS, big = maxed || this.rarity >= MYTH || d.art || d.special;
@@ -1576,6 +1579,33 @@ class Card {
     ctx.scale(this.scale, this.scale);
     ctx.drawImage(sp.c, -sp.ox, -sp.oy, sp.w, sp.h);
     ctx.restore();
+  }
+  // Slow devices (battle under ~50 FPS, LIVE_ON): a big card's full animated look is drawn into its own picture every 2nd frame
+  // (every 3rd under ~25 FPS) and that picture is copied in between; kick/shake still move every frame. Fast devices draw live as before.
+  drawLive() {
+    if (this.dragging || this.scale !== 1 || (drag && drag.card === this)) return false;
+    const d = EL[this.element];
+    if (!(this.rarity >= MYTH || d.art || d.special || d.divine || d.tier === 3 || (this.stars || 0) >= MAX_STARS)) return false;
+    const P = LIVE_PAD, ox = Math.round(this.x), oy = Math.round(this.y), t = this.t;
+    const px = Math.sin(t * 60) * 6 * this.shake, py = -8 * this.kick, every = perfAvg > 40 ? 3 : 2;
+    const key = `${this.element}|${this.rarity}|${this.stars || 0}`;
+    let L = this._live;
+    if (!L || L.ox !== ox || L.oy !== oy || L.key !== key || (liveFrame + L.ph) % every === 0) {
+      const w = CARD_W + P.x * 2, h = CARD_H + P.top + P.bot;
+      const cv = (L && L.c) || document.createElement("canvas"); if (!L) { cv.width = w; cv.height = h; }
+      const g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(1, 0, 0, 1, P.x - ox, P.top - oy);
+      const main = ctx; ctx = g; try { this.draw(); } finally { ctx = main; }
+      let bb = L && L.key === key ? L.bb : null;
+      if (!bb) { // where the card's pixels really are (+18 px for moving auras), so each frame only copies that area
+        const px4 = g.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (px4[(y * w + x) * 4 + 3] > 6) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        bb = x1 < 0 ? [0, 0, w, h] : [Math.max(0, x0 - 18), Math.max(0, y0 - 18), Math.min(w, x1 + 18) - Math.max(0, x0 - 18), Math.min(h, y1 + 18) - Math.max(0, y0 - 18)];
+      }
+      L = this._live = { c: cv, ox, oy, key, bb, px, py, ph: L ? L.ph : Math.floor(Math.random() * 3) };
+    }
+    const [bx, by, bw, bh] = L.bb;
+    ctx.drawImage(L.c, bx, by, bw, bh, ox - P.x + bx + (px - L.px), oy - P.top + by + (py - L.py), bw, bh);
+    return true;
   }
   drawPowerAura(hw, hh, t, front) {
     const fl = this.ssjFlare || 0, S = 1 + fl * 0.45;
@@ -3999,6 +4029,10 @@ const MAX_PARTS = 1500;
 let PART_SOFT = 500, PART_HARD = 900;
 const liteBattle = () => LOWFX() || perfLevel >= 2;
 let perfLevel = 0, perfAvg = 16.7, perfHold = 0;
+// live card pictures (Card.drawLive): on when the battle runs under ~50 FPS, off again above ~60 FPS
+let LIVE_ON = false, liveFrame = 0;
+const LIVE_PAD = { x: 120, top: 150, bot: 110 };
+function liveTick() { liveFrame++; if (LOWFX()) LIVE_ON = false; else if (perfAvg > 20) LIVE_ON = true; else if (perfAvg < 16.5) LIVE_ON = false; }
 function perfWatch(ms) {
   if (ms > 100) return;
   perfAvg += (ms - perfAvg) * 0.05; perfHold += ms / 1000;
@@ -4024,10 +4058,12 @@ const colAt = (cols, k) => {
   return `${Math.round(a[0] + (b[0] - a[0]) * u)},${Math.round(a[1] + (b[1] - a[1]) * u)},${Math.round(a[2] + (b[2] - a[2]) * u)}`;
 };
 function leafPath(s) { ctx.beginPath(); ctx.moveTo(-s, 0); ctx.quadraticCurveTo(0, -s * 0.7, s, 0); ctx.quadraticCurveTo(0, s * 0.7, -s, 0); ctx.closePath(); }
+// particles fully outside the screen are not drawn (margin covers their size, growth and trails)
+function partOff(p) { const m = 60 + (p.size || 0) * 2 + Math.abs(p.grow || 0) * (p.kind === "ring" ? 1 : p.size || 1); return p.x < -m || p.x > W + m || p.y < -TOP - m || p.y > H + m; }
 function drawParts() {
   for (const p of parts) {
     const k = p.t / p.life, fade = 1 - k;
-    if (p.add) continue;
+    if (p.add || partOff(p)) continue;
     ctx.globalAlpha = p.a * (p.kind === "chunk" || p.kind === "leaf" || p.kind === "shard" ? Math.min(1, fade * 3) : fade);
     if (p.kind === "smoke") { circle(p.x, p.y, p.size * (1 + p.grow * k), p.col); }
     else if (p.kind === "chunk") {
@@ -4057,7 +4093,7 @@ function drawParts() {
   }
   ctx.save(); ctx.globalCompositeOperation = "source-over";
   for (const p of parts) {
-    if (!p.add) continue;
+    if (!p.add || partOff(p)) continue;
     const k = p.t / p.life, fade = 1 - k;
     if (p.kind === "glow") {
       const c = p.cols ? colAt(p.cols, k) : p.rgb, r = p.size * Math.max(0.05, 1 + p.grow * k);
@@ -9453,7 +9489,22 @@ function bubbleGloss(x, y, w, h, press = 0, R = Math.min(h / 2, 24)) {
   rrect(x + 8, y + press + 5, w - 16, Math.max(6, h * 0.34), Math.min(R * 0.7, h * 0.17)); ctx.fillStyle = "rgba(255,255,255,0.42)"; ctx.fill();
   circle(x + Math.min(16, R * 0.8), y + press + Math.min(11, h * 0.22), Math.min(3.2, h * 0.07), "rgba(255,255,255,0.9)");
 }
+// buttons are drawn once into a small picture per look (label, size, colours, pressed, disabled, panel theme) and reused
+const BTN_CACHE = new Map();
 function drawBtn(b, disabled = false) {
+  const fx = Math.round((b.x - Math.floor(b.x)) * 4) / 4, fy = Math.round((b.y - Math.floor(b.y)) * 4) / 4;
+  const key = `${b.label}|${b.w}|${b.h}|${b.fill}|${b.color}|${b.size}|${b.weight}|${b.font}|${b.outline}|${b.down ? 1 : 0}|${disabled ? 1 : 0}|${PANEL_DARK}|${fx}|${fy}`;
+  let c = BTN_CACHE.get(key);
+  if (!c) {
+    if (BTN_CACHE.size > 400) BTN_CACHE.clear();
+    c = document.createElement("canvas"); c.width = Math.ceil(b.w) + 10; c.height = Math.ceil(b.h) + 20;
+    const g = c.getContext("2d"), main = ctx, bb = { ...b, x: 4 + fx, y: 4 + fy };
+    ctx = g; try { drawBtnLive(bb, disabled); } finally { ctx = main; }
+    BTN_CACHE.set(key, c);
+  }
+  ctx.drawImage(c, Math.floor(b.x) - 4, Math.floor(b.y) - 4);
+}
+function drawBtnLive(b, disabled = false) {
   const press = b.down ? 5 : 0, R = Math.min(b.h / 2, 24);
   const base = disabled ? "#8c7f6c" : (b.fill || "#e9d3a6"), lip = shade(base, -0.3), edge = shade(base, -0.55);
   rrect(b.x + 2, b.y + 9, b.w - 4, b.h, R); ctx.fillStyle = "rgba(20,10,20,0.28)"; ctx.fill();
@@ -9884,6 +9935,7 @@ function drawWorldStatic() {
 
 }
 function drawWorld() {
+  liveTick();
   const bgName = curStage(state === "break" ? wave + 1 : wave).bg;
   if (wallFlash > 0) drawWorldStatic();
   else {
@@ -13415,18 +13467,32 @@ function drawModTags() {
     text(label, x + 32, y + 15, 16, "#d8ffd8", { align: "left", weight: 800, baseline: "middle" });
   });
 }
+const SYN_CACHE = new Map();
 function drawSynergy() {
   if (state !== "wave" && state !== "break") return;
   const ks = Object.keys(SYN); if (!ks.length) return;
   let x = 14; const y = ACTIVE_Y - CARD_H / 2 - 44, p = 0.5 + 0.5 * Math.sin(time * 4);
   for (const e of ks) {
     const sy = SYN[e], label = `${EL[e].name} x${sy.n}  +${Math.round(sy.bonus * 100)}%`;
-    ctx.font = `900 15px ${FONT}`; const w = ctx.measureText(label).width + 40;
-    ctx.save(); ctx.shadowColor = hexA(EL[e].color, 0.6 + 0.3 * p); ctx.shadowBlur = LOWFX() ? 0 : 10;
-    rrect(x, y, w, 26, 13); ctx.fillStyle = "rgba(14,8,24,0.78)"; ctx.fill(); ctx.restore();
-    rrect(x, y, w, 26, 13); ctx.strokeStyle = EL[e].color; ctx.lineWidth = 2; ctx.stroke();
-    poly(radialPoly(x + 15, y + 13, 8, EL[e].shape, 0, 1), EL[e].color, INK, 1.5);
-    text(label, x + 28, y + 14, 15, "#fff", { align: "left", weight: 900, baseline: "middle" });
+    ctx.font = `900 15px ${FONT}`; const w = Math.round(measW(label) + 40);
+    // the badge (with its glow) is drawn once per look and pulse step and reused; the glow pulses in 12 steps
+    const pq = LOWFX() ? -1 : Math.round(p * 11), key = `${label}|${pq}`;
+    let c = SYN_CACHE.get(key);
+    if (!c) {
+      if (SYN_CACHE.size > 200) SYN_CACHE.clear();
+      c = document.createElement("canvas"); c.width = w + 40; c.height = 66;
+      const g = c.getContext("2d"), main = ctx; ctx = g;
+      try {
+        ctx.translate(20, 20);
+        ctx.save(); ctx.shadowColor = hexA(EL[e].color, 0.6 + 0.3 * (pq < 0 ? 0 : pq / 11)); ctx.shadowBlur = pq < 0 ? 0 : 10;
+        rrect(0, 0, w, 26, 13); ctx.fillStyle = "rgba(14,8,24,0.78)"; ctx.fill(); ctx.restore();
+        rrect(0, 0, w, 26, 13); ctx.strokeStyle = EL[e].color; ctx.lineWidth = 2; ctx.stroke();
+        poly(radialPoly(15, 13, 8, EL[e].shape, 0, 1), EL[e].color, INK, 1.5);
+        text(label, 28, 14, 15, "#fff", { align: "left", weight: 900, baseline: "middle" });
+      } finally { ctx = main; }
+      SYN_CACHE.set(key, c);
+    }
+    ctx.drawImage(c, x - 20, y - 20);
     x += w + 8;
   }
 }
