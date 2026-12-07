@@ -42,6 +42,10 @@ const SRC = {
   stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
 };
+// Buyers: before (walking in, waiting) and after (happy with a cup). The art faces left.
+const BUYERS = ["boy", "girl", "office"];
+for (const b of BUYERS) for (const st of ["before", "after"]) SRC["buyer_" + b + "_" + st] = "assets/img/buyer_" + b + "_" + st + ".webp";
+const BUYER_H = 215;
 let loaded = 0; const total = Object.keys(SRC).length;
 for (const k in SRC) {
   const im = new Image();
@@ -165,7 +169,7 @@ function spawnCustomer() {
   customers.push({
     x: fromLeft ? -60 : W + 60, y: L.ground + 70 + Math.random() * 120,
     tx: 0, ty: 0, state: "walk", slot: -1, dir: fromLeft ? 1 : -1,
-    skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), style: (Math.random() * 3) | 0,
+    kind: pick(BUYERS), skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), style: (Math.random() * 3) | 0,
     s: 0.9 + Math.random() * 0.2, ph: Math.random() * 6, wait: 0, cup: false, mood: 0, speed: 210 + Math.random() * 60,
   });
   assignSlots();
@@ -352,7 +356,22 @@ function drawLemon(x, y, r) {
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7); ctx.stroke(); }
 }
 
-// Placeholder customer, drawn in code until the real crowd art arrives.
+// Buyer picture. dir 1 = facing right (mirror the left-facing art), -1 = facing left.
+function drawBuyer(c) {
+  const im = IMG["buyer_" + c.kind + "_" + (c.cup ? "after" : "before")];
+  if (!ok(im)) return drawKid(c);
+  const walking = c.state !== "wait";
+  const h = BUYER_H * c.s, w = h * im.naturalWidth / im.naturalHeight;
+  const bob = walking ? Math.abs(Math.sin(c.ph)) * 7 : 0;
+  const tilt = walking ? Math.sin(c.ph) * 0.045 : 0;
+  const breathe = walking ? 1 : 1 + Math.sin(time * 3 + c.ph) * 0.012;
+  ctx.fillStyle = "rgba(60,40,20,.25)"; ctx.beginPath(); ctx.ellipse(c.x, c.y, w * 0.32, 9 * c.s, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(c.x, c.y - bob); ctx.rotate(tilt * c.dir); ctx.scale(c.dir > 0 ? -1 : 1, breathe);
+  ctx.drawImage(im, -w / 2, -h, w, h);
+  ctx.restore();
+}
+
+// Placeholder customer, drawn in code (used only while a buyer picture is not loaded).
 function drawKid(c) {
   const s = 1.25 * c.s, walking = c.state !== "wait";
   const bob = walking ? Math.abs(Math.sin(c.ph)) * 5 : Math.sin(time * 3 + c.ph) * 1.5;
@@ -403,7 +422,7 @@ function drawKid(c) {
 function drawBubble(b) {
   const c = b.c, k = Math.min(1, b.t / 0.15) * (b.t > 1.4 ? Math.max(0, 1 - (b.t - 1.4) / 0.3) : 1);
   if (k <= 0) return;
-  const x = c.x + b.side * 30, y = c.y - 150 * c.s - 10;
+  const x = c.x + b.side * 30, y = c.y - BUYER_H * c.s - 14;
   ctx.save(); ctx.translate(x, y); ctx.rotate(b.rot); ctx.scale(k, k);
   ctx.font = "30px " + FONT; const w = ctx.measureText(b.text).width + 34, h = 52;
   ctx.fillStyle = "#fff"; ctx.strokeStyle = INK; ctx.lineWidth = 4;
@@ -529,7 +548,7 @@ function draw() {
 
   drawStandAndSeller();
   const people = customers.slice().sort((a, b) => a.y - b.y);
-  for (const c of people) drawKid(c);
+  for (const c of people) drawBuyer(c);
   for (const b of bubbles) drawBubble(b);
   drawHint();
   for (const s of stars) {
