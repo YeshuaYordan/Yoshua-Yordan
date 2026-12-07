@@ -44,7 +44,7 @@ const SRC = {
   stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
-  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_gamepass: "assets/img/icon_gamepass.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp",
   icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp", icon_ad: "assets/img/icon_ad.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
@@ -352,12 +352,13 @@ cv.addEventListener("pointerdown", e => {
   if (!started) { if (loaded >= total) start(); return; }
   if (welcome) { if (hit(welcome.btn, x, y)) collectWelcome(); return; }
   if (adPanel) { adTap(x, y); return; }
-  if (AD.offer && !shop && !setPanel && !world && hit(adIconBox(), x, y)) { sfx.pop(); adPanel = { t: 0 }; return; }
+  if (AD.offer && !shop && !setPanel && !world && !gpPanel && hit(adIconBox(), x, y)) { sfx.pop(); adPanel = { t: 0 }; return; }
   if (setPanel) { settingsTap(x, y); return; }
   if (shop) { shopTap(x, y); return; }
+  if (gpPanel) { gpTap(x, y); return; }
   if (hit(L.mute, x, y)) { setPress = 1; sfx.pop(); setPanel = { t: 0 }; return; }
   if (world) { worldDown(x, y); return; }
-  for (const b of BTN) if (hit(b, x, y)) { b.press = 1; if (b.k === "upgrade") openShop(); else if (b.k === "world") openWorld(); else { sfx.no(); toast = { t: 0, text: "Segera hadir!" }; } return; }
+  for (const b of BTN) if (hit(b, x, y)) { b.press = 1; if (b.k === "upgrade") openShop(); else if (b.k === "world") openWorld(); else if (b.k === "gamepass") { sfx.pop(); gpPanel = { t: 0 }; } else { sfx.no(); toast = { t: 0, text: "Segera hadir!" }; } return; }
   if (y < L.barY) tapBrew(x, y);
 });
 
@@ -800,6 +801,32 @@ function drawAdPanel() {
   text("TONTON", b.x + b.w / 2, b.y + b.h / 2 - 2 + bob, 34, "#fff", "center", INK, 6);
   ctx.restore();
 }
+// ---------- Gamepass panel: No Ads banner on top, top-up page comes later ----------
+let gpPanel = null;
+function gpTap(x, y) {
+  const p = gpPanel;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); gpPanel = null; return; }
+  if (hit(p.banner, x, y)) { p.press = 1; sfx.no(); toast = { t: 0, text: "Segera hadir!" }; }
+}
+function drawGamepass() {
+  const p = gpPanel; p.t += 1 / 60; p.press = Math.max(0, (p.press || 0) - 0.08);
+  const a = Math.min(1, p.t / 0.18), w = 650, bw = w - 40, bh = bw * 327 / 1000;
+  const h = 126 + bh + 150, x = W / 2 - w / 2, y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.icon_gamepass, "Gamepass", a);
+  // No Ads banner stretched across the panel
+  const by = y + 124, bob = Math.sin(time * 3) * 2, sq = 1 - p.press * 0.03;
+  p.banner = { x: x + 20, y: by, w: bw, h: bh };
+  const im = IMG.banner_noads;
+  if (ok(im)) { ctx.save(); ctx.translate(W / 2, by + bh / 2 + bob); ctx.scale(sq, sq); ctx.drawImage(im, -bw / 2, -bh / 2, bw, bh); ctx.restore(); }
+  // top-up area (placeholder)
+  const ty = by + bh + 14;
+  ctx.fillStyle = "#f3e6bd"; rr(x + 20, ty, w - 40, 110, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+  text("Top Up", W / 2, ty + 38, 34, INK);
+  text("Segera hadir!", W / 2, ty + 78, 24, "#7d6a52");
+  ctx.restore();
+}
 function panelFrame(x, y, w, h, icon, title, a) {
   const pop = 0.85 + 0.15 * (1 - Math.pow(1 - a, 3));
   ctx.fillStyle = "rgba(20,15,10," + 0.6 * a + ")"; ctx.fillRect(0, 0, W, H);
@@ -999,6 +1026,7 @@ function draw() {
   if (shop) drawShop();
   if (setPanel) drawSettings();
   if (world) drawWorld();
+  if (gpPanel) drawGamepass();
   if (adPanel) drawAdPanel();
   if (toast) {
     const a = Math.min(1, toast.t / 0.15, (1.8 - toast.t) / 0.3), y = L.ground - 440;
