@@ -88,7 +88,8 @@ const UPG = {
 const KEY = "indo-lemon-save";
 let save = { money: 0, earned: 0, served: 0, stand: 0, recipe: 0, speed: 0, promo: 0, t: Date.now(), hint: 0, mute: 0 };
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) Object.assign(save, s); } catch (e) {}
-function writeSave() { save.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+let noSave = false;
+function writeSave() { if (noSave) return; save.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
 
 const price = () => Math.round(BASE_PRICE * STANDS[save.stand].mult * (1 + 0.1 * save.recipe));
 const brewTime = () => Math.max(0.6, 3 * Math.pow(0.92, save.speed));
@@ -705,10 +706,18 @@ function settingsTap(x, y) {
   const p = setPanel;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); setPanel = null; return; }
   if (hit(p.sound, x, y)) { save.mute = save.mute ? 0 : 1; writeSave(); sfx.pop(); }
+  if (hit(p.reset, x, y)) {
+    if (p.ask > 0) { // second tap: wipe progress (keep the sound setting) and restart
+      const mute = save.mute; noSave = true;
+      try { localStorage.setItem(KEY, JSON.stringify({ mute })); } catch (e) {}
+      location.reload();
+    } else { p.ask = 3; sfx.no(); }
+  }
 }
 function drawSettings() {
   const p = setPanel; p.t += 1 / 60;
-  const a = Math.min(1, p.t / 0.18), w = 600, h = 280, x = W / 2 - w / 2, y = H / 2 - h / 2 - 60;
+  if (p.ask > 0) p.ask -= 1 / 60;
+  const a = Math.min(1, p.t / 0.18), w = 600, h = 424, x = W / 2 - w / 2, y = H / 2 - h / 2 - 60;
   p.box = { x, y, w, h };
   ctx.save();
   p.close = panelFrame(x, y, w, h, IMG.icon_settings, "Pengaturan", a);
@@ -728,6 +737,19 @@ function drawSettings() {
   const b = { x: rx + rw - 196, y: ry + 22, w: 184, h: 80 }; p.sound = b;
   drawBtnArt(save.mute ? "red" : "green", b.x, b.y, b.w, b.h);
   text(save.mute ? "MATI" : "NYALA", b.x + b.w / 2, b.y + b.h / 2 - 2, 32, "#fff", "center", INK, 6);
+  // reset progress row (two taps: RESET, then YAKIN? within 3 s)
+  const qy = ry + rh + 20, ask = p.ask > 0;
+  ctx.fillStyle = "#f3e6bd"; rr(rx, qy, rw, rh, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+  ctx.fillStyle = "#fff7d6"; rr(rx + 12, qy + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+  const cx = rx + 62, cy = qy + 62; // circular arrow icon
+  ctx.lineWidth = 9; ctx.strokeStyle = "#e8483f"; ctx.beginPath(); ctx.arc(cx, cy, 26, -0.5, Math.PI * 1.5); ctx.stroke();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.moveTo(cx + 8, cy - 40); ctx.lineTo(cx + 30, cy - 24); ctx.lineTo(cx + 6, cy - 12); ctx.closePath(); ctx.fill();
+  text("Ulang Dari Awal", rx + 128, qy + 42, 30, INK, "left");
+  text(ask ? "Ketuk lagi untuk hapus!" : "Hapus semua progres", rx + 128, qy + 84, 21, ask ? "#e8483f" : "#7d6a52", "left");
+  const rb = { x: rx + rw - 196, y: qy + 22, w: 184, h: 80 }; p.reset = rb;
+  const sh = ask ? Math.sin(p.t * 40) * 3 * Math.min(1, p.ask) : 0;
+  drawBtnArt("red", rb.x + sh, rb.y, rb.w, rb.h);
+  text(ask ? "YAKIN?" : "RESET", rb.x + rb.w / 2 + sh, rb.y + rb.h / 2 - 2, 32, "#fff", "center", INK, 6);
   ctx.restore();
 }
 
