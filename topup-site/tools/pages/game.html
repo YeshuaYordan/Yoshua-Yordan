@@ -96,8 +96,9 @@ NX.page(async (cfg) => {
       const r = await window.NX_API.checkNickname(game.slug, st.f);
       st.checked = true; st.nick = r.found ? r.nickname : null;
       acc.innerHTML = r.found
-        ? `<div class="note ok">${I.check.replace('#fff', '#22C55E')}<span>${esc(t('acc.found'))} <b>${esc(r.nickname)}</b>. ${esc(t('acc.sure'))}</span></div>`
+        ? `<div class="note ok">${I.check.replace('#fff', '#22C55E')}<span>${esc(t('acc.found'))} <b id="nickB">${esc(r.nickname)}</b>. ${esc(t('acc.sure'))}</span></div>`
         : `<div class="note bad">${esc(t('acc.none'))}</div>`;
+      if (r.found) NX.mark(document.getElementById('nickB'), 'box', { color: '#22C55E', padding: 3 });
     } catch (e) { acc.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
     b.disabled = false; b.textContent = t('check');
     update();
@@ -169,6 +170,8 @@ NX.page(async (cfg) => {
       <div class="ln"><span>${esc(t('sum.fee'))}</span><span>${st.method ? rp(fee) : '—'}</span></div>
       <div class="ln tot"><span>${esc(t('sum.total'))}</span><span>${rp(total)}</span></div>`;
     document.getElementById('mTotal').textContent = rp(total);
+    // Mark the total once product and payment are chosen (animate only the first time).
+    if (st.pkg && st.method) { NX.mark(document.querySelector('#sum .tot > :last-child'), 'underline', { strokeWidth: 3, animate: !st.marked }); st.marked = true; }
   }
   update();
   document.getElementById('mbar').hidden = false;

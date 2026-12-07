@@ -373,7 +373,14 @@
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   }
+  // Hand-drawn mark (Rough Notation) on something important. Returns the annotation or null.
+  function mark(el, type = 'underline', o = {}) {
+    if (!el || !window.RoughNotation) return null;
+    const a = window.RoughNotation.annotate(el, { type, color: '#A78BFA', strokeWidth: 2, padding: 4, iterations: 1, animationDuration: 700, ...o, animate: !reduce && o.animate !== false });
+    a.show();
+    return a;
+  }
   function scrollTop() { if (lenis) lenis.scrollTo(0, { immediate: true }); else scrollTo(0, 0); }
 
-  window.NX = { t, lang, applyI18n, esc, rp, qs, fmtDate, I, logo, gameArt, gameCard, badge, history, toast, modal, closeModal, page, observeIn, scrollTop, get cfg() { return CFG; } };
+  window.NX = { t, lang, applyI18n, esc, rp, qs, fmtDate, I, logo, gameArt, gameCard, badge, history, toast, modal, closeModal, page, mark, reduce, observeIn, scrollTop, get cfg() { return CFG; } };
 })();

@@ -270,3 +270,7 @@ html.lenis, html.lenis body { height: auto; }
 .hv-card:nth-child(3) { z-index: 2; }
 .hv-card .art { height: 100%; }
 @media (max-width: 899px) { .hv-card { width: auto; height: 86%; } }
+/* Lottie feature icons */
+.feat .ico.lot { width: 56px; height: 56px; }
+.feat .ico.lot > svg { width: 100% !important; height: 100% !important; }
+.feat .ico.lot > svg:first-child:not(:last-child) { display: none; }

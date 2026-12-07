@@ -62,16 +62,43 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/rough-notation@0.5.1/lib/rough-notation.iife.js"></script>
 <script src="catalog.js"></script>
 <script src="api.js"></script>
 <script src="app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.134.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vanta@0.5.24/dist/vanta.net.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_light.min.js"></script>
 <script>
 NX.page(async (cfg) => {
   const { t, I, esc } = NX;
   const tick = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>';
   document.getElementById('trust').innerHTML = ['trust.1', 'trust.2', 'trust.3'].map((k) => `<span>${tick}${esc(t(k))}</span>`).join('');
-  document.getElementById('feats').innerHTML = [['bolt', 'why.1'], ['shield', 'why.2'], ['tap', 'why.3'], ['chat', 'why.4']]
-    .map(([ic, k]) => `<div class="card feat" data-in><div class="ico">${I[ic]}</div><h3>${esc(t(k))}</h3><p>${esc(t(k + 'p'))}</p></div>`).join('');
+  const FEATS = [['bolt', 'why.1', 'fast'], ['shield', 'why.2', 'secure'], ['tap', 'why.3', 'easy'], ['chat', 'why.4', 'support']];
+  document.getElementById('feats').innerHTML = FEATS
+    .map(([ic, k, lot]) => `<div class="card feat" data-in><div class="ico lot" data-lottie="${lot}">${I[ic]}</div><h3>${esc(t(k))}</h3><p>${esc(t(k + 'p'))}</p></div>`).join('');
+
+  // Lottie: slow looping line animation per feature, only while it is on screen. Static icon if motion is reduced.
+  if (window.lottie && !NX.reduce) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { const a = e.target._anim; if (a) e.isIntersecting ? a.play() : a.pause(); }));
+    document.querySelectorAll('[data-lottie]').forEach((box) => {
+      const a = window.lottie.loadAnimation({ container: box, renderer: 'svg', loop: true, autoplay: false, path: `assets/lottie/${box.dataset.lottie}.json` });
+      a.setSpeed(0.5);
+      // Lottie appends its own svg; drop the static fallback icon once it is ready.
+      a.addEventListener('DOMLoaded', () => { if (box.children.length > 1) box.firstElementChild.remove(); box._anim = a; io.observe(box); });
+    });
+  }
+
+  // Vanta NET behind the hero (off when motion is reduced).
+  if (window.VANTA && window.THREE && !NX.reduce) {
+    try {
+      window.VANTA.NET({ el: document.querySelector('.hero'), THREE: window.THREE, mouseControls: true, touchControls: false, gyroControls: false,
+        scale: 1, scaleMobile: 1, color: 0x6d4fd6, backgroundColor: 0x101116, points: 9, maxDistance: 21, spacing: 18, showDots: true });
+    } catch (e) { /* WebGL not available: keep the plain gradient */ }
+  }
+
+  // Rough Notation: underline the key word of the promise once the headline has appeared.
+  setTimeout(() => { const w = document.querySelectorAll('.hero h1 .w'); NX.mark(w.length ? w[w.length - 1] : document.querySelector('.hero h1'), 'underline', { strokeWidth: 3, padding: 2 }); }, NX.reduce ? 0 : 1100);
   document.getElementById('popular').innerHTML = cfg.games.slice(0, 8).map(NX.gameCard).join('');
   const rings = [140, 110, 80].map((r, i) => {
     const pts = [...Array(6)].map((_, k) => { const a = Math.PI / 3 * k - Math.PI / 2; return `${200 + r * Math.cos(a)},${160 + r * Math.sin(a)}`; }).join(' ');

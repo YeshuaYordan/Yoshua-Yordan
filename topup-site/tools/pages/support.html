@@ -16,7 +16,7 @@
   <div class="two" style="margin-top:20px">
     <div style="display:grid;gap:20px">
       <section class="panel faq" data-in><h2 style="font-size:18px" data-i18n="faq.h">Frequently asked questions</h2><div id="faq"></div></section>
-      <section class="panel" data-in><h2 style="font-size:18px;margin-bottom:8px" data-i18n="pa.h">Payment assistance</h2><p class="text2" data-i18n="pa.p"></p></section>
+      <section class="panel" data-in><h2 style="font-size:18px;margin-bottom:8px" data-i18n="pa.h">Payment assistance</h2><p class="text2" id="paP" data-i18n="pa.p"></p></section>
       <section class="panel" data-in><h2 style="font-size:18px;margin-bottom:8px" data-i18n="rf.h">Refund information</h2><p class="text2" data-i18n="rf.p"></p>
         <a class="btn btn-ghost" style="margin-top:16px" href="legal.html?p=refund" data-i18n="refund">Refund Policy</a></section>
     </div>
@@ -40,6 +40,7 @@
 NX.page(async () => {
   const { t, esc } = NX;
   document.getElementById('faq').innerHTML = [1, 2, 3, 4, 5].map((i) => `<details><summary>${esc(t('faq.q' + i))}</summary><p>${esc(t('faq.a' + i))}</p></details>`).join('');
+  setTimeout(() => NX.mark(document.getElementById('paP'), 'bracket', { brackets: ['left'], strokeWidth: 3, padding: 8 }), 600);
   const cat = document.getElementById('c-cat');
   cat.innerHTML = `<option value="">${esc(t('cs.choose'))}</option>` + ['order', 'payment', 'refund', 'account', 'other'].map((c) => `<option value="${c}">${esc(t('cat.' + c))}</option>`).join('');
   const pre = NX.qs('order'); if (pre) { document.getElementById('c-order').value = pre; cat.value = 'order'; }

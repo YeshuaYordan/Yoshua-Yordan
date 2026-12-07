@@ -32,7 +32,7 @@ NX.page(async () => {
     const note = { success: 'ok', failed: 'bad', expired: 'bad', pending: 'warn', processing: 'info', refunded: 'info' }[s];
     root.innerHTML = `<section class="panel">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-        <div><span class="small muted">${esc(t('o.number'))}</span><div style="font-weight:800;font-size:18px;letter-spacing:.02em">${esc(o.id)}</div></div>${NX.badge(o.status)}</div>
+        <div><span class="small muted">${esc(t('o.number'))}</span><div style="font-weight:800;font-size:18px;letter-spacing:.02em"><span id="oNum">${esc(o.id)}</span></div></div>${NX.badge(o.status)}</div>
       <div class="track" aria-hidden="true">
         ${[['t.pay', 0], ['t.proc', 1], ['t.done', 2]].map(([k, i]) => `<div class="t-step ${cls(i)}"><div class="bar"><i></i></div>${esc(t(k))}</div>`).join('')}
       </div>
@@ -56,6 +56,7 @@ NX.page(async () => {
       </div>
       <p class="hint" style="margin-top:12px">${esc(t('o.save'))}</p>
     </section>`;
+    NX.mark(document.getElementById('oNum'), 'box', { animate: first, padding: 5 });
     if (first && window.Motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) window.Motion.animate(root.firstElementChild, { opacity: [0, 1], y: [12, 0] }, { duration: 0.3 });
     first = false;
     clearTimeout(timer);
