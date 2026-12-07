@@ -65,17 +65,17 @@ const PERSON = 340; // full height of the seller and every buyer, in game units
 // sx = seller centre x, aw = awning bottom, ct = counter top.
 const STANDS = [
   { name: "Gerobak Kayu",    w: 500, sx: 0.46, aw: 0.40, ct: 0.665, cost: 0,        mult: 1 },
-  { name: "Gerobak Daun",    w: 530, sx: 0.46, aw: 0.42, ct: 0.655, cost: 150e3,    mult: 2.5 },
-  { name: "Gerobak Besar",   w: 640, sx: 0.60, aw: 0.40, ct: 0.655, cost: 900e3,    mult: 6 },
-  { name: "Kafe Mungil",     w: 600, sx: 0.43, aw: 0.40, ct: 0.720, cost: 5e6,      mult: 15 },
-  { name: "Kafe Lemon",      w: 680, sx: 0.47, aw: 0.47, ct: 0.745, cost: 30e6,     mult: 40 },
-  { name: "Kafe Bunga",      w: 710, sx: 0.46, aw: 0.44, ct: 0.735, cost: 180e6,    mult: 100 },
+  { name: "Gerobak Daun",    w: 530, sx: 0.46, aw: 0.42, ct: 0.655, cost: 500e3,    mult: 2 },
+  { name: "Gerobak Besar",   w: 640, sx: 0.60, aw: 0.40, ct: 0.655, cost: 5e6,      mult: 4 },
+  { name: "Kafe Mungil",     w: 600, sx: 0.43, aw: 0.40, ct: 0.720, cost: 50e6,     mult: 8 },
+  { name: "Kafe Lemon",      w: 680, sx: 0.47, aw: 0.47, ct: 0.745, cost: 500e6,    mult: 16 },
+  { name: "Kafe Bunga",      w: 710, sx: 0.46, aw: 0.44, ct: 0.735, cost: 5e9,      mult: 32 },
 ];
-const BASE_PRICE = 2000;
+const BASE_PRICE = 1000;
 const UPG = {
-  recipe: { base: 10e3, grow: 1.5 },
-  speed:  { base: 15e3, grow: 1.55, max: 25 },
-  promo:  { base: 12e3, grow: 1.5,  max: 25 },
+  recipe: { base: 5e3,  grow: 1.6 },
+  speed:  { base: 8e3,  grow: 1.7,  max: 25 },
+  promo:  { base: 6e3,  grow: 1.65, max: 25 },
 };
 
 // ---------- save ----------
@@ -84,9 +84,9 @@ let save = { money: 0, earned: 0, served: 0, stand: 0, recipe: 0, speed: 0, prom
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) Object.assign(save, s); } catch (e) {}
 function writeSave() { save.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
 
-const price = () => Math.round(BASE_PRICE * STANDS[save.stand].mult * (1 + 0.2 * save.recipe));
-const brewTime = () => Math.max(0.5, 2.5 * Math.pow(0.88, save.speed));
-const spawnTime = () => Math.max(0.5, 3.5 * Math.pow(0.88, save.promo));
+const price = () => Math.round(BASE_PRICE * STANDS[save.stand].mult * (1 + 0.1 * save.recipe));
+const brewTime = () => Math.max(0.6, 3 * Math.pow(0.92, save.speed));
+const spawnTime = () => Math.max(0.6, 5 * Math.pow(0.92, save.promo));
 const maxQueue = () => 5 + 2 * save.stand;
 const perMin = () => 60 * price() / Math.max(brewTime(), spawnTime());
 const upCost = k => k === "stand" ? (STANDS[save.stand + 1] || {}).cost : Math.round(UPG[k].base * Math.pow(UPG[k].grow, save[k]));
@@ -305,7 +305,7 @@ cv.addEventListener("pointerdown", e => {
 
 function tapBrew(x, y) {
   if (!brew) { sfx.pop(); return; }
-  brew.t += brewTime() * 0.2;
+  brew.t += brewTime() * 0.1;
   sfx.tap(); shake = 0.6;
   for (let i = 0; i < 5; i++) stars.push({ x, y, vx: (Math.random() - 0.5) * 300, vy: -150 - Math.random() * 250, t: 0, life: 0.6, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f"]), sz: 7 + Math.random() * 6, drop: true });
   if (!save.hint) { save.hint = 1; writeSave(); }
