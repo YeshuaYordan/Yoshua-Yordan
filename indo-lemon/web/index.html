@@ -315,7 +315,7 @@ function update(dt) {
 let BTN = [];
 function buildButtons() {
   const n = 4, gap = 10, pad = 14, bw = (W - pad * 2 - gap * (n - 1)) / n, bh = 124, y = L.barY + 14;
-  const keys = ["stand", "recipe", "speed", "promo"];
+  const keys = ["upgrade", "soon1", "soon2", "soon3"]; // the other 3 get their own use later
   BTN = keys.map((k, i) => ({ k, x: pad + i * (bw + gap), y, w: bw, h: bh, press: 0 }));
   L.mute = { x: W - 74, y: SAFE_T + 18, w: 56, h: 56 };
 }
@@ -329,7 +329,7 @@ cv.addEventListener("pointerdown", e => {
   if (welcome) { if (hit(welcome.btn, x, y)) collectWelcome(); return; }
   if (hit(L.mute, x, y)) { save.mute = save.mute ? 0 : 1; writeSave(); return; }
   if (shop) { shopTap(x, y); return; }
-  for (const b of BTN) if (hit(b, x, y)) { if (b.k === "stand") { b.press = 1; openShop(); } else buy(b); return; }
+  for (const b of BTN) if (hit(b, x, y)) { b.press = 1; if (b.k === "upgrade") openShop(); else { sfx.no(); toast = { t: 0, text: "Segera hadir!" }; } return; }
   if (y < L.barY) tapBrew(x, y);
 });
 
@@ -341,20 +341,20 @@ function tapBrew(x, y) {
   if (!save.hint) { save.hint = 1; writeSave(); }
 }
 
-function buy(b) {
-  b.press = 1;
-  if (isMax(b.k)) { sfx.no(); return; }
-  const cost = upCost(b.k);
-  if (save.money < cost) { sfx.no(); toast = { t: 0, text: "Uang kurang!" }; return; }
+function buy(k) {
+  if (isMax(k)) { sfx.no(); return false; }
+  const cost = upCost(k);
+  if (save.money < cost) { sfx.no(); return false; }
   save.money -= cost;
-  if (b.k === "stand") {
+  if (k === "stand") {
     save.stand++; standPop = 1; sfx.big(); shake = 1;
     const r = standRect();
     for (let i = 0; i < 40; i++) stars.push({ x: r.x + Math.random() * r.w, y: r.y + Math.random() * r.h * 0.7, vx: (Math.random() - 0.5) * 500, vy: -200 - Math.random() * 400, t: 0, life: 1.2, r: 0, vr: (Math.random() - 0.5) * 10, col: pick(["#ffe14d", "#ffffff", "#8fd14f", "#ff9a3c"]), sz: 8 + Math.random() * 10 });
     toast = { t: 0, text: STANDS[save.stand].name + "!" };
     layout(); assignSlots();
-  } else { save[b.k]++; sfx.buy(); }
+  } else { save[k]++; sfx.buy(); }
   writeSave();
+  return true;
 }
 
 function start() {
@@ -545,22 +545,32 @@ function drawIcon(k, x, y) {
   }
 }
 
-const LABEL = { stand: "Toko", recipe: "Resep", speed: "Cepat", promo: "Promosi" };
+const UP_KEYS = ["stand", "recipe", "speed", "promo"];
+const anyBuyable = () => UP_KEYS.some(k => !isMax(k) && save.money >= upCost(k));
 function drawBar() {
   ctx.fillStyle = "#3b2412"; ctx.fillRect(0, L.barY, W, L.barH);
   ctx.fillStyle = "#8fd14f"; ctx.fillRect(0, L.barY, W, 6);
   for (const b of BTN) {
     b.press = Math.max(0, b.press - 0.08);
-    const max = isMax(b.k), cost = upCost(b.k), can = !max && save.money >= cost;
-    const dy = b.press * 4;
+    const up = b.k === "upgrade", dy = b.press * 4;
     ctx.fillStyle = "#1e120a"; rr(b.x, b.y + 6, b.w, b.h, 18); ctx.fill();
-    ctx.fillStyle = max ? "#9a8f80" : can ? "#ffd523" : "#e9dfc6"; rr(b.x, b.y + dy, b.w, b.h, 18); ctx.fill();
+    ctx.fillStyle = up ? "#ffd523" : "#6b4a2c"; rr(b.x, b.y + dy, b.w, b.h, 18); ctx.fill();
     ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
-    if (can) { ctx.fillStyle = "rgba(255,255,255," + (0.25 + 0.2 * Math.sin(time * 5)) + ")"; rr(b.x + 6, b.y + dy + 6, b.w - 12, 14, 7); ctx.fill(); }
-    const lv = b.k === "stand" ? save.stand + 1 : save[b.k] + 1;
-    text(LABEL[b.k] + " " + lv, b.x + b.w / 2, b.y + dy + 22, 22, INK);
-    drawIcon(b.k, b.x + b.w / 2, b.y + dy + 62);
-    text(max ? "MAX" : rp(cost), b.x + b.w / 2, b.y + dy + 104, 22, can ? "#fff" : "#7d6a52", "center", INK, can ? 5 : 0);
+    if (up) {
+      ctx.fillStyle = "rgba(255,255,255,.3)"; rr(b.x + 6, b.y + dy + 6, b.w - 12, 14, 7); ctx.fill();
+      const im = IMG.icon_toko;
+      if (ok(im)) { const h = 70, w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, b.x + b.w / 2 - w / 2, b.y + dy + 12, w, h); }
+      text("Upgrade", b.x + b.w / 2, b.y + dy + 102, 24, "#fff", "center", INK, 6);
+      if (anyBuyable()) { // "!" badge when something can be bought
+        const bx = b.x + b.w - 10, by = b.y + dy + 8, sc = 1 + 0.12 * Math.sin(time * 6);
+        ctx.save(); ctx.translate(bx, by); ctx.scale(sc, sc);
+        ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.lineWidth = 3.5; ctx.stroke();
+        text("!", 0, 1, 24, "#fff"); ctx.restore();
+      }
+    } else {
+      text("?", b.x + b.w / 2, b.y + dy + 56, 48, "#a8845e");
+      text("Segera", b.x + b.w / 2, b.y + dy + 102, 22, "#c9a77e");
+    }
   }
 }
 
@@ -639,83 +649,76 @@ function draw() {
   if (welcome) drawWelcome();
 }
 
-// ---------- Toko panel (stand upgrades) ----------
+// ---------- Upgrade panel (stand, recipe, speed, promo) ----------
 let shop = null;
-function openShop() { sfx.pop(); shop = { t: 0 }; }
+const UP_INFO = {
+  stand: { name: "Toko", desc: () => isMax("stand") ? "Toko terbaik!" : "Jadi " + STANDS[save.stand + 1].name + " (harga x2)" },
+  recipe: { name: "Resep", desc: () => "Harga per gelas +10%" },
+  speed: { name: "Kecepatan", desc: () => "Bikin lemonade 8% lebih cepat" },
+  promo: { name: "Promosi", desc: () => "Pembeli datang 8% lebih sering" },
+};
+function openShop() { sfx.pop(); shop = { t: 0, rows: [], shake: {} }; }
 function shopTap(x, y) {
   const s = shop;
-  if (s.close && (hit(s.close, x, y) || !hit(s.box, x, y))) { sfx.pop(); shop = null; return; }
-  if (s.buy && hit(s.buy, x, y)) {
-    if (isMax("stand")) return;
-    const b = BTN.find(b => b.k === "stand"), before = save.stand;
-    buy(b);
-    if (save.stand > before) shop = null; else s.shakeT = 0.4;
+  if (hit(s.close, x, y) || !hit(s.box, x, y)) { sfx.pop(); shop = null; return; }
+  for (const r of s.rows) if (hit(r.btn, x, y)) {
+    if (isMax(r.k)) return;
+    if (buy(r.k)) { r.flash = 1; if (r.k === "stand") shop = null; }
+    else s.shake[r.k] = 0.4;
+    return;
   }
 }
 function drawShop() {
-  const s = shop; s.t += 1 / 60; s.shakeT = Math.max(0, (s.shakeT || 0) - 1 / 60);
-  const k = Math.min(1, s.t / 0.18), pop = 0.85 + 0.15 * (1 - Math.pow(1 - k, 3));
-  ctx.fillStyle = "rgba(20,15,10," + 0.6 * k + ")"; ctx.fillRect(0, 0, W, H);
-  const w = 620, h = 660, x = W / 2 - w / 2, y = Math.max(SAFE_T + 90, H / 2 - h / 2 - 40);
+  const s = shop; s.t += 1 / 60;
+  for (const k in s.shake) s.shake[k] = Math.max(0, s.shake[k] - 1 / 60);
+  const a = Math.min(1, s.t / 0.18), pop = 0.85 + 0.15 * (1 - Math.pow(1 - a, 3));
+  ctx.fillStyle = "rgba(20,15,10," + 0.6 * a + ")"; ctx.fillRect(0, 0, W, H);
+  const rowH = 124, w = 650, h = 132 + UP_KEYS.length * (rowH + 12) + 12, x = W / 2 - w / 2;
+  const y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
   s.box = { x, y, w, h };
   ctx.save(); ctx.translate(W / 2, y + h / 2); ctx.scale(pop, pop); ctx.translate(-W / 2, -(y + h / 2));
   ctx.fillStyle = "#1e120a"; rr(x, y + 8, w, h, 32); ctx.fill();
   ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 32); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
-  // header band
+  // header
   ctx.fillStyle = "#ffd523"; rr(x + 14, y + 14, w - 28, 96, 22); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
   const ic = IMG.icon_toko;
-  if (ok(ic)) { const ih = 120, iw = ih * ic.naturalWidth / ic.naturalHeight; ctx.drawImage(ic, x + 30, y + 2, iw, ih); }
-  text("Upgrade Toko", x + 190, y + 62, 46, "#fff", "left", INK, 9);
+  if (ok(ic)) { const ih = 118, iw = ih * ic.naturalWidth / ic.naturalHeight; ctx.drawImage(ic, x + 28, y + 2, iw, ih); }
+  text("Upgrade", x + 186, y + 62, 50, "#fff", "left", INK, 9);
   // close
   const c = { x: x + w - 58, y: y - 18, w: 64, h: 64 }; s.close = c;
   ctx.fillStyle = "#1e120a"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 36, 30, 0, 7); ctx.fill();
-  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 32, 30, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 32, 30, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
   ctx.strokeStyle = "#fff"; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.beginPath();
   ctx.moveTo(c.x + 21, c.y + 21); ctx.lineTo(c.x + 43, c.y + 43); ctx.moveTo(c.x + 43, c.y + 21); ctx.lineTo(c.x + 21, c.y + 43); ctx.stroke(); ctx.lineCap = "butt";
-  const cur = save.stand, max = isMax("stand"), nxt = max ? cur : cur + 1;
-  const stand = (i, cx, by, hh, dim) => {
-    const im = IMG["stand" + (i + 1)]; if (!ok(im)) return;
-    const ww = hh * im.naturalWidth / im.naturalHeight, f = Math.min(1, 230 / ww), H2 = hh * f, W2 = ww * f;
-    ctx.globalAlpha = dim ? 0.85 : 1; ctx.drawImage(im, cx - W2 / 2, by - H2, W2, H2); ctx.globalAlpha = 1;
-  };
-  // stands: current -> next
-  const rowB = y + 390;
-  ctx.fillStyle = "#f3e6bd"; rr(x + 24, y + 130, w - 48, 316, 24); ctx.fill();
-  if (max) {
-    stand(cur, W / 2, rowB, 230);
-    text(STANDS[cur].name, W / 2, rowB + 28, 30, INK);
-  } else {
-    stand(cur, x + 150, rowB, 160, true);
-    stand(nxt, x + w - 165, rowB, 225);
-    // arrow
-    const ax = W / 2 - 8, ay = rowB - 90, bob = Math.sin(time * 5) * 5;
-    ctx.fillStyle = "#8fd14f"; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath();
-    ctx.moveTo(ax - 30 + bob, ay - 14); ctx.lineTo(ax + bob, ay - 14); ctx.lineTo(ax + bob, ay - 34); ctx.lineTo(ax + 36 + bob, ay); ctx.lineTo(ax + bob, ay + 34); ctx.lineTo(ax + bob, ay + 14); ctx.lineTo(ax - 30 + bob, ay + 14); ctx.closePath(); ctx.fill(); ctx.stroke();
-    fitText(STANDS[cur].name, x + 150, rowB + 28, 24, 220, "#7d6a52");
-    fitText(STANDS[nxt].name, x + w - 165, rowB + 28, 30, 250, INK);
-  }
-  // level dots
-  const n = STANDS.length, dx = 44, d0 = W / 2 - (n - 1) * dx / 2;
-  for (let i = 0; i < n; i++) {
-    ctx.fillStyle = i <= cur ? "#ffd523" : i === nxt ? "#c9ef9a" : "#e2d5b0";
-    ctx.beginPath(); ctx.arc(d0 + i * dx, y + 478, 13, 0, 7); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
-  }
-  // price per cup
-  if (max) text("Toko sudah maksimal!", W / 2, y + 528, 32, "#3ab36c", "center", INK, 0);
-  else {
-    const p0 = price(), p1 = p0 * STANDS[nxt].mult / STANDS[cur].mult;
-    pillText(rp(p0) + "  \u2192  " + rp(p1), "/gelas", W / 2, y + 528, w - 80, "#d9720f");
-  }
-  // buy button
-  s.buy = null;
-  if (!max) {
-    const cost = upCost("stand"), can = save.money >= cost, sh = s.shakeT > 0 ? Math.sin(s.shakeT * 60) * 8 : 0;
-    const b = { x: W / 2 - 200 + sh, y: y + 562, w: 400, h: 78 }; s.buy = b;
-    ctx.fillStyle = "#1e120a"; rr(b.x, b.y + 6, b.w, b.h, 22); ctx.fill();
-    ctx.fillStyle = can ? "#3ab36c" : "#b9ad93"; rr(b.x, b.y, b.w, b.h, 22); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
-    if (can) { ctx.fillStyle = "rgba(255,255,255," + (0.2 + 0.15 * Math.sin(time * 5)) + ")"; rr(b.x + 8, b.y + 8, b.w - 16, 16, 8); ctx.fill(); }
-    fitText("Beli  " + rp(cost), W / 2 + sh, b.y + b.h / 2, 38, b.w - 40, "#fff", "center", INK, 8);
-  }
+  // rows
+  s.rows = s.rows.length ? s.rows : UP_KEYS.map(k => ({ k, flash: 0 }));
+  s.rows.forEach((r, i) => {
+    const ry = y + 126 + i * (rowH + 12), rx = x + 20, rw = w - 40;
+    r.flash = Math.max(0, r.flash - 1 / 30);
+    const max = isMax(r.k), cost = upCost(r.k), can = !max && save.money >= cost;
+    ctx.fillStyle = r.flash > 0 ? "#fff3a0" : "#f3e6bd"; rr(rx, ry, rw, rowH, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+    // icon tile
+    ctx.fillStyle = "#fff7d6"; rr(rx + 12, ry + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+    if (r.k === "stand") {
+      const im = IMG["stand" + (Math.min(STANDS.length - 1, save.stand + (max ? 0 : 1)) + 1)];
+      if (ok(im)) { const f = Math.min(84 / im.naturalWidth, 84 / im.naturalHeight); ctx.drawImage(im, rx + 62 - im.naturalWidth * f / 2, ry + 62 - im.naturalHeight * f / 2, im.naturalWidth * f, im.naturalHeight * f); }
+    } else drawIcon(r.k, rx + 62, ry + 62);
+    // name, level, effect
+    const lv = r.k === "stand" ? save.stand + 1 : save[r.k];
+    text(UP_INFO[r.k].name, rx + 128, ry + 36, 32, INK, "left");
+    ctx.font = "32px " + FONT; const nw = ctx.measureText(UP_INFO[r.k].name).width;
+    ctx.fillStyle = "#3ab36c"; rr(rx + 138 + nw, ry + 20, 70, 32, 16); ctx.fill();
+    text("Lv " + lv, rx + 173 + nw, ry + 37, 20, "#fff");
+    fitText(UP_INFO[r.k].desc(), rx + 128, ry + 84, 21, rw - 128 - 200, "#7d6a52", "left");
+    // buy button
+    const sh = s.shake[r.k] > 0 ? Math.sin(s.shake[r.k] * 60) * 6 : 0;
+    const b = { x: rx + rw - 182 + sh, y: ry + 24, w: 168, h: 76 }; r.btn = b;
+    ctx.fillStyle = "#1e120a"; rr(b.x, b.y + 5, b.w, b.h, 20); ctx.fill();
+    ctx.fillStyle = max ? "#9a8f80" : can ? "#3ab36c" : "#c9bc9f"; rr(b.x, b.y, b.w, b.h, 20); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    if (can) { ctx.fillStyle = "rgba(255,255,255," + (0.2 + 0.15 * Math.sin(time * 5)) + ")"; rr(b.x + 7, b.y + 7, b.w - 14, 13, 7); ctx.fill(); }
+    if (max) text("MAX", b.x + b.w / 2, b.y + b.h / 2, 30, "#fff", "center", INK, 6);
+    else fitText(rp(cost), b.x + b.w / 2, b.y + b.h / 2 + 2, 28, b.w - 22, can ? "#fff" : "#7d6a52", "center", INK, can ? 6 : 0);
+  });
   ctx.restore();
 }
 
