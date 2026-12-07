@@ -44,7 +44,7 @@ const SRC = {
   stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
-  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp",
   icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp", icon_ad: "assets/img/icon_ad.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
@@ -212,7 +212,7 @@ function feverTap(x, y) {
   fever.v = Math.min(FEVER.taps, fever.v + 1); fever.idle = 0;
   if (fever.v >= FEVER.taps) {
     fever.on = FEVER.time; fever.flash = 1; sfx.big(); shake = 1.2;
-    toast = { t: 0, text: "SUPER CEPAT!" };
+    if (!ok(IMG.super_cepat)) toast = { t: 0, text: "SUPER CEPAT!" };
     for (let i = 0; i < 24; i++) stars.push({ x: Math.random() * W, y: SAFE_T + 20, vx: (Math.random() - 0.5) * 200, vy: 80 + Math.random() * 260, t: 0, life: 1.1, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f", "#ff9f1c"]), sz: 9 + Math.random() * 8 });
   }
 }
@@ -546,6 +546,17 @@ function drawBubble(b) {
 }
 
 const HUD = { moneyX: 120, moneyY: 120 };
+// "Super Cepat!" logo (the user's art) under the HUD while fever is on: pops in, bobs, fades out at the end
+function drawFeverLogo() {
+  const im = IMG.super_cepat;
+  if (!fever.on || !ok(im)) return;
+  const el = FEVER.time - fever.on, pop = el < 0.35 ? 1 + 0.25 * Math.sin(el / 0.35 * Math.PI) * (1 - el / 0.35) : 1;
+  const s = Math.min(1, el / 0.15) * pop, h = 230 * s, w = h * im.naturalWidth / im.naturalHeight;
+  const t = performance.now() / 1000, cy = SAFE_T + 250 + 115 + Math.sin(t * 6) * 6;
+  ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, fever.on / 0.4));
+  ctx.translate(W / 2, cy); ctx.rotate(Math.sin(t * 4) * 0.04);
+  ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+}
 function drawFever() {
   const x = 8, y = SAFE_T + 6, w = W - 16, h = 28, on = fever.on > 0;
   const k = on ? fever.on / FEVER.time : fever.v / FEVER.taps;
@@ -1071,6 +1082,7 @@ function draw() {
   drawHud();
   drawFever();
   drawAdIcon();
+  drawFeverLogo();
   drawBar();
   if (shop) drawShop();
   if (setPanel) drawSettings();
