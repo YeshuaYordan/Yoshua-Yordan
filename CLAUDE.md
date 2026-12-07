@@ -108,6 +108,11 @@ The game is live and in active development (the old "wait for go" rule no longer
   - Fast start on every web build (`WEB_LAZY` = not the Android app): epic animations and Myth medals (`SPRITES`, tier 3 / `_medal`), Myth/Legend/Divine art (`CARD_ILLUS`) and every sound except `ui_*`, `summon_*` and `lobby_loop` (`EARLY_AUDIO`) wait in `LAZY` until `startLazy()` (first `startRun`, or opening the Cards page); `lazyImg` takes them out of the loading count; when the late images finish, `rebuildCaches()` drops any placeholder pictures; `lazyAudio()` fetches and decodes the late sounds. Measured: 8.9 MB before PLAY (was 28.5 MB; CrazyGames wants under 50 MB, under 20 MB for its mobile homepage), the other ~19.5 MB arrives in the background after PLAY.
 - Publishing is on hold: the user wants to polish the game first. Release checklist for later: build 1.1.0 (code 3) and test a real purchase with a Play license tester; create the products above in Play Console; optional AdMob; store listing, privacy policy, data safety, content rating; closed test if the account needs it.
 
+## Session handover (2026-12-07)
+- State: version 1.1.0 code 10 is uploaded to the Play closed test (lobby redesign + slow-start guard + FPS passes 1/2); the user confirmed on their phone that code 10 works (slow start -> one auto reload -> 120 FPS). Play Store updates for testers can take hours.
+- Preview artifact at version 387. Release copies: `play-release/v1.1.0-code10/` (.aab sent, .apk built but not sent).
+- Next ideas for this game: profile on a real phone (chrome://inspect) for battle FPS, pre-rendered Myth hit explosions; the user paused here to start a second game.
+
 ## Session handover (2026-11-23)
 - Everything below is committed and pushed on `claude/game-project-mzv2uw`; the preview artifact is at version 301.
 - How the user works: they test on the web preview and with friends on itch.io (tester zip `play-release/ArcaneFusion-tester-web.zip`, rebuilt with `cd web && zip -qr ../play-release/ArcaneFusion-tester-web.zip index.html assets sprites -x "*.DS_Store"`; itch: HTML project, "played in browser", viewport 720x1280, fullscreen button). The user sends sprite zips (sheet .webp + json + README, frames left-to-right, `columns` per row) for new bosses.
