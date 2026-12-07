@@ -209,7 +209,7 @@ function earn(n, x, y) {
 function finishBrew() {
   const c = brew.c; brew = null;
   c.state = "leave"; c.cup = true; c.mood = 1;
-  c.dir = c.x < L.cx ? -1 : 1; c.tx = c.dir < 0 ? -80 : W + 80;
+  c.dir = Math.random() < 0.5 ? -1 : 1; c.tx = c.dir < 0 ? -80 : W + 80;
   const r = standRect(), st = STANDS[save.stand];
   earn(price(), r.x + r.w * st.sx, r.y + r.h * st.ct - 10);
   save.served++;
