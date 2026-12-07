@@ -63,6 +63,7 @@ canvas {
 // ---- Self-healing assets: a picture that fails to load is retried (growing waits), a watchdog reloads any that are still
 // missing or broken, and cached drawings are rebuilt when the app comes back from the background (phones can wipe them) ----
 const ALL_IMGS = [], CACHE_REDO = [];
+const DIAG_RS = []; let diagCanv = 0; { const ce0 = document.createElement.bind(document); document.createElement = function (t, ...r) { if (String(t).toLowerCase() === "canvas") diagCanv++; return ce0(t, ...r); }; } // TEMP DIAGNOSTIC
 (() => { const NI = window.Image;
   function RImage(w, h) { const img = w === undefined ? new NI() : new NI(w, h); img.__tries = 0; ALL_IMGS.push(new WeakRef(img)); img.addEventListener("error", () => retryImg(img)); return img; }
   RImage.prototype = NI.prototype; window.Image = RImage; })();
@@ -10632,6 +10633,7 @@ function buildVignette() {
 }
 const safeProbe = Object.assign(document.createElement("div"), { style: "position:fixed;left:0;top:0;width:1px;visibility:hidden;pointer-events:none;height:max(var(--safe-top, 0px), env(safe-area-inset-top, 0px))" });
 document.body.appendChild(safeProbe);
+{ const qt = parseFloat(new URLSearchParams(location.search).get("top")); if (qt > 0) document.documentElement.style.setProperty("--safe-top", qt + "px"); }
 const safeTop = () => safeProbe.getBoundingClientRect().height || 0;
 window.setSafeTop = px => { document.documentElement.style.setProperty("--safe-top", Math.max(0, px || 0) + "px"); applyLayout(); };
 function applyLayout() {
@@ -10647,7 +10649,7 @@ function applyLayout() {
   SELL_RECT.y = 1206 + E; SELL_HIT.y = SELL_RECT.y - 14;
   btn.reroll.y = 1100 + E;
   btn.castSpell.y = btn.cancelSpell.y = FRONT_Y + 8;
-  canvas.height = H + TOP;
+  canvas.height = H + TOP; if (true) { DIAG_RS.push(`rs ${(performance.now() / 1000).toFixed(1)}s c${diagCanv} t${TOP}`); if (DIAG_RS.length > 4) DIAG_RS.shift(); }
   buildPaving(); buildVignette();
   for (const r in rows) rows[r].forEach((c, i) => { if (c) { const p = slotPos(r, i); c.setHome(p.x, p.y, true); } });
 }
@@ -13822,9 +13824,8 @@ function frame(now) {
     text(`${f} FPS`, fx + 54, fy + 19, 20, col, { weight: 900, baseline: "middle" });
     text(diagLine, W - 8, fy + 56, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
     if (DPROF.show) DPROF.show.forEach((l, i) => text(l, W - 8, fy + 100 + i * 22, 14, "#ffff80", { align: "right", weight: 800, outline: 4 }));
-    text(`js ${diagJs.toFixed(1)} ms (max ${diagMaxShow.toFixed(0)}) | frame ${(1000 / Math.max(1, fpsAvg)).toFixed(1)} ms | sky ${((lobbyT / 2) % 20).toFixed(1)} | ${state} | perf ${perfLevel} | low ${settings.lite ? 1 : 0} | reset ${diagResets}`, W - 8, fy + 78, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
+    text(`js ${diagJs.toFixed(1)} ms (max ${diagMaxShow.toFixed(0)}) | frame ${(1000 / Math.max(1, fpsAvg)).toFixed(1)} ms | sky ${((lobbyT / 2) % 20).toFixed(1)} | ${state} | perf ${perfLevel} | low ${settings.lite ? 1 : 0} | ${DIAG_RS.join(" ")}`, W - 8, fy + 78, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
   } else fpsLast = 0;
-  if (state === "title" && diagJs > 25) { diagSlowT += dt; if (diagSlowT > 3 && now - diagResetAt > 20000 && diagResets < 3) { diagResets++; diagResetAt = now; diagSlowT = 0; canvas.height = H + TOP + 2; canvas.height = H + TOP; diagJs = 0; } } else diagSlowT = 0;
   { const js = performance.now() - diagS0; diagJs += (js - diagJs) * 0.05; diagMax = Math.max(diagMax, js); if (diagAt === now) { diagMaxShow = diagMax; diagMax = 0; } }
   requestAnimationFrame(frame);
 }

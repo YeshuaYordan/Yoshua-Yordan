@@ -12,7 +12,7 @@ android {
         minSdk 24
         targetSdk 36
         versionCode 9
-        versionName '1.1.0-diag4'
+        versionName '1.1.0-diag5'
     }
     signingConfigs {
         upload {

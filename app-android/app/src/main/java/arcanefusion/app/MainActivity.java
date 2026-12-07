@@ -63,13 +63,21 @@ public class MainActivity extends Activity {
             int top = 0;
             if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) top = insets.getDisplayCutout().getSafeInsetTop();
             safeTop = top / getResources().getDisplayMetrics().density;
-            sendSafeTop();
+            sendSafeTop(); startGame();
             return v.onApplyWindowInsets(insets);
         });
         setContentView(web);
         hideBars();
-        if (state != null) web.restoreState(state);
-        else web.loadUrl("https://appassets.androidplatform.net/assets/game/index.html");
+        // load the game only once the camera cutout size is known (or after 600 ms), and pass it in the address, so the game sizes
+        // its canvas once at the start instead of resizing it later, after hundreds of cached pictures exist
+        if (state != null) { web.restoreState(state); loaded = true; }
+        else web.postDelayed(this::startGame, 600);
+    }
+    private boolean loaded = false;
+    private void startGame() {
+        if (loaded || isFinishing()) return;
+        loaded = true;
+        web.loadUrl("https://appassets.androidplatform.net/assets/game/index.html?top=" + safeTop);
     }
 
     private void hideBars() {
