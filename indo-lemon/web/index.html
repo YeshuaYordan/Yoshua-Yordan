@@ -138,7 +138,7 @@ const rpFull = n => "Rp " + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d
 let AC = null;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); loadSounds(); } catch (e) {} } if (AC && AC.state === "suspended") AC.resume(); }
 // recorded sounds (assets/audio/<name>.mp3); the synth below is the fallback until they load
-const SND_NAMES = ["coin", "tap", "pop", "buy", "big", "no", "pour", "serve", "angry", "welcome"];
+const SND_NAMES = ["coin", "tap", "pop", "buy", "big", "no", "pour", "serve", "angry", "welcome", "fever", "bonus", "transfer", "unlock", "travel", "map", "toggle"];
 const SND = {}, SND_LAST = {};
 function loadSounds() {
   SND_NAMES.forEach(n => {
@@ -181,6 +181,14 @@ sfx.pour = () => play("pour", 0.45, 0.5);
 sfx.serve = () => play("serve", 0.7);
 sfx.angry = () => play("angry", 0.8);
 sfx.welcome = () => { if (!play("welcome", 0.9)) synth.big(); };
+// feature sounds (2026-12-07); the older sounds are the fallback until they load
+sfx.fever = () => { if (!play("fever", 0.9)) sfx.big(); };       // Super Cepat starts
+sfx.bonus = () => { if (!play("bonus", 0.8)) sfx.pop(); };       // ad bonus icon appears
+sfx.transfer = () => { if (!play("transfer", 0.9)) sfx.big(); }; // KIRIM
+sfx.unlock = () => { if (!play("unlock", 0.9)) sfx.big(); };     // new city bought
+sfx.travel = () => { if (!play("travel", 0.8)) sfx.big(); };     // switch city
+sfx.map = () => { if (!play("map", 0.8)) sfx.pop(); };           // open Dunia
+sfx.toggle = () => { if (!play("toggle", 0.9)) sfx.tap(); };     // switches and choices
 
 // ---------- layout ----------
 let L = {};
@@ -231,7 +239,7 @@ function feverTap(x, y) {
   if (fever.on) return;
   fever.v = Math.min(FEVER.taps, fever.v + 1); fever.idle = 0;
   if (fever.v >= FEVER.taps) {
-    fever.on = FEVER.time; fever.flash = 1; sfx.big(); shake = 1.2;
+    fever.on = FEVER.time; fever.flash = 1; sfx.fever(); shake = 1.2;
     if (!ok(IMG.super_cepat)) toast = { t: 0, text: "SUPER CEPAT!" };
     for (let i = 0; i < 24; i++) stars.push({ x: Math.random() * W, y: SAFE_T + 20, vx: (Math.random() - 0.5) * 200, vy: 80 + Math.random() * 260, t: 0, life: 1.1, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f", "#ff9f1c"]), sz: 9 + Math.random() * 8 });
   }
@@ -666,7 +674,7 @@ function switchCity(key) {
 }
 let world = null;
 const NODE_GAP = 300;
-function openWorld() { sfx.pop(); world = { t: 0, scroll: 0, drag: null, v: 0, msg: null }; }
+function openWorld() { sfx.map(); world = { t: 0, scroll: 0, drag: null, v: 0, msg: null }; }
 function worldBox() { const x = 24, y = SAFE_T + 70, w = W - 48, h = L.barY - 16 - y; return { x, y, w, h, map: { x: x + 14, y: y + 124, w: w - 28, h: h - 138 } }; }
 function mapH() { return 260 + (CITIES.length - 1) * NODE_GAP + 200; }
 function nodePos(i, m, scroll) { // i = 0 at the bottom
@@ -697,12 +705,12 @@ cv.addEventListener("pointerup", e => {
     const p = nodePos(i, m, sc);
     if (world && Math.hypot(x - p.x, y - p.y) < 90) {
       if (c.key === save.city) { sfx.pop(); world.msg = { t: 0, text: "Kamu sedang di " + c.name + "!" }; }
-      else if (cityOpen(c)) { sfx.big(); world = null; switchCity(c.key); }
+      else if (cityOpen(c)) { sfx.travel(); world = null; switchCity(c.key); }
       else if (c.open && CITY_CFG[c.key] && CITY_CFG[c.key].unlock) {
         const cost = CITY_CFG[c.key].unlock;
         if (save.money < cost) { sfx.no(); world.msg = { t: 0, text: "Butuh " + rp(cost) + " untuk buka!" }; }
         else if (world.ask === c.key) { // second tap: buy it
-          save.money -= cost; save.unlocked.push(c.key); sfx.big(); world = null; switchCity(c.key);
+          save.money -= cost; save.unlocked.push(c.key); sfx.unlock(); world = null; switchCity(c.key);
           toast = { t: 0, text: c.name + " terbuka!" };
         } else { sfx.pop(); world.ask = c.key; world.msg = { t: 0, text: "Ketuk lagi untuk buka (" + rp(cost) + ")" }; }
       }
@@ -825,7 +833,7 @@ function updateAd(dt) {
   }
   // count real time (not the capped frame dt, so slow phones are not slower), skip gaps over 1 s (app in background)
   const now = performance.now(), real = AD.last ? Math.min(1, (now - AD.last) / 1000) : 0; AD.last = now;
-  if (!AD.offer && !adPanel) { AD.playT += real; save.adT = AD.playT; if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; save.adT = AD.every; sfx.pop(); } }
+  if (!AD.offer && !adPanel) { AD.playT += real; save.adT = AD.playT; if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; save.adT = AD.every; sfx.bonus(); } }
 }
 function showRewardedAd(done) { // real ad SDK hook later; web: short placeholder screen
   if (window.nativeShowRewardedAd) { window.nativeShowRewardedAd().then(ok => ok ? giveAd() : closeAd()); adPanel.play = 9999; return; }
@@ -965,14 +973,14 @@ function openTransfer() {
 function tfTap(x, y) {
   const p = tfPanel;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); tfPanel = null; return; }
-  for (const r of p.rows || []) if (hit(r.r, x, y)) { sfx.tap(); p.to = r.key; return; }
-  for (const c of p.chips || []) if (hit(c.r, x, y)) { sfx.tap(); p.pct = c.i; return; }
+  for (const r of p.rows || []) if (hit(r.r, x, y)) { sfx.toggle(); p.to = r.key; return; }
+  for (const c of p.chips || []) if (hit(c.r, x, y)) { sfx.toggle(); p.pct = c.i; return; }
   if (p.send && hit(p.send, x, y)) {
     const amt = Math.floor(save.money * TRANSFER_PCTS[p.pct]);
     if (!p.to || amt <= 0) { sfx.no(); p.shake = 1; return; }
     const got = Math.floor(amt * transferRate(p.to)), d = save.cities[p.to] = save.cities[p.to] || {};
     save.money -= amt; d.money = (d.money || 0) + got; moneyPulse = 1;
-    sfx.big(); p.press = 1; toast = { t: 0, text: "Terkirim +" + rp(got) + "!" };
+    sfx.transfer(); p.press = 1; toast = { t: 0, text: "Terkirim +" + rp(got) + "!" };
     writeSave();
   }
 }
@@ -1077,7 +1085,7 @@ function panelFrame(x, y, w, h, icon, title, a) {
 function settingsTap(x, y) {
   const p = setPanel;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); setPanel = null; return; }
-  if (hit(p.sound, x, y)) { save.mute = save.mute ? 0 : 1; writeSave(); sfx.pop(); }
+  if (hit(p.sound, x, y)) { save.mute = save.mute ? 0 : 1; writeSave(); sfx.toggle(); }
   if (hit(p.reset, x, y)) {
     if (p.ask > 0) { // second tap: wipe progress (keep the sound setting) and restart
       const mute = save.mute; noSave = true;
