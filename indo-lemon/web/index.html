@@ -342,7 +342,11 @@ cv.addEventListener("pointerdown", e => {
 });
 
 function tapBrew(x, y) {
-  if (!brew) { sfx.pop(); return; }
+  if (!brew) { // no one to serve: tapping calls the next buyer sooner (about 3 taps = 1 buyer)
+    spawnT -= spawnTime() * 0.35; sfx.tap(); shake = 0.3;
+    for (let i = 0; i < 4; i++) stars.push({ x, y, vx: (Math.random() - 0.5) * 260, vy: -120 - Math.random() * 200, t: 0, life: 0.5, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f"]), sz: 6 + Math.random() * 5, drop: true });
+    return;
+  }
   brew.t += brewTime() * 0.1;
   sfx.tap(); shake = 0.6;
   for (let i = 0; i < 5; i++) stars.push({ x, y, vx: (Math.random() - 0.5) * 300, vy: -150 - Math.random() * 250, t: 0, life: 0.6, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f"]), sz: 7 + Math.random() * 6, drop: true });
