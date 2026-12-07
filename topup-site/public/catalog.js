@@ -5,7 +5,7 @@
   const C = {
     games: [
       {
-        slug: 'mlbb', name: 'Mobile Legends: Bang Bang', category: 'MOBA', currency: 'Diamonds', region: 'Indonesia',
+        slug: 'mlbb', img: 'assets/games/mlbb.webp', name: 'Mobile Legends: Bang Bang', category: 'MOBA', currency: 'Diamonds', region: 'Indonesia',
         desc: { en: '5v5 mobile MOBA. Diamonds buy heroes, skins and passes.', id: 'MOBA 5v5 di HP. Diamond untuk beli hero, skin dan pass.' },
         nick: true, colors: ['#2563eb', '#8b5cf6'], glyph: 'ML',
         fields: [
@@ -15,21 +15,21 @@
         hint: { en: 'Open your profile in the game. The numbers under your name look like 12345678 (1234): the number in brackets is the Zone ID.', id: 'Buka profil di game. Angka di bawah nama contohnya 12345678 (1234): angka dalam kurung adalah Zone ID.' },
       },
       {
-        slug: 'ff', name: 'Free Fire', category: 'Battle Royale', currency: 'Diamonds', region: 'Indonesia',
+        slug: 'ff', img: 'assets/games/ff.webp', name: 'Free Fire', category: 'Battle Royale', currency: 'Diamonds', region: 'Indonesia',
         desc: { en: 'Fast 10-minute battle royale. Diamonds buy characters, pets and bundles.', id: 'Battle royale cepat 10 menit. Diamond untuk karakter, pet dan bundle.' },
         nick: true, colors: ['#ea580c', '#8b5cf6'], glyph: 'FF',
         fields: [{ key: 'userId', label: 'Player ID', kind: 'digits', min: 6, max: 12, ph: '123456789' }],
         hint: { en: 'Tap your avatar in the top-left corner of the lobby to see your Player ID.', id: 'Ketuk avatar di pojok kiri atas lobby untuk melihat Player ID.' },
       },
       {
-        slug: 'pubgm', name: 'PUBG Mobile', category: 'Battle Royale', currency: 'UC', region: 'Global',
+        slug: 'pubgm', img: 'assets/games/pubgm.webp', name: 'PUBG Mobile', category: 'Battle Royale', currency: 'UC', region: 'Global',
         desc: { en: 'Battle royale on mobile. UC buys Royale Pass, outfits and crates.', id: 'Battle royale di HP. UC untuk Royale Pass, outfit dan crate.' },
         nick: true, colors: ['#ca8a04', '#6d28d9'], glyph: 'PM',
         fields: [{ key: 'userId', label: 'Character ID', kind: 'digits', min: 6, max: 12, ph: '5123456789' }],
         hint: { en: 'Your Character ID is on your profile page, under your name.', id: 'Character ID ada di halaman profil, di bawah nama.' },
       },
       {
-        slug: 'genshin', name: 'Genshin Impact', category: 'RPG', currency: 'Genesis Crystals', region: 'Global',
+        slug: 'genshin', img: 'assets/games/genshin.webp', name: 'Genshin Impact', category: 'RPG', currency: 'Genesis Crystals', region: 'Global',
         desc: { en: 'Open-world action RPG. Genesis Crystals convert to Primogems and outfits.', id: 'RPG aksi dunia terbuka. Genesis Crystal bisa ditukar Primogem dan outfit.' },
         nick: false, colors: ['#0891b2', '#7c3aed'], glyph: 'GI',
         fields: [

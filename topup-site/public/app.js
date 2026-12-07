@@ -194,11 +194,12 @@
   };
 
   function logo(size = 30) {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="nxg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A78BFA"/><stop offset="1" stop-color="#6D28D9"/></linearGradient></defs><path d="M16 1.5 28.6 8.75v14.5L16 30.5 3.4 23.25V8.75Z" fill="url(#nxg)"/><path d="M11 22V10l10 12V10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    return `<img src="assets/brand/nexora-mark.webp" width="${size}" height="${size}" alt="" style="border-radius:${Math.round(size / 4)}px">`;
   }
 
   // Abstract art tile per game (no licensed artwork yet).
   function gameArt(g, label = true) {
+    if (g.img) return `<div class="art"><img src="${esc(g.img)}" alt="${esc(g.name)}" width="480" height="480" loading="lazy" decoding="async"></div>`;
     let s = [...g.slug].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647 || 1;
     const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
     const [c1, c2] = g.colors; const id = 'a' + g.slug;
@@ -316,7 +317,7 @@
     const f = document.createElement('footer'); f.className = 'ftr';
     const soc = [['Instagram', '<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.5"/>'], ['TikTok', '<path d="M14 4v10.5a3.5 3.5 0 1 1-3-3.46M14 4c.5 2.5 2 4 5 4"/>'], ['X', '<path d="M5 5l14 14M19 5 5 19"/>'], ['Discord', '<path d="M6 7c4-2 8-2 12 0l1.5 9c-2 1.5-4 2-4 2l-1-2h-5l-1 2s-2-.5-4-2L6 7Z"/>']];
     f.innerHTML = `<div class="wrap"><div class="ftr-grid">
-      <div><a class="brand" href="index.html">${logo(28)}<span>Nexora</span></a><p class="about">${esc(t('f.about'))}</p>
+      <div><a href="index.html" aria-label="Nexora home"><img src="assets/brand/nexora-logo.webp" width="112" height="112" alt="Nexora Game Top-Up Store" style="border-radius:50%" loading="lazy"></a><p class="about">${esc(t('f.about'))}</p>
         <div class="socials">${soc.map(([n, p]) => `<a href="#" aria-label="${n} (placeholder)" onclick="return false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg></a>`).join('')}</div></div>
       <div><h4>${esc(t('f.popular'))}</h4><ul>${(games || []).slice(0, 4).map((g) => `<li><a href="game.html?g=${encodeURIComponent(g.slug)}">${esc(g.name)}</a></li>`).join('')}</ul></div>
       <div><h4>${esc(t('f.support'))}</h4><ul><li><a href="support.html">${esc(t('nav.help'))}</a></li><li><a href="support.html#track">${esc(t('f.track'))}</a></li><li><a href="support.html#contact">${esc(t('f.contact'))}</a></li><li><a href="account.html">${esc(t('f.orders'))}</a></li></ul></div>
