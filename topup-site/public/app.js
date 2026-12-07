@@ -19,7 +19,7 @@
       'f.about': 'Nexora is a digital game store for game currencies and in-game items.',
       'f.popular': 'Popular games', 'f.support': 'Support', 'f.legal': 'Legal', 'f.track': 'Track an order', 'f.contact': 'Contact support',
       'f.faq': 'FAQ', 'f.orders': 'My Orders', terms: 'Terms of Service', privacy: 'Privacy Policy', refund: 'Refund Policy',
-      'f.contactInfo': 'Contact', 'f.ph': 'Contact details and social links are placeholders.',
+      'f.contactInfo': 'Contact', 'f.ph': 'Social media links are placeholders.',
       'f.rights': '© 2026 Nexora. Game names and trademarks belong to their owners.',
       'hero.h': 'Your Game. Your Power.', 'hero.p': 'Top up your favorite games with a smooth, secure, and simple experience.',
       'hero.explore': 'Explore Games', 'hero.promos': 'View Promotions',
@@ -95,7 +95,7 @@
       'f.about': 'Nexora adalah toko game digital untuk mata uang game dan item dalam game.',
       'f.popular': 'Game populer', 'f.support': 'Bantuan', 'f.legal': 'Legal', 'f.track': 'Lacak pesanan', 'f.contact': 'Hubungi bantuan',
       'f.faq': 'FAQ', 'f.orders': 'Pesanan Saya', terms: 'Syarat Layanan', privacy: 'Kebijakan Privasi', refund: 'Kebijakan Refund',
-      'f.contactInfo': 'Kontak', 'f.ph': 'Detail kontak dan media sosial masih placeholder.',
+      'f.contactInfo': 'Kontak', 'f.ph': 'Link media sosial masih placeholder.',
       'f.rights': '© 2026 Nexora. Nama game dan merek dagang milik pemiliknya masing-masing.',
       'hero.h': 'Game Kamu. Kekuatan Kamu.', 'hero.p': 'Top up game favoritmu dengan pengalaman yang lancar, aman, dan simpel.',
       'hero.explore': 'Jelajahi Game', 'hero.promos': 'Lihat Promo',
@@ -321,7 +321,7 @@
       <div><h4>${esc(t('f.popular'))}</h4><ul>${(games || []).slice(0, 4).map((g) => `<li><a href="game.html?g=${encodeURIComponent(g.slug)}">${esc(g.name)}</a></li>`).join('')}</ul></div>
       <div><h4>${esc(t('f.support'))}</h4><ul><li><a href="support.html">${esc(t('nav.help'))}</a></li><li><a href="support.html#track">${esc(t('f.track'))}</a></li><li><a href="support.html#contact">${esc(t('f.contact'))}</a></li><li><a href="account.html">${esc(t('f.orders'))}</a></li></ul></div>
       <div><h4>${esc(t('f.legal'))}</h4><ul><li><a href="legal.html?p=terms">${esc(t('terms'))}</a></li><li><a href="legal.html?p=privacy">${esc(t('privacy'))}</a></li><li><a href="legal.html?p=refund">${esc(t('refund'))}</a></li></ul>
-        <h4 style="margin-top:20px">${esc(t('f.contactInfo'))}</h4><ul><li><span>support@nexora.example</span></li><li><span>WhatsApp +62 800 0000 0000</span></li></ul></div>
+        <h4 style="margin-top:20px">${esc(t('f.contactInfo'))}</h4><ul><li><a href="https://wa.me/6287862879496" target="_blank" rel="noopener">WhatsApp 0878-6287-9496</a></li><li><a href="mailto:joshdevs.support@gmail.com" style="overflow-wrap:anywhere">joshdevs.support@gmail.com</a></li></ul></div>
     </div><div class="ftr-bottom"><span>${esc(t('f.rights'))}</span><span>${esc(t('f.ph'))}</span></div></div>`;
     document.body.appendChild(f);
   }

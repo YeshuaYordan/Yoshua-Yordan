@@ -43,7 +43,7 @@ Demo test IDs: any number works. User IDs ending in **404** say "not found". Use
 - `public/app.js`: English/Indonesian text, header, footer, game art, toasts, modals, order history on this device, animation (Lenis smooth scroll, GSAP word reveal on headings, Motion fade-in). Animation is off when the device asks for reduced motion.
 - `public/catalog.js`: games, their player fields and demo packages (used by the server and the preview).
 - `public/api.js` talks to the server. `public/api-mock.js` is a browser-only fake API used only for the preview link.
-- Placeholders to replace before launch: game artwork (no licensed images yet), contact details, social links, sign-in (no accounts yet), legal texts (templates), demo prices.
+- Placeholders to replace before launch: game artwork (no licensed images yet), social links, sign-in (no accounts yet), legal texts (templates), demo prices.
 
 ## Files
 
