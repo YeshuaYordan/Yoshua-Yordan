@@ -167,7 +167,7 @@ function layout() {
   const depth = (1 - st.ct) * sh;
   let rowOff = Math.max(70, BUYER_H - depth + 10);
   let ground = barY + 30 - 52 - rowOff;
-  ground = Math.max(ground, sh + SAFE_T + 195); // keep the stand's sign below the money board
+  ground = Math.max(ground, sh + SAFE_T + 212); // keep the stand's sign below the money board
   // background: bottom of the picture on the bottom of the screen; the stand never floats above the pavement
   const bgY = H - bh, pavement = bgY + BG.pavement * s;
   if (ground < pavement + 8) { ground = pavement + 8; rowOff = Math.max(60, Math.min(rowOff, barY + 30 - 52 - ground)); }
@@ -383,6 +383,22 @@ function text(s, x, y, size, fill, align = "center", stroke = "#3b2412", sw = 0)
   ctx.fillStyle = fill; ctx.fillText(s, x, y);
 }
 const INK = "#3b2412";
+// text that shrinks to fit maxW
+function fitText(s, x, y, size, maxW, fill, align, stroke, sw) {
+  ctx.font = size + "px " + FONT; const tw = ctx.measureText(s).width;
+  text(s, x, y, tw > maxW ? Math.floor(size * maxW / tw) : size, fill, align, stroke, sw);
+}
+// value + small muted unit, centred together inside a pill
+function pillText(val, unit, cx, cy, maxW, fill) {
+  let a = 26, b = 19;
+  ctx.font = a + "px " + FONT; let w1 = ctx.measureText(val).width;
+  ctx.font = b + "px " + FONT; let w2 = ctx.measureText(unit).width;
+  const gap = 6, tw = w1 + gap + w2, f = tw > maxW ? maxW / tw : 1;
+  a = Math.floor(a * f); b = Math.floor(b * f); w1 *= f; w2 *= f;
+  const x0 = cx - (w1 + gap * f + w2) / 2;
+  text(val, x0, cy, a, fill, "left");
+  text(unit, x0 + w1 + gap * f, cy + 2, b, "#a8784a", "left");
+}
 
 function drawCoin(x, y, r) {
   if (ok(IMG.coin)) { ctx.drawImage(IMG.coin, x - r * 1.04, y - r * 1.04, r * 2.08, r * 2.08); return; }
@@ -483,24 +499,25 @@ function drawBubble(b) {
 
 const HUD = { moneyX: 120, moneyY: 120 };
 function drawHud() {
-  const x = 14, y = SAFE_T + 12, w = 440;
   if (!ok(IMG.hud)) return;
-  // hud.webp = the art panel (1552 x 643 px in its source): positions below are source px
-  const k = w / 1552, h = 643 * k, X = v => x + (v - 109) * k, Y = v => y + (v - 126) * k;
+  // hud.webp = the wide art panel (2091 x 643 px in its source); positions below are source px
+  const x = 12, y = SAFE_T + 10, w = Math.min(624, L.mute.x - 10 - x);
+  const k = w / 2091, h = 643 * k, X = v => x + v * k, Y = v => y + v * k;
   ctx.drawImage(IMG.hud, x, y, w, h);
+  // row 1: city logo + name
   const cl = IMG.city_balikpapan;
-  if (ok(cl)) { const ch = 215 * k, cw = ch * cl.naturalWidth / cl.naturalHeight; ctx.drawImage(cl, X(330) - cw / 2, Y(272) - ch / 2, cw, ch); }
-  text("Balikpapan", X(478), Y(282), 34, "#fff", "left", INK, 7);
-  // money
+  if (ok(cl)) { const ch = 205 * k, cw = ch * cl.naturalWidth / cl.naturalHeight; ctx.drawImage(cl, X(215) - cw / 2, Y(150) - ch / 2, cw, ch); }
+  fitText("Balikpapan", X(365), Y(158), 38, X(1960) - X(365), "#fff", "left", INK, 7);
+  // row 2: money logo + money
   const p = 1 + moneyPulse * 0.18, mi = IMG.money;
-  if (ok(mi)) { const mh = 190 * k * (1 + moneyPulse * 0.12), mw = mh * mi.naturalWidth / mi.naturalHeight; ctx.drawImage(mi, X(318) - mw / 2, Y(478) - mh / 2, mw, mh); }
-  ctx.save(); ctx.translate(X(455), Y(484)); ctx.scale(p, p);
-  text(rp(save.money), 0, 0, 44, moneyPulse > 0.05 ? "#ffcf1f" : "#4fc25a", "left", INK, 8);
+  if (ok(mi)) { const mh = 185 * k * (1 + moneyPulse * 0.12), mw = mh * mi.naturalWidth / mi.naturalHeight; ctx.drawImage(mi, X(210) - mw / 2, Y(350) - mh / 2, mw, mh); }
+  ctx.save(); ctx.translate(X(365), Y(358)); ctx.scale(p, p);
+  fitText(rp(save.money), 0, 0, 50, X(1960) - X(365), moneyPulse > 0.05 ? "#ffcf1f" : "#4fc25a", "left", INK, 8);
   ctx.restore();
-  HUD.moneyX = X(318); HUD.moneyY = Y(478);
-  // rate + price pills
-  text(rp(perMin()) + " /menit", X(593), Y(629), 23, INK);
-  text(rp(price()) + " /gelas", X(1286), Y(629), 23, "#e0801a");
+  HUD.moneyX = X(210); HUD.moneyY = Y(350);
+  // row 3: two equal pills (value + muted unit, centred)
+  pillText(rp(perMin()), "/menit", X(580), Y(503), X(1000) - X(160), INK);
+  pillText(rp(price()), "/gelas", X(1546), Y(503), X(1000) - X(160), "#d9720f");
   // mute button
   const m = L.mute;
   ctx.fillStyle = "rgba(59,36,18,.35)"; rr(m.x + 3, m.y + 5, m.w, m.h, 16); ctx.fill();
