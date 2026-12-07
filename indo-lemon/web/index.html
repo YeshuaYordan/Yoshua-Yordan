@@ -361,7 +361,7 @@ function update(dt) {
 let BTN = [];
 function buildButtons() {
   const n = 4, gap = 10, pad = 14, bw = (W - pad * 2 - gap * (n - 1)) / n, bh = 124, y = L.barY + 14;
-  const keys = ["upgrade", "world", "soon2", "gamepass"]; // slot 3 gets its own use later
+  const keys = ["upgrade", "world", "transfer", "gamepass"];
   BTN = keys.map((k, i) => ({ k, x: pad + i * (bw + gap), y, w: bw, h: bh, press: 0 }));
   L.mute = { x: W - 100, y: SAFE_T + 42, w: 90, h: 80 }; // settings button (L.mute kept as its name)
 }
@@ -374,13 +374,14 @@ cv.addEventListener("pointerdown", e => {
   if (!started) { if (loaded >= total) start(); return; }
   if (welcome) { if (hit(welcome.btn, x, y)) collectWelcome(); return; }
   if (adPanel) { adTap(x, y); return; }
-  if (AD.offer && !shop && !setPanel && !world && !gpPanel && hit(adIconBox(), x, y)) { sfx.pop(); adPanel = { t: 0 }; return; }
+  if (AD.offer && !shop && !setPanel && !world && !gpPanel && !tfPanel && hit(adIconBox(), x, y)) { sfx.pop(); adPanel = { t: 0 }; return; }
   if (setPanel) { settingsTap(x, y); return; }
   if (shop) { shopTap(x, y); return; }
   if (gpPanel) { gpTap(x, y); return; }
+  if (tfPanel) { tfTap(x, y); return; }
   if (hit(L.mute, x, y)) { setPress = 1; sfx.pop(); setPanel = { t: 0 }; return; }
   if (world) { worldDown(x, y); return; }
-  for (const b of BTN) if (hit(b, x, y)) { b.press = 1; if (b.k === "upgrade") openShop(); else if (b.k === "world") openWorld(); else if (b.k === "gamepass") { sfx.pop(); gpPanel = { t: 0 }; } else { sfx.no(); toast = { t: 0, text: "Segera hadir!" }; } return; }
+  for (const b of BTN) if (hit(b, x, y)) { b.press = 1; if (b.k === "upgrade") openShop(); else if (b.k === "world") openWorld(); else if (b.k === "gamepass") { sfx.pop(); gpPanel = { t: 0 }; } else if (b.k === "transfer") openTransfer(); else { sfx.no(); toast = { t: 0, text: "Segera hadir!" }; } return; }
   if (y < L.barY) tapBrew(x, y);
 });
 
@@ -949,6 +950,113 @@ function drawGamepass() {
   });
   ctx.restore();
 }
+// ---------- Transfer Uang: send money from the city you are in to another opened city ----------
+// to a harder city (higher costs) only 0.5% arrives; to an easier or equal city all of it arrives
+const TRANSFER_TAX = 0.005, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
+let tfPanel = null;
+const transferRate = to => CITY_CFG[to].cost > CC.cost ? TRANSFER_TAX : 1;
+const cityIcon = c => ok(IMG[c.logo]) ? IMG[c.logo] : IMG[c.icon];
+function openTransfer() {
+  sfx.pop();
+  const other = CITIES.find(c => c.key !== save.city && cityOpen(c));
+  tfPanel = { t: 0, to: other ? other.key : null, pct: 3, press: 0, shake: 0 };
+}
+function tfTap(x, y) {
+  const p = tfPanel;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); tfPanel = null; return; }
+  for (const r of p.rows || []) if (hit(r.r, x, y)) { sfx.tap(); p.to = r.key; return; }
+  for (const c of p.chips || []) if (hit(c.r, x, y)) { sfx.tap(); p.pct = c.i; return; }
+  if (p.send && hit(p.send, x, y)) {
+    const amt = Math.floor(save.money * TRANSFER_PCTS[p.pct]);
+    if (!p.to || amt <= 0) { sfx.no(); p.shake = 1; return; }
+    const got = Math.floor(amt * transferRate(p.to)), d = save.cities[p.to] = save.cities[p.to] || {};
+    save.money -= amt; d.money = (d.money || 0) + got; moneyPulse = 1;
+    sfx.big(); p.press = 1; toast = { t: 0, text: "Terkirim +" + rp(got) + "!" };
+    writeSave();
+  }
+}
+// code-drawn icon until there is art: money bundle with a curved arrow
+function drawTransferIcon(cx, cy, s) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+  const mi = IMG.money;
+  if (ok(mi)) { const h = 80, w = h * mi.naturalWidth / mi.naturalHeight; ctx.drawImage(mi, -w / 2 - 12, -h / 2 + 12, w, h); }
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const [lw, col] of [[22, INK], [12, "#3ab36c"]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.arc(8, 20, 52, Math.PI * 1.15, Math.PI * 1.75); ctx.stroke();
+    const ax = 8 + Math.cos(Math.PI * 1.75) * 52, ay = 20 + Math.sin(Math.PI * 1.75) * 52;
+    ctx.beginPath(); ctx.moveTo(ax - 24, ay - 6); ctx.lineTo(ax + 6, ay + 4); ctx.lineTo(ax + 2, ay + 32); ctx.stroke();
+  }
+  ctx.lineCap = "butt"; ctx.lineJoin = "miter";
+  ctx.restore();
+}
+function drawTransfer() {
+  const p = tfPanel; p.t += 1 / 60; p.press = Math.max(0, p.press - 0.08); p.shake = Math.max(0, p.shake - 0.05);
+  const others = CITIES.filter(c => c.key !== save.city && cityOpen(c)), cur = CITIES.find(c => c.key === save.city);
+  const rowH = 104, listH = others.length ? others.length * (rowH + 12) : 120;
+  const a = Math.min(1, p.t / 0.18), w = 640, h = 630 + listH, x = W / 2 - w / 2;
+  const y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, null, "Transfer Uang", a);
+  drawTransferIcon(x + 92, y + 62, 0.95);
+  // from: the city you are in
+  let ry = y + 126;
+  const row = (c, rx, ry, rw, money, sel, tag) => {
+    ctx.fillStyle = sel ? "#e2f5c8" : "#f3e6bd"; rr(rx, ry, rw, rowH, 20); ctx.fill(); ctx.lineWidth = sel ? 5 : 3; ctx.strokeStyle = sel ? "#3ab36c" : "#d9c49a"; ctx.stroke();
+    const ic = cityIcon(c);
+    if (ok(ic)) { const f = Math.min(80 / ic.naturalWidth, 84 / ic.naturalHeight), iw = ic.naturalWidth * f, ih = ic.naturalHeight * f; ctx.drawImage(ic, rx + 56 - iw / 2, ry + rowH / 2 - ih / 2, iw, ih); }
+    fitText(c.name, rx + 112, ry + 34, 30, rw - 290, INK, "left");
+    fitText(rp(money), rx + 112, ry + 74, 28, rw - 290, "#2e9a49", "left");
+    if (tag) {
+      ctx.font = "22px " + FONT; const tw = ctx.measureText(tag[0]).width + 28;
+      ctx.fillStyle = tag[1]; rr(rx + rw - tw - 16, ry + rowH / 2 - 20, tw, 40, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+      text(tag[0], rx + rw - tw / 2 - 16, ry + rowH / 2, 22, "#fff", "center", INK, 5);
+    }
+  };
+  text("Dari", x + 28, ry + 16, 26, "#a8784a", "left");
+  row(cur, x + 20, ry + 34, w - 40, save.money, false, null);
+  ry += 34 + rowH + 18;
+  text("Ke", x + 28, ry + 16, 26, "#a8784a", "left");
+  ry += 34; p.rows = [];
+  if (!others.length) {
+    ctx.fillStyle = "#f3e6bd"; rr(x + 20, ry, w - 40, 100, 20); ctx.fill();
+    text("Buka kota lain dulu di Dunia!", W / 2, ry + 50, 28, "#a8784a");
+    ry += 120;
+  } else for (const c of others) {
+    const r = { x: x + 20, y: ry, w: w - 40, h: rowH }, rate = transferRate(c.key);
+    p.rows.push({ key: c.key, r });
+    row(c, r.x, r.y, r.w, (save.cities[c.key] || {}).money || 0, p.to === c.key, rate < 1 ? ["Sampai 0,5%", "#e8483f"] : ["Sampai 100%", "#3ab36c"]);
+    ry += rowH + 12;
+  }
+  // how much: chips
+  ry += 6; p.chips = [];
+  const cw = (w - 40 - 3 * 12) / 4;
+  TRANSFER_PCTS.forEach((v, i) => {
+    const r = { x: x + 20 + i * (cw + 12), y: ry, w: cw, h: 66 }, sel = p.pct === i;
+    p.chips.push({ i, r });
+    ctx.fillStyle = "#1e120a"; rr(r.x, r.y + 5, r.w, r.h, 18); ctx.fill();
+    ctx.fillStyle = sel ? "#ffd523" : "#fff7d6"; rr(r.x, r.y, r.w, r.h, 18); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    text(v === 1 ? "SEMUA" : Math.round(v * 100) + "%", r.x + r.w / 2, r.y + 34, 28, sel ? INK : "#a8784a");
+  });
+  ry += 90;
+  // summary
+  const amt = Math.floor(save.money * TRANSFER_PCTS[p.pct]), got = p.to ? Math.floor(amt * transferRate(p.to)) : 0;
+  ctx.fillStyle = "#f3e6bd"; rr(x + 20, ry, w - 40, 92, 20); ctx.fill();
+  text("Kirim", x + 44, ry + 28, 24, "#a8784a", "left"); fitText(rp(amt), x + 44, ry + 64, 32, w / 2 - 90, "#e8483f", "left", INK, 0);
+  ctx.fillStyle = "#ffd523"; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath();
+  ctx.moveTo(W / 2 - 22, ry + 38); ctx.lineTo(W / 2, ry + 38); ctx.lineTo(W / 2, ry + 26); ctx.lineTo(W / 2 + 24, ry + 46); ctx.lineTo(W / 2, ry + 66); ctx.lineTo(W / 2, ry + 54); ctx.lineTo(W / 2 - 22, ry + 54); ctx.closePath(); ctx.fill(); ctx.stroke();
+  text("Sampai", x + w - 44, ry + 28, 24, "#a8784a", "right"); fitText(rp(got), x + w - 44, ry + 64, 32, w / 2 - 90, "#2e9a49", "right", INK, 0);
+  ry += 110;
+  // send button
+  const can = p.to && amt > 0, sq = 1 - p.press * 0.05, sx = Math.sin(p.shake * 40) * p.shake * 8;
+  const b = { x: W / 2 - 160, y: ry, w: 320, h: 84 }; p.send = b;
+  ctx.save(); ctx.translate(W / 2 + sx, ry + 42); ctx.scale(sq, sq); ctx.translate(-W / 2, -(ry + 42));
+  drawBtnArt(can ? "green" : "red", b.x, b.y, b.w, b.h);
+  text("KIRIM", W / 2, ry + 40, 38, "#fff", "center", INK, 8);
+  ctx.restore();
+  ctx.restore();
+}
 function panelFrame(x, y, w, h, icon, title, a) {
   const pop = 0.85 + 0.15 * (1 - Math.pow(1 - a, 3));
   ctx.fillStyle = "rgba(20,15,10," + 0.6 * a + ")"; ctx.fillRect(0, 0, W, H);
@@ -1054,15 +1162,16 @@ function drawBar() {
   ctx.fillStyle = "#8fd14f"; ctx.fillRect(0, L.barY, W, 6);
   for (const b of BTN) {
     b.press = Math.max(0, b.press - 0.08);
-    const up = b.k === "upgrade" || b.k === "world" || b.k === "gamepass", dy = b.press * 4;
+    const up = b.k === "upgrade" || b.k === "world" || b.k === "gamepass" || b.k === "transfer", dy = b.press * 4;
     ctx.fillStyle = "#1e120a"; rr(b.x, b.y + 6, b.w, b.h, 18); ctx.fill();
     ctx.fillStyle = up ? "#ffd523" : "#6b4a2c"; rr(b.x, b.y + dy, b.w, b.h, 18); ctx.fill();
     ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
     if (up) {
       ctx.fillStyle = "rgba(255,255,255,.3)"; rr(b.x + 6, b.y + dy + 6, b.w - 12, 14, 7); ctx.fill();
       const im = b.k === "world" ? IMG.icon_world : b.k === "gamepass" ? IMG.icon_gamepass : IMG.icon_toko;
-      if (ok(im)) { const h = 70, w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, b.x + b.w / 2 - w / 2, b.y + dy + 12, w, h); }
-      text(b.k === "world" ? "Dunia" : b.k === "gamepass" ? "Gamepass" : "Upgrade", b.x + b.w / 2, b.y + dy + 102, 24, "#fff", "center", INK, 6);
+      if (b.k === "transfer") drawTransferIcon(b.x + b.w / 2, b.y + dy + 48, 0.62);
+      else if (ok(im)) { const h = 70, w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, b.x + b.w / 2 - w / 2, b.y + dy + 12, w, h); }
+      text(b.k === "world" ? "Dunia" : b.k === "gamepass" ? "Gamepass" : b.k === "transfer" ? "Transfer" : "Upgrade", b.x + b.w / 2, b.y + dy + 102, 24, "#fff", "center", INK, 6);
       if (b.k === "upgrade" && anyBuyable()) { // "!" badge when something can be bought
         const bx = b.x + b.w - 10, by = b.y + dy + 8, sc = 1 + 0.12 * Math.sin(time * 6);
         ctx.save(); ctx.translate(bx, by); ctx.scale(sc, sc);
@@ -1150,6 +1259,7 @@ function draw() {
   if (setPanel) drawSettings();
   if (world) drawWorld();
   if (gpPanel) drawGamepass();
+  if (tfPanel) drawTransfer();
   if (adPanel) drawAdPanel();
   if (toast) {
     const a = Math.min(1, toast.t / 0.15, (1.8 - toast.t) / 0.3), y = L.ground - 440;
