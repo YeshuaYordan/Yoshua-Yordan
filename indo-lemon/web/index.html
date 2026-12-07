@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Indo Lemon</title>
+<link rel="icon" type="image/png" href="assets/img/icon_192.png">
+<link rel="apple-touch-icon" href="assets/img/icon_192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
 <style>
@@ -41,7 +43,7 @@ const SRC = {
   stand1: "assets/img/stand1.webp", stand2: "assets/img/stand2.webp", stand3: "assets/img/stand3.webp",
   stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
-  hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
+  logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
   city_balikpapan: "assets/img/city_balikpapan.webp", icon_toko: "assets/img/icon_toko.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
@@ -734,9 +736,14 @@ function drawShop() {
 function drawTitle() {
   ctx.fillStyle = "rgba(20,50,90,.35)"; ctx.fillRect(0, 0, W, H);
   const y = H * 0.36, b = Math.sin(time * 2.5) * 6;
-  drawLemon(W / 2, y - 120 + b, 64);
-  text("INDO", W / 2, y + b, 96, "#fff", "center", INK, 16);
-  text("LEMON", W / 2, y + 96 + b, 120, "#ffd523", "center", INK, 18);
+  if (ok(IMG.logo)) {
+    const lw = Math.min(620, W - 60), lh = lw * IMG.logo.naturalHeight / IMG.logo.naturalWidth, sc = 1 + Math.sin(time * 2.5) * 0.015;
+    ctx.save(); ctx.translate(W / 2, y + 20 + b); ctx.scale(sc, sc); ctx.drawImage(IMG.logo, -lw / 2, -lh / 2, lw, lh); ctx.restore();
+  } else {
+    drawLemon(W / 2, y - 120 + b, 64);
+    text("INDO", W / 2, y + b, 96, "#fff", "center", INK, 16);
+    text("LEMON", W / 2, y + 96 + b, 120, "#ffd523", "center", INK, 18);
+  }
   if (loaded < total) {
     const w = 360, p = loaded / total;
     ctx.fillStyle = "#fff7d6"; rr(W / 2 - w / 2, H * 0.68, w, 34, 17); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
