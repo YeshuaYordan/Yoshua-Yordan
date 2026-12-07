@@ -43,11 +43,10 @@ const SRC = {
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
 };
 // Buyers: before (walking in, waiting) and after (happy with a cup). The art faces left.
-const BUYERS = ["boy", "girl", "office"];
+const BUYERS = ["boy", "girl", "office", "hijab", "ojek", "tourist"];
 for (const b of BUYERS) for (const st of ["before", "after", "stand"]) SRC["buyer_" + b + "_" + st] = "assets/img/buyer_" + b + "_" + st + ".webp";
 let BUYER_H = 300; // follows the seller's full height (set every frame in drawStandAndSeller)
 // Standing pose (used while waiting in the queue); height in the source sheet keeps hats and helmets taller.
-// hijab, ojek and tourist have standing art only so far: add them to BUYERS when their walking art arrives.
 const STAND_H = { boy: 563, girl: 562, office: 568, hijab: 570, ojek: 595, tourist: 603 };
 let loaded = 0; const total = Object.keys(SRC).length;
 for (const k in SRC) {
