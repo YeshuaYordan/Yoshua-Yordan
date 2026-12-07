@@ -295,7 +295,7 @@ function update(dt) {
   if (!started || welcome) return;
   updateAd(dt);
   // other opened cities keep selling while the game is open (not offline: only the last city played earns offline)
-  for (const k in save.cities) { const d = save.cities[k], v = perMinFor(k, d) / 60 * dt; d.money = (d.money || 0) + v; d.earned = (d.earned || 0) + v; }
+  for (const k in save.cities) { const d = save.cities[k], v = perMinFor(k, d) / 60 * dt * BG_RATE; d.money = (d.money || 0) + v; d.earned = (d.earned || 0) + v; }
   spawnT -= dt;
   if (spawnT <= 0) { spawnT = spawnTime() * (0.7 + Math.random() * 0.6); spawnCustomer(); }
 
@@ -648,6 +648,7 @@ function perMinFor(key, d) {
   const pr = BASE_PRICE * cfg.price * cfg.stands[d.stand || 0].mult * (1 + 0.2 * (d.recipe || 0)) * Math.pow(2, d.double || 0);
   return 60 * pr / Math.max(Math.max(0.6, 3 * Math.pow(0.9, d.speed || 0)), Math.max(0.6, 5 * Math.pow(0.9, d.promo || 0)));
 }
+const BG_RATE = 0.8; // cities you are not in earn 80% of their rate while the game is open
 const CITY_FIELDS = ["money", "earned", "served", "stand", "recipe", "speed", "promo", "double"];
 // switch the city being played: park the current city's progress in save.cities, load the other one
 function switchCity(key) {
