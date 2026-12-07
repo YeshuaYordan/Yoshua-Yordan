@@ -82,16 +82,17 @@ const UPG = {
   recipe: { base: 5e3,  grow: 1.6 },
   speed:  { base: 8e3,  grow: 1.7,  max: 25 },
   promo:  { base: 6e3,  grow: 1.65, max: 25 },
+  double: { base: 1e4,  grow: 5 }, // x2 harga jual: each level doubles the price, cost x5 per level
 };
 
 // ---------- save ----------
 const KEY = "indo-lemon-save";
-let save = { money: 0, earned: 0, served: 0, stand: 0, recipe: 0, speed: 0, promo: 0, t: Date.now(), hint: 0, mute: 0 };
+let save = { money: 0, earned: 0, served: 0, stand: 0, recipe: 0, speed: 0, promo: 0, double: 0, t: Date.now(), hint: 0, mute: 0 };
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) Object.assign(save, s); } catch (e) {}
 let noSave = false;
 function writeSave() { if (noSave) return; save.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
 
-const price = () => Math.round(BASE_PRICE * STANDS[save.stand].mult * (1 + 0.1 * save.recipe));
+const price = () => Math.round(BASE_PRICE * STANDS[save.stand].mult * (1 + 0.1 * save.recipe) * Math.pow(2, save.double));
 const brewTime = () => Math.max(0.6, 3 * Math.pow(0.92, save.speed));
 const spawnTime = () => Math.max(0.6, 5 * Math.pow(0.92, save.promo));
 const maxQueue = () => 5 + 2 * save.stand;
@@ -799,6 +800,13 @@ function drawSettings() {
 }
 
 function drawIcon(k, x, y) {
+  if (k === "double") { // code-drawn "x2" price tag
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.12);
+    ctx.fillStyle = "#3ab36c"; rr(-40, -30, 80, 60, 14); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = "#fff7d6"; ctx.beginPath(); ctx.arc(-28, -18, 5, 0, 7); ctx.fill(); ctx.stroke();
+    text("x2", 4, 2, 40, "#ffe14d", "center", INK, 7);
+    ctx.restore(); return;
+  }
   const art = IMG["icon_" + k];
   if (ok(art)) { const f = Math.min(92 / art.naturalWidth, 92 / art.naturalHeight); ctx.drawImage(art, x - art.naturalWidth * f / 2, y - art.naturalHeight * f / 2, art.naturalWidth * f, art.naturalHeight * f); return; }
   ctx.lineWidth = 3.5; ctx.strokeStyle = INK;
@@ -815,7 +823,7 @@ function drawIcon(k, x, y) {
   }
 }
 
-const UP_KEYS = ["stand", "recipe", "speed", "promo"];
+const UP_KEYS = ["stand", "recipe", "speed", "promo", "double"];
 const anyBuyable = () => UP_KEYS.some(k => !isMax(k) && save.money >= upCost(k));
 function drawBar() {
   ctx.fillStyle = "#3b2412"; ctx.fillRect(0, L.barY, W, L.barH);
@@ -929,6 +937,7 @@ const UP_INFO = {
   recipe: { name: "Resep", desc: () => "Harga per gelas +10%" },
   speed: { name: "Kecepatan", desc: () => "Bikin lemonade 8% lebih cepat" },
   promo: { name: "Promosi", desc: () => "Pembeli datang 8% lebih sering" },
+  double: { name: "x2 Harga Jual", desc: () => "Harga per gelas x2" },
 };
 function openShop() { sfx.pop(); shop = { t: 0, rows: [], shake: {} }; }
 function shopTap(x, y) {
