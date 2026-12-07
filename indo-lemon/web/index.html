@@ -44,7 +44,7 @@ const SRC = {
   stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
-  city_balikpapan: "assets/img/city_balikpapan.webp", icon_toko: "assets/img/icon_toko.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp",
   icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
@@ -321,7 +321,7 @@ function buildButtons() {
   const n = 4, gap = 10, pad = 14, bw = (W - pad * 2 - gap * (n - 1)) / n, bh = 124, y = L.barY + 14;
   const keys = ["upgrade", "soon1", "soon2", "soon3"]; // the other 3 get their own use later
   BTN = keys.map((k, i) => ({ k, x: pad + i * (bw + gap), y, w: bw, h: bh, press: 0 }));
-  L.mute = { x: W - 74, y: SAFE_T + 18, w: 56, h: 56 };
+  L.mute = { x: W - 100, y: SAFE_T + 12, w: 90, h: 80 }; // settings button (L.mute kept as its name)
 }
 function hit(r, x, y) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
 
@@ -331,8 +331,9 @@ cv.addEventListener("pointerdown", e => {
   const x = e.clientX / SC, y = e.clientY / SC;
   if (!started) { if (loaded >= total) start(); return; }
   if (welcome) { if (hit(welcome.btn, x, y)) collectWelcome(); return; }
-  if (hit(L.mute, x, y)) { save.mute = save.mute ? 0 : 1; writeSave(); return; }
+  if (setPanel) { settingsTap(x, y); return; }
   if (shop) { shopTap(x, y); return; }
+  if (hit(L.mute, x, y)) { setPress = 1; sfx.pop(); setPanel = { t: 0 }; return; }
   for (const b of BTN) if (hit(b, x, y)) { b.press = 1; if (b.k === "upgrade") openShop(); else { sfx.no(); toast = { t: 0, text: "Segera hadir!" }; } return; }
   if (y < L.barY) tapBrew(x, y);
 });
@@ -532,15 +533,61 @@ function drawHud() {
   // row 3: two equal pills (value + muted unit, centred)
   pillText(rp(perMin()), "/menit", X(580), Y(503), X(1000) - X(160), INK);
   pillText(rp(price()), "/gelas", X(1546), Y(503), X(1000) - X(160), "#d9720f");
-  // mute button
-  const m = L.mute;
-  ctx.fillStyle = "rgba(59,36,18,.35)"; rr(m.x + 3, m.y + 5, m.w, m.h, 16); ctx.fill();
-  ctx.fillStyle = "#fff7d6"; rr(m.x, m.y, m.w, m.h, 16); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
-  ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(m.x + 14, m.y + 22); ctx.lineTo(m.x + 22, m.y + 22); ctx.lineTo(m.x + 32, m.y + 13); ctx.lineTo(m.x + 32, m.y + 43); ctx.lineTo(m.x + 22, m.y + 34); ctx.lineTo(m.x + 14, m.y + 34); ctx.closePath(); ctx.fill();
-  ctx.lineWidth = 3.5; ctx.beginPath();
-  if (save.mute) { ctx.moveTo(m.x + 37, m.y + 21); ctx.lineTo(m.x + 47, m.y + 35); ctx.moveTo(m.x + 47, m.y + 21); ctx.lineTo(m.x + 37, m.y + 35); }
-  else { ctx.arc(m.x + 32, m.y + 28, 10, -0.8, 0.8); ctx.moveTo(m.x + 46, m.y + 16); ctx.arc(m.x + 32, m.y + 28, 17, -0.8, 0.8); }
+  // settings button (the user's gear art)
+  const m = L.mute, gi = IMG.icon_settings;
+  setPress = Math.max(0, setPress - 0.08);
+  if (ok(gi)) {
+    const sc = 1 - setPress * 0.12, gw = m.w * sc, gh = gw * gi.naturalHeight / gi.naturalWidth;
+    ctx.drawImage(gi, m.x + m.w / 2 - gw / 2, m.y + m.h / 2 - gh / 2, gw, gh);
+  }
+}
+
+// ---------- Settings panel ----------
+let setPanel = null, setPress = 0;
+function panelFrame(x, y, w, h, icon, title, a) {
+  const pop = 0.85 + 0.15 * (1 - Math.pow(1 - a, 3));
+  ctx.fillStyle = "rgba(20,15,10," + 0.6 * a + ")"; ctx.fillRect(0, 0, W, H);
+  ctx.translate(W / 2, y + h / 2); ctx.scale(pop, pop); ctx.translate(-W / 2, -(y + h / 2));
+  ctx.fillStyle = "#1e120a"; rr(x, y + 8, w, h, 32); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 32); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = "#ffd523"; rr(x + 14, y + 14, w - 28, 96, 22); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+  if (ok(icon)) { const ih = 112, iw = ih * icon.naturalWidth / icon.naturalHeight; ctx.drawImage(icon, x + 30, y + 6, iw, ih); }
+  text(title, x + 186, y + 62, 50, "#fff", "left", INK, 9);
+  const c = { x: x + w - 58, y: y - 18, w: 64, h: 64 };
+  ctx.fillStyle = "#1e120a"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 36, 30, 0, 7); ctx.fill();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 32, 30, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.beginPath();
+  ctx.moveTo(c.x + 21, c.y + 21); ctx.lineTo(c.x + 43, c.y + 43); ctx.moveTo(c.x + 43, c.y + 21); ctx.lineTo(c.x + 21, c.y + 43); ctx.stroke(); ctx.lineCap = "butt";
+  return c;
+}
+function settingsTap(x, y) {
+  const p = setPanel;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); setPanel = null; return; }
+  if (hit(p.sound, x, y)) { save.mute = save.mute ? 0 : 1; writeSave(); sfx.pop(); }
+}
+function drawSettings() {
+  const p = setPanel; p.t += 1 / 60;
+  const a = Math.min(1, p.t / 0.18), w = 600, h = 280, x = W / 2 - w / 2, y = H / 2 - h / 2 - 60;
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.icon_settings, "Pengaturan", a);
+  // sound row
+  const rx = x + 20, ry = y + 128, rw = w - 40, rh = 124;
+  ctx.fillStyle = "#f3e6bd"; rr(rx, ry, rw, rh, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+  // speaker icon
+  const sx = rx + 62, sy = ry + 62;
+  ctx.fillStyle = "#fff7d6"; rr(rx + 12, ry + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = "#ffd523"; ctx.beginPath(); ctx.moveTo(sx - 26, sy - 12); ctx.lineTo(sx - 12, sy - 12); ctx.lineTo(sx + 6, sy - 28); ctx.lineTo(sx + 6, sy + 28); ctx.lineTo(sx - 12, sy + 12); ctx.lineTo(sx - 26, sy + 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 4.5; ctx.beginPath();
+  if (save.mute) { ctx.strokeStyle = "#e8483f"; ctx.moveTo(sx + 14, sy - 12); ctx.lineTo(sx + 32, sy + 12); ctx.moveTo(sx + 32, sy - 12); ctx.lineTo(sx + 14, sy + 12); }
+  else { ctx.arc(sx + 6, sy, 14, -0.8, 0.8); ctx.moveTo(sx + 6 + 24 * Math.cos(-0.8), sy + 24 * Math.sin(-0.8)); ctx.arc(sx + 6, sy, 24, -0.8, 0.8); }
   ctx.stroke();
+  text("Suara", rx + 128, ry + 42, 34, INK, "left");
+  text(save.mute ? "Semua suara mati" : "Efek suara menyala", rx + 128, ry + 84, 21, "#7d6a52", "left");
+  const b = { x: rx + rw - 196, y: ry + 22, w: 184, h: 80 }; p.sound = b;
+  drawBtnArt(save.mute ? "red" : "green", b.x, b.y, b.w, b.h);
+  text(save.mute ? "MATI" : "NYALA", b.x + b.w / 2, b.y + b.h / 2 - 2, 32, "#fff", "center", INK, 6);
+  ctx.restore();
 }
 
 function drawIcon(k, x, y) {
@@ -661,6 +708,7 @@ function draw() {
     ctx.globalAlpha = Math.max(0, a); text(toast.text, W / 2, y, 46, "#fff", "center", INK, 10); ctx.globalAlpha = 1;
   }
   if (shop) drawShop();
+  if (setPanel) drawSettings();
   if (welcome) drawWelcome();
 }
 
