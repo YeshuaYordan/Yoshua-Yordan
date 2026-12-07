@@ -126,13 +126,21 @@ const sfx = {
 
 // ---------- layout ----------
 let L = {};
+// height / width of each stand picture (stand1..6.webp)
+const ASP = [638 / 526, 649 / 557, 606 / 736, 440 / 497, 529 / 779, 552 / 777];
 function layout() {
   const s = Math.max(W / BG.w, H / BG.h), bh = BG.h * s, bw = BG.w * s;
-  const barH = 150 + SAFE_B;
-  const wantGround = H - barH - 215;
-  let oy = wantGround - BG.ground * s;
-  oy = Math.min(0, Math.max(H - bh, oy));
-  L = { bgS: s, bgX: (W - bw) / 2, bgY: oy, bgW: bw, bgH: bh, ground: oy + BG.ground * s, barH, barY: H - barH };
+  const barH = 150 + SAFE_B, barY = H - barH;
+  const st = STANDS[save.stand], sh = st.w * ASP[save.stand];
+  // buyers: 1.25x the seller's original size
+  BUYER_H = (st.ct - st.aw) * sh * 0.94 / 0.5 * 1.25;
+  // the crowd stands low enough that its heads stay below the counter top
+  const depth = (1 - st.ct) * sh;
+  const rowOff = Math.max(70, BUYER_H - depth + 10);
+  let ground = barY + 30 - 52 - rowOff;
+  ground = Math.max(ground, sh + SAFE_T + 195); // keep the stand's sign below the money board
+  // background: bottom of the picture on the bottom of the screen (pavement fills the lower part)
+  L = { bgS: s, bgX: (W - bw) / 2, bgY: H - bh, bgW: bw, bgH: bh, ground, barH, barY, rowOff };
   L.cx = W / 2;
   buildSlots();
   buildButtons();
@@ -142,11 +150,13 @@ function layout() {
 let SLOTS = [];
 function buildSlots() {
   SLOTS = [];
-  const top = L.ground + 70, bottom = L.barY + 40;
+  const top = L.ground + L.rowOff, bottom = L.barY + 40;
+  const st = STANDS[save.stand], gapX = L.cx - st.w / 2 + st.w * st.sx;
   const rows = Math.max(2, Math.min(4, Math.floor((bottom - top) / 52) + 1));
   for (let r = 0; r < rows; r++) {
-    for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
-      const x = L.cx + k * 78 + (r % 2 ? 39 : 0) - 20;
+    // no slot straight in front of the seller, so the seller stays visible
+    for (const k of [0.75, -0.75, 1.75, -1.75, 2.75, -2.75, 3.75, -3.75]) {
+      const x = gapX + k * 82 + (r % 2 ? 20 : 0);
       if (x < 55 || x > W - 55) continue;
       SLOTS.push({ x, y: top + r * 52 });
     }
@@ -170,7 +180,7 @@ function spawnCustomer() {
   if (customers.filter(c => c.state !== "leave").length >= Math.min(maxQueue(), SLOTS.length)) return;
   const fromLeft = Math.random() < 0.5;
   customers.push({
-    x: fromLeft ? -60 : W + 60, y: L.ground + 70 + Math.random() * 120,
+    x: fromLeft ? -60 : W + 60, y: L.ground + L.rowOff + Math.random() * 100,
     tx: 0, ty: 0, state: "walk", slot: -1, dir: fromLeft ? 1 : -1,
     kind: pick(BUYERS), skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), style: (Math.random() * 3) | 0,
     s: 0.9 + Math.random() * 0.2, ph: Math.random() * 6, wait: 0, cup: false, mood: 0, speed: 210 + Math.random() * 60,
@@ -310,7 +320,7 @@ function buy(b) {
     const r = standRect();
     for (let i = 0; i < 40; i++) stars.push({ x: r.x + Math.random() * r.w, y: r.y + Math.random() * r.h * 0.7, vx: (Math.random() - 0.5) * 500, vy: -200 - Math.random() * 400, t: 0, life: 1.2, r: 0, vr: (Math.random() - 0.5) * 10, col: pick(["#ffe14d", "#ffffff", "#8fd14f", "#ff9a3c"]), sz: 8 + Math.random() * 10 });
     toast = { t: 0, text: STANDS[save.stand].name + "!" };
-    buildSlots(); assignSlots();
+    layout(); assignSlots();
   } else { save[b.k]++; sfx.buy(); }
   writeSave();
 }
@@ -515,9 +525,8 @@ function drawStandAndSeller() {
   const sim = sellerMake > 0 ? IMG.seller_make : IMG.seller_idle;
   if (ok(sim)) {
     const aw = r.y + r.h * st.aw, ct = r.y + r.h * st.ct;
-    const top = aw + (ct - aw) * 0.06, sh2 = (ct - top) / 0.5, sw2 = sh2 * sim.naturalWidth / sim.naturalHeight;
+    const top = aw - (ct - aw) * 0.04, sh2 = (ct - top) / 0.42, sw2 = sh2 * sim.naturalWidth / sim.naturalHeight;
     const sx = r.x + r.w * st.sx, breathe = sellerMake > 0 ? Math.sin(time * 18) * 1.5 : Math.sin(time * 2.2) * 1.2;
-    BUYER_H = sh2 * 1.25;
     ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, ct - r.y + 2); ctx.clip();
     ctx.drawImage(sim, sx - sw2 / 2, top + breathe, sw2, sh2);
     ctx.restore();
