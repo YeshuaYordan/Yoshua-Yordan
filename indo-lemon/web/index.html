@@ -106,7 +106,28 @@ const rpFull = n => "Rp " + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d
 
 // ---------- audio ----------
 let AC = null;
-function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === "suspended") AC.resume(); }
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); loadSounds(); } catch (e) {} } if (AC && AC.state === "suspended") AC.resume(); }
+// recorded sounds (assets/audio/<name>.mp3); the synth below is the fallback until they load
+const SND_NAMES = ["coin", "tap", "pop", "buy", "big", "no", "pour", "serve", "angry", "welcome"];
+const SND = {}, SND_LAST = {};
+function loadSounds() {
+  SND_NAMES.forEach(n => {
+    const go = (k) => fetch("assets/audio/" + n + ".mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then(b => new Promise((ok, bad) => AC.decodeAudioData(b, ok, bad))).then(buf => { SND[n] = buf; })
+      .catch(() => { if (k < 3) setTimeout(() => go(k + 1), 1500 * (k + 1)); });
+    go(0);
+  });
+}
+function play(n, vol = 1, gap = 0.04) {
+  if (!AC || save.mute || !SND[n]) return false;
+  const now = AC.currentTime;
+  if (SND_LAST[n] && now - SND_LAST[n] < gap) return true;
+  SND_LAST[n] = now;
+  const src = AC.createBufferSource(), g = AC.createGain();
+  src.buffer = SND[n]; src.playbackRate.value = 0.95 + Math.random() * 0.1; g.gain.value = vol;
+  src.connect(g); g.connect(AC.destination); src.start();
+  return true;
+}
 function beep(freq, dur, type = "sine", vol = 0.15, slide = 0, delay = 0) {
   if (!AC || save.mute) return;
   const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
@@ -115,7 +136,7 @@ function beep(freq, dur, type = "sine", vol = 0.15, slide = 0, delay = 0) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
 }
-const sfx = {
+const synth = {
   coin: () => { beep(988, 0.08, "square", 0.06); beep(1319, 0.18, "square", 0.06, 0, 0.07); },
   tap: () => beep(520 + Math.random() * 120, 0.06, "triangle", 0.12, 1.6),
   buy: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.14, "triangle", 0.12, 0, i * 0.07)),
@@ -123,6 +144,12 @@ const sfx = {
   no: () => beep(180, 0.18, "sawtooth", 0.06, 0.7),
   pop: () => beep(300, 0.08, "sine", 0.1, 2.2),
 };
+const sfx = {};
+["coin", "tap", "pop", "buy", "big", "no"].forEach(n => { sfx[n] = () => { if (!play(n, n === "coin" ? 0.6 : 0.8)) synth[n](); }; });
+sfx.pour = () => play("pour", 0.45, 0.5);
+sfx.serve = () => play("serve", 0.7);
+sfx.angry = () => play("angry", 0.8);
+sfx.welcome = () => { if (!play("welcome", 0.9)) synth.big(); };
 
 // ---------- layout ----------
 let L = {};
@@ -212,7 +239,7 @@ function finishBrew() {
   c.dir = Math.random() < 0.5 ? -1 : 1; c.tx = c.dir < 0 ? -80 : W + 80;
   const r = standRect(), st = STANDS[save.stand];
   earn(price(), r.x + r.w * st.sx, r.y + r.h * st.ct - 10);
-  save.served++;
+  save.served++; sfx.serve();
   if (Math.random() < 0.35) say(c, pick(["SEGAR!", "ENAK!", "MANTAP!", "DINGIN!", "ASAM MANIS!"]));
   assignSlots();
 }
@@ -234,7 +261,7 @@ function update(dt) {
     if (c.state === "walk" || c.state === "wait") {
       if (d > 4) { const sp = Math.min(d, c.speed * dt); c.x += dx / d * sp; c.y += dy / d * sp; c.state = "walk"; if (Math.abs(dx) > 2) c.dir = dx > 0 ? 1 : -1; }
       else { c.state = "wait"; c.wait += dt; c.dir = c.x < L.cx ? 1 : -1; }
-      if (c.wait > 30 && c !== (brew && brew.c)) { c.state = "leave"; c.mood = -1; c.tx = c.x < L.cx ? -80 : W + 80; c.dir = c.tx < 0 ? -1 : 1; say(c, "LAMA!"); assignSlots(); }
+      if (c.wait > 30 && c !== (brew && brew.c)) { c.state = "leave"; c.mood = -1; c.tx = c.x < L.cx ? -80 : W + 80; c.dir = c.tx < 0 ? -1 : 1; say(c, "LAMA!"); sfx.angry(); assignSlots(); }
     } else if (c.state === "leave") {
       const sp = c.speed * 1.1 * dt; c.x += Math.sign(c.tx - c.x) * sp;
     }
@@ -243,7 +270,7 @@ function update(dt) {
 
   // seller
   const front = queueList()[0];
-  if (!brew && front && front.state === "wait") brew = { c: front, t: 0 };
+  if (!brew && front && front.state === "wait") { brew = { c: front, t: 0 }; sfx.pour(); }
   if (brew) {
     if (!customers.includes(brew.c) || brew.c.state === "leave") brew = null;
     else { brew.t += dt; sellerMake = 0.25; if (brew.t >= brewTime()) finishBrew(); }
@@ -335,7 +362,7 @@ function start() {
   }
 }
 function collectWelcome() {
-  save.money += welcome.amount; save.earned += welcome.amount; moneyPulse = 1; sfx.big();
+  save.money += welcome.amount; save.earned += welcome.amount; moneyPulse = 1; sfx.welcome();
   welcome = null; writeSave();
 }
 
