@@ -492,11 +492,12 @@ function drawHud() {
   if (ok(cl)) { const ch = 215 * k, cw = ch * cl.naturalWidth / cl.naturalHeight; ctx.drawImage(cl, X(330) - cw / 2, Y(272) - ch / 2, cw, ch); }
   text("Balikpapan", X(478), Y(282), 34, "#fff", "left", INK, 7);
   // money
-  const p = 1 + moneyPulse * 0.18;
-  ctx.save(); ctx.translate(X(412), Y(484)); ctx.scale(p, p);
+  const p = 1 + moneyPulse * 0.18, mi = IMG.money;
+  if (ok(mi)) { const mh = 190 * k * (1 + moneyPulse * 0.12), mw = mh * mi.naturalWidth / mi.naturalHeight; ctx.drawImage(mi, X(318) - mw / 2, Y(478) - mh / 2, mw, mh); }
+  ctx.save(); ctx.translate(X(455), Y(484)); ctx.scale(p, p);
   text(rp(save.money), 0, 0, 44, moneyPulse > 0.05 ? "#ffcf1f" : "#4fc25a", "left", INK, 8);
   ctx.restore();
-  HUD.moneyX = X(307); HUD.moneyY = Y(482);
+  HUD.moneyX = X(318); HUD.moneyY = Y(478);
   // rate + price pills
   text(rp(perMin()) + " /menit", X(593), Y(629), 23, INK);
   text(rp(price()) + " /gelas", X(1286), Y(629), 23, "#e0801a");
