@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Payment</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="in"><span class="logo">Demo Payment</span><span class="demo">BUKAN PEMBAYARAN ASLI</span></div></header>
+<main style="max-width:520px">
+  <section class="box">
+    <h2>Simulasi pembayaran</h2>
+    <p class="hint">Halaman ini hanya ada di mode demo. Nanti diganti halaman payment gateway asli (QRIS, e-wallet, VA).</p>
+    <div class="sum"><div><span>Invoice</span><span id="o"></span></div><div class="total"><span>Total</span><span id="a"></span></div></div>
+    <button class="big" id="pay">Bayar (simulasi berhasil)</button>
+    <button class="big ghost" id="cancel" style="background:var(--card2)">Batalkan (simulasi gagal)</button>
+    <div class="err" id="err"></div>
+  </section>
+</main>
+<script>
+const q = new URLSearchParams(location.search);
+const order = q.get('order'), amount = q.get('amount'), t = q.get('t');
+document.getElementById('o').textContent = order;
+document.getElementById('a').textContent = 'Rp ' + Number(amount).toLocaleString('id-ID');
+async function go(status) {
+  const r = await fetch('/api/mock-pay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: order, amount, t, status }) });
+  if (!r.ok) { document.getElementById('err').textContent = 'Gagal: ' + r.status; return; }
+  location.href = '/order/' + encodeURIComponent(order);
+}
+document.getElementById('pay').onclick = () => go('paid');
+document.getElementById('cancel').onclick = () => go('expired');
+</script>
+</body>
+</html>

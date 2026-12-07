@@ -1,0 +1,10 @@
+{
+  "name": "topup-site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Game top-up shop (Mobile Legends first). No dependencies, Node 22+.",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server.js"
+  }
+}

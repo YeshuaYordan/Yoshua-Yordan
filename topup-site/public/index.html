@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top Up Mobile Legends</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="in"><a class="logo" href="/" id="logo">TopUp<span>Store</span></a><span class="demo" id="demo" hidden>MODE DEMO</span></div></header>
+<main>
+  <div class="hero">
+    <div class="gameicon"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 3 9l9 13 9-13-9-7Zm0 3.2L17.6 9H6.4L12 5.2ZM6.9 11h4.1v6.6L6.9 11Zm6.1 6.6V11h4.1L13 17.6Z"/></svg></div>
+    <div><h1>Mobile Legends: Bang Bang</h1><p>Diamond masuk otomatis setelah pembayaran berhasil. Cek nickname dulu biar tidak salah akun.</p></div>
+  </div>
+
+  <div class="grid">
+    <div style="display:grid;gap:16px">
+      <section class="box">
+        <h2><span class="step">1</span> Masukkan ID Akun</h2>
+        <div class="row">
+          <div><label for="uid">User ID</label><input id="uid" inputmode="numeric" maxlength="12" placeholder="12345678"></div>
+          <div style="flex:.6"><label for="zid">Zone ID</label><input id="zid" inputmode="numeric" maxlength="6" placeholder="1234"></div>
+        </div>
+        <button class="ghost" id="check" style="margin-top:10px;width:100%">Cek Nickname</button>
+        <div class="nick" id="nick"></div>
+        <div class="hint">Buka profil di game: angka di bawah nama, contoh <b>12345678 (1234)</b>. Angka dalam kurung adalah Zone ID.</div>
+      </section>
+
+      <section class="box">
+        <h2><span class="step">2</span> Pilih Nominal</h2>
+        <div class="pk" id="packages">Memuat…</div>
+      </section>
+
+      <section class="box">
+        <h2><span class="step">3</span> Metode Pembayaran</h2>
+        <div class="pm" id="methods"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="box sticky">
+        <h2><span class="step">4</span> Konfirmasi</h2>
+        <label for="wa">Nomor WhatsApp (untuk bukti pesanan)</label>
+        <input id="wa" inputmode="tel" placeholder="08123456789">
+        <div class="sum" style="margin-top:12px">
+          <div><span>Akun</span><span id="sAcc">-</span></div>
+          <div><span>Item</span><span id="sItem">-</span></div>
+          <div><span>Pembayaran</span><span id="sPay">-</span></div>
+          <div class="total"><span>Total</span><span id="sTotal">Rp 0</span></div>
+        </div>
+        <button class="big" id="buy" disabled>Beli Sekarang</button>
+        <div class="err" id="err"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<footer><span id="foot">TopUp Store</span> · Cek pesanan: <a href="#" id="track">lacak dengan nomor invoice</a></footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
+const st = { nick: null, pkg: null, method: null, methods: [], pkgs: [] };
+
+async function call(url, body) {
+  const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Terjadi kesalahan');
+  return d;
+}
+function setName(name) {
+  document.title = 'Top Up Mobile Legends - ' + name;
+  $('foot').textContent = name;
+  $('logo').textContent = name;
+}
+function update() {
+  const m = st.methods.find((x) => x.code === st.method);
+  $('sAcc').textContent = st.nick ? `${st.nick} (${$('uid').value})` : '-';
+  $('sItem').textContent = st.pkg ? st.pkg.name : '-';
+  $('sPay').textContent = m ? m.name : '-';
+  $('sTotal').textContent = rp(st.pkg ? st.pkg.price + (m ? m.fee : 0) : 0);
+  $('buy').disabled = !(st.nick && st.pkg && st.method);
+}
+function resetNick() {
+  st.nick = null; $('nick').className = 'nick'; update();
+}
+['uid', 'zid'].forEach((id) => $(id).addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); resetNick(); }));
+
+$('check').onclick = async () => {
+  const userId = $('uid').value, zoneId = $('zid').value;
+  const n = $('nick');
+  if (!userId || !zoneId) { n.className = 'nick bad'; n.textContent = 'Isi User ID dan Zone ID dulu.'; return; }
+  $('check').disabled = true; $('check').textContent = 'Mengecek…';
+  try {
+    const d = await call('/api/check-nickname', { userId, zoneId });
+    if (d.found) { st.nick = d.nickname; n.className = 'nick ok'; n.innerHTML = 'Nickname: <b></b> — pastikan ini akun kamu.'; n.querySelector('b').textContent = d.nickname; }
+    else { st.nick = null; n.className = 'nick bad'; n.textContent = 'ID tidak ditemukan. Periksa User ID dan Zone ID.'; }
+  } catch (e) { st.nick = null; n.className = 'nick bad'; n.textContent = e.message; }
+  $('check').disabled = false; $('check').textContent = 'Cek Nickname';
+  update();
+};
+
+function pick(container, btn) {
+  container.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+}
+const DM = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#38bdf8"><path d="M12 2 3 9l9 13 9-13-9-7Z"/></svg>';
+
+$('buy').onclick = async () => {
+  $('err').textContent = '';
+  $('buy').disabled = true; $('buy').textContent = 'Memproses…';
+  try {
+    const d = await call('/api/orders', { userId: $('uid').value, zoneId: $('zid').value, packageId: st.pkg.id, method: st.method, contact: $('wa').value });
+    try { localStorage.setItem('lastOrder', d.orderId); } catch {}
+    location.href = d.payUrl;
+  } catch (e) {
+    $('err').textContent = e.message; $('buy').textContent = 'Beli Sekarang'; update();
+  }
+};
+$('track').onclick = (e) => {
+  e.preventDefault();
+  let last = ''; try { last = localStorage.getItem('lastOrder') || ''; } catch {}
+  const id = prompt('Nomor invoice (contoh INV2612…):', last);
+  if (id) location.href = '/order/' + encodeURIComponent(id.trim().toUpperCase());
+};
+
+(async () => {
+  const cfg = await call('/api/config');
+  setName(cfg.siteName); $('demo').hidden = !cfg.demo;
+  st.methods = cfg.methods;
+  const pm = $('methods'); pm.innerHTML = '';
+  cfg.methods.forEach((m) => {
+    const b = document.createElement('button'); b.textContent = m.name + (m.fee ? ` (+${rp(m.fee)})` : '');
+    b.onclick = () => { st.method = m.code; pick(pm, b); update(); };
+    pm.appendChild(b);
+  });
+  st.pkgs = await call('/api/packages?game=mlbb');
+  const pk = $('packages'); pk.innerHTML = '';
+  st.pkgs.forEach((p) => {
+    const b = document.createElement('button');
+    b.innerHTML = `<span class="dm">${DM}<span></span></span><span class="pr"></span>`;
+    b.querySelector('.dm span').textContent = p.name;
+    b.querySelector('.pr').textContent = rp(p.price);
+    b.onclick = () => { st.pkg = p; pick(pk, b); update(); };
+    pk.appendChild(b);
+  });
+})().catch((e) => { $('packages').textContent = 'Gagal memuat: ' + e.message; });
+</script>
+</body>
+</html>

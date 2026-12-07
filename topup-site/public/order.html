@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status Pesanan</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="in"><a class="logo" href="/" id="logo">TopUp<span>Store</span></a></div></header>
+<main style="max-width:520px">
+  <section class="box">
+    <h2>Status Pesanan</h2>
+    <div id="body">Memuat…</div>
+  </section>
+  <p style="text-align:center"><a href="/">← Kembali ke toko</a></p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
+const id = location.pathname.split('/').pop();
+const LABEL = {
+  pending: 'Menunggu pembayaran', paid: 'Pembayaran diterima', processing: 'Sedang diproses',
+  success: 'Berhasil', failed: 'Gagal — dana akan dikembalikan', expired: 'Kedaluwarsa', refunded: 'Dana dikembalikan',
+};
+function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+
+async function load() {
+  const r = await fetch('/api/orders/' + encodeURIComponent(id));
+  const o = await r.json();
+  if (!r.ok) { $('body').textContent = o.error || 'Pesanan tidak ditemukan.'; return; }
+  fetch('/api/config').then((r) => r.json()).then((c) => { $('logo').textContent = c.siteName; document.title = 'Status Pesanan - ' + c.siteName; });
+  $('body').innerHTML = `
+    <div class="sum">
+      <div><span>Invoice</span><span>${esc(o.id)}</span></div>
+      <div><span>Status</span><span class="badge s-${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
+      <div><span>Game</span><span>${esc(o.game)}</span></div>
+      <div><span>Item</span><span>${esc(o.item)}</span></div>
+      <div><span>Akun</span><span>${esc(o.nickname)} (${esc(o.userId)} / ${esc(o.zoneId)})</span></div>
+      <div><span>Pembayaran</span><span>${esc(o.method)}</span></div>
+      ${o.sn ? `<div><span>SN / Bukti</span><span>${esc(o.sn)}</span></div>` : ''}
+      <div class="total"><span>Total</span><span>${rp(o.amount)}</span></div>
+    </div>
+    ${o.payUrl ? `<a href="${esc(o.payUrl)}"><button class="big">Bayar Sekarang</button></a>` : ''}
+    <p class="hint">Simpan nomor invoice ini. Halaman ini diperbarui otomatis.</p>`;
+  if (['pending', 'paid', 'processing'].includes(o.status)) setTimeout(load, 3000);
+}
+load();
+</script>
+</body>
+</html>
