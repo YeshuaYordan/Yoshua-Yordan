@@ -1,6 +1,6 @@
-# Game Top-Up Shop (starter)
+# Nexora: Your Digital Game Store
 
-A top-up website for Mobile Legends: the buyer enters their **User ID + Zone ID**, checks the **nickname**, picks a diamond package, pays, and the diamonds are sent automatically. You earn **sell price − supplier price** on every order.
+A game top-up website (Mobile Legends, Free Fire, PUBG Mobile, Genshin Impact). The buyer enters only the player fields that game needs, checks the account name where the game supports it, picks a product and payment method, pays, and the top-up is sent automatically. You earn **sell price − supplier price** on every order.
 
 It runs in **demo mode** right now (fake payment, fake supplier, fake nickname check), so you can try the whole flow without any accounts or real money.
 
@@ -13,9 +13,8 @@ cp .env.example .env        # then set ADMIN_PASSWORD
 npm start                   # http://localhost:3000
 ```
 
-- Shop: `http://localhost:3000`
-- Order status: `/order/<invoice>`
-- Admin (orders, profit, prices): `/admin`
+- Shop: `http://localhost:3000` (home, games, game top-up, order status, my orders, help center, promotions, legal)
+- Admin (orders, profit, prices, support tickets): `/admin`
 
 Demo test IDs: any number works. User IDs ending in **404** say "not found". User IDs starting with **9999** fail at delivery, so you can test retry and refund.
 
@@ -37,9 +36,18 @@ Demo test IDs: any number works. User IDs ending in **404** say "not found". Use
 6. **Host it on a VPS or any host with a persistent disk** (for example a small VPS, Railway or Render with a disk). The orders are saved in a SQLite file, so serverless hosts like Vercel would lose them unless you move to a hosted database. Use HTTPS, and set the gateway callback URL to `https://<your-domain>/api/callback/payment`.
 7. Test a few real small orders yourself before you advertise.
 
+## Front end
+
+- Pages are built from `tools/pages/*.html` by `python3 tools/pages.py` (shared head and scripts). Edit the files in `tools/pages/`, not the generated ones in `public/`.
+- `public/nx.css`: design tokens (colours, 4px spacing, radii) and all components.
+- `public/app.js`: English/Indonesian text, header, footer, game art, toasts, modals, order history on this device, animation (Lenis smooth scroll, GSAP word reveal on headings, Motion fade-in). Animation is off when the device asks for reduced motion.
+- `public/catalog.js`: games, their player fields and demo packages (used by the server and the preview).
+- `public/api.js` talks to the server. `public/api-mock.js` is a browser-only fake API used only for the preview link.
+- Placeholders to replace before launch: game artwork (no licensed images yet), contact details, social links, sign-in (no accounts yet), legal texts (templates), demo prices.
+
 ## Files
 
 - `server.js`: the API, order flow, admin API and static files.
 - `db.js`: the database tables and the sample packages. The prices are **placeholders**.
 - `adapters/`: supplier, payment and nickname providers. `mock.js` is the demo; `_template.js` is for the real ones.
-- `public/`: the shop, order status, admin and demo payment pages.
+- `public/`: the shop pages, admin page and the demo payment page (`pay-demo.html`, only served in demo mode).

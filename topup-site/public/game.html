@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101116">
+<meta name="description" content="Nexora: Your Digital Game Store. Top up game currencies and in-game items.">
+<title>Top Up · Nexora</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="nx.css">
+</head>
+<body data-nav="games" class="has-mbar">
+<main id="root"></main>
+<div class="mbar" id="mbar" hidden>
+  <div class="t"><span class="small muted" data-i18n="total">Total</span><b id="mTotal">Rp 0</b></div>
+  <button class="btn btn-grad" id="mGo" data-i18n="cont">Continue to Payment</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
+<script src="catalog.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+<script>
+NX.page(async (cfg) => {
+  const { t, esc, rp, I } = NX;
+  const root = document.getElementById('root');
+  const game = cfg.games.find((g) => g.slug === NX.qs('g'));
+  if (!game) {
+    document.body.classList.remove('has-mbar');
+    root.innerHTML = `<div class="wrap"><div class="empty"><div class="ico">${I.search}</div><h2>${esc(t('g.notfound'))}</h2><p>${esc(t('g.notfoundp'))}</p><a class="btn btn-primary" href="games.html">${esc(t('browse'))}</a></div></div>`;
+    return;
+  }
+  document.title = `${game.name} Top Up · Nexora`;
+  const st = { f: {}, nick: null, checked: false, pkg: null, method: null, pkgs: [] };
+  const groups = { qr: 'g.qr', ewallet: 'g.ewallet', bank: 'g.bank' };
+
+  root.innerHTML = `
+  <section class="game-hero"><div class="wrap">${NX.gameArt(game)}
+    <div><h1>${esc(game.name)}</h1><p>${esc(game.desc[NX.lang] || game.desc.en)}</p>
+    <div class="chips"><span class="chip">${esc(game.category)}</span><span class="chip">${esc(game.currency)}</span><span class="chip">${esc(game.region)}</span></div></div>
+  </div></section>
+  <div class="wrap checkout">
+    <div class="steps">
+      <section class="panel" id="p1" data-in aria-labelledby="h1s">
+        <div class="step-h"><span class="step-n">1</span><h2 id="h1s">${esc(t('s1'))}</h2></div>
+        <div class="row" id="fields"></div>
+        ${game.nick ? `<button class="btn btn-ghost btn-block" id="check" style="margin-top:12px">${esc(t('check'))}</button>` : ''}
+        <div id="acc" style="margin-top:12px" aria-live="polite">${game.nick ? '' : `<div class="note info">${esc(t('acc.nocheck'))}</div>`}</div>
+        <p class="hint" style="margin-top:12px">${esc(game.hint[NX.lang] || game.hint.en)}</p>
+      </section>
+      <section class="panel" id="p2" data-in aria-labelledby="h2s">
+        <div class="step-h"><span class="step-n">2</span><h2 id="h2s">${esc(t('s2'))}</h2></div>
+        <div class="opts" id="pkgs" role="radiogroup" aria-labelledby="h2s">${'<div class="skel" style="height:76px"></div>'.repeat(6)}</div>
+        <div class="field" data-err="product"><span class="msg" id="e-product"></span></div>
+        ${cfg.demo ? `<p class="hint" style="margin-top:8px">${esc(t('demo.prices'))}</p>` : ''}
+      </section>
+      <section class="panel" id="p3" data-in aria-labelledby="h3s">
+        <div class="step-h"><span class="step-n">3</span><h2 id="h3s">${esc(t('s3'))}</h2></div>
+        <div id="methods"></div>
+        <div class="field"><span class="msg" id="e-method"></span></div>
+      </section>
+    </div>
+    <aside class="sticky">
+      <section class="panel" id="p4" data-in aria-labelledby="h4s">
+        <div class="step-h"><span class="step-n">4</span><h2 id="h4s">${esc(t('s4'))}</h2></div>
+        <div class="field" id="f-contact"><label for="contact">${esc(t('contact'))}</label>
+          <input class="input" id="contact" autocomplete="email" placeholder="you@email.com / 0812…">
+          <span class="msg" id="e-contact"></span><span class="hint">${esc(t('contact.hint'))}</span></div>
+        <div class="sum" style="margin-top:16px" id="sum"></div>
+        <button class="btn btn-grad btn-block" id="go" style="margin-top:16px;min-height:50px">${esc(t('cont'))}</button>
+        <div id="formErr" style="margin-top:12px" role="alert"></div>
+        <p class="hint" style="margin-top:12px">${esc(t('after'))}</p>
+      </section>
+    </aside>
+  </div>`;
+
+  // Step 1: player fields (only what this game needs)
+  const fieldsBox = document.getElementById('fields');
+  fieldsBox.innerHTML = game.fields.map((d) => `<div class="field" id="ff-${d.key}"><label for="in-${d.key}">${esc(d.label)}</label>
+    ${d.kind === 'select'
+      ? `<select class="select" id="in-${d.key}"><option value="">${esc(d.label)}</option>${d.options.map((o) => `<option>${esc(o)}</option>`).join('')}</select>`
+      : `<input class="input" id="in-${d.key}" inputmode="numeric" autocomplete="off" maxlength="${d.max}" placeholder="${esc(d.ph || '')}">`}
+    <span class="msg"></span></div>`).join('');
+  const valid = (d, v) => d.kind === 'select' ? d.options.includes(v) : new RegExp(`^\\d{${d.min},${d.max}}$`).test(v);
+  game.fields.forEach((d) => {
+    const el = document.getElementById('in-' + d.key);
+    el.addEventListener('input', () => {
+      if (d.kind === 'digits') el.value = el.value.replace(/\D/g, '');
+      st.f[d.key] = el.value; st.nick = null; st.checked = false;
+      document.getElementById('ff-' + d.key).classList.remove('bad');
+      if (game.nick) document.getElementById('acc').innerHTML = '';
+      update();
+    });
+  });
+  function checkFields() {
+    let ok = true;
+    game.fields.forEach((d) => {
+      const box = document.getElementById('ff-' + d.key); const good = valid(d, st.f[d.key] || '');
+      box.classList.toggle('bad', !good);
+      box.querySelector('.msg').textContent = good ? '' : (d.kind === 'select' ? `${t('err.player')}` : `${d.label}: ${d.min}-${d.max} digits`);
+      ok = ok && good;
+    });
+    return ok;
+  }
+  async function checkAccount() {
+    if (!checkFields()) return false;
+    const b = document.getElementById('check'), acc = document.getElementById('acc');
+    b.disabled = true; b.innerHTML = `<span class="spin"></span>${esc(t('checking'))}`;
+    try {
+      const r = await window.NX_API.checkNickname(game.slug, st.f);
+      st.checked = true; st.nick = r.found ? r.nickname : null;
+      acc.innerHTML = r.found
+        ? `<div class="note ok">${I.check.replace('#fff', '#22C55E')}<span>${esc(t('acc.found'))} <b>${esc(r.nickname)}</b>. ${esc(t('acc.sure'))}</span></div>`
+        : `<div class="note bad">${esc(t('acc.none'))}</div>`;
+    } catch (e) { acc.innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
+    b.disabled = false; b.textContent = t('check');
+    update();
+    return !!st.nick;
+  }
+  if (game.nick) document.getElementById('check').onclick = checkAccount;
+
+  // Step 2: products
+  const pkBox = document.getElementById('pkgs');
+  async function loadPkgs() {
+    try {
+      st.pkgs = await window.NX_API.packages(game.slug);
+      if (!st.pkgs.length) { pkBox.innerHTML = `<p class="muted">${esc(t('games.emptyp'))}</p>`; return; }
+      pkBox.innerHTML = st.pkgs.map((p) => {
+        const m = p.name.match(/^(\d[\d.,]*)\s+(.*)$/);
+        return `<button class="opt" role="radio" aria-checked="false" data-id="${p.id}"><span class="chk">${I.check}</span>
+          <span class="q">${m ? `<span style="color:#A78BFA">${I.gem}</span>${esc(m[1])}` : esc(p.name)}</span><span class="u">${esc(m ? m[2] : game.currency)}</span><span class="pr">${rp(p.price)}</span></button>`;
+      }).join('');
+      if (window.Motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) window.Motion.animate(pkBox.querySelectorAll('.opt'), { opacity: [0, 1], y: [8, 0] }, { duration: 0.25, delay: window.Motion.stagger(0.02) });
+    } catch (e) {
+      pkBox.innerHTML = `<div class="note bad" style="grid-column:1/-1;justify-content:space-between;align-items:center">${esc(t('err.load'))}<button class="btn btn-ghost" id="rl">${esc(t('retry'))}</button></div>`;
+      document.getElementById('rl').onclick = () => { pkBox.innerHTML = '<div class="skel" style="height:76px"></div>'.repeat(6); loadPkgs(); };
+    }
+  }
+  pkBox.addEventListener('click', (e) => {
+    const b = e.target.closest('.opt'); if (!b) return;
+    st.pkg = st.pkgs.find((p) => p.id === Number(b.dataset.id));
+    pkBox.querySelectorAll('.opt').forEach((x) => x.setAttribute('aria-checked', x === b));
+    document.getElementById('e-product').textContent = '';
+    update();
+  });
+  loadPkgs();
+
+  // Step 3: payment methods (only what the payment provider offers)
+  const mBox = document.getElementById('methods');
+  const byGroup = {};
+  cfg.methods.forEach((m) => (byGroup[m.group || 'other'] ||= []).push(m));
+  mBox.innerHTML = Object.entries(byGroup).map(([g, ms]) => `<div class="pay-group"><h3>${esc(groups[g] ? t(groups[g]) : g)}</h3>
+    <div class="opts" role="radiogroup" aria-label="${esc(groups[g] ? t(groups[g]) : g)}">${ms.map((m) => `<button class="opt pm" role="radio" aria-checked="false" data-m="${esc(m.code)}">
+      <span class="chk">${I.check}</span><span class="pm-logo">${esc(m.code.slice(0, 4))}</span><span><b style="display:block;font-size:14px">${esc(m.name)}</b><span class="fee">${m.fee ? esc(t('fee')) + ' ' + rp(m.fee) : esc(t('nofee'))}</span></span></button>`).join('')}</div></div>`).join('')
+    || `<p class="muted">—</p>`;
+  mBox.addEventListener('click', (e) => {
+    const b = e.target.closest('.opt'); if (!b) return;
+    st.method = cfg.methods.find((m) => m.code === b.dataset.m);
+    mBox.querySelectorAll('.opt').forEach((x) => x.setAttribute('aria-checked', x === b));
+    document.getElementById('e-method').textContent = '';
+    update();
+  });
+
+  const contact = document.getElementById('contact');
+  contact.addEventListener('input', () => { document.getElementById('f-contact').classList.remove('bad'); document.getElementById('e-contact').textContent = ''; });
+
+  // Step 4: review
+  function update() {
+    const filled = game.fields.every((d) => valid(d, st.f[d.key] || ''));
+    document.getElementById('p1').classList.toggle('done', filled && (!game.nick || !!st.nick));
+    document.getElementById('p2').classList.toggle('done', !!st.pkg);
+    document.getElementById('p3').classList.toggle('done', !!st.method);
+    const fee = st.method ? st.method.fee : 0;
+    const total = st.pkg ? st.pkg.price + fee : 0;
+    const player = game.fields.map((d) => st.f[d.key]).filter(Boolean).join(' · ') || '—';
+    document.getElementById('sum').innerHTML = `
+      <div class="ln"><span>${esc(t('sum.game'))}</span><span>${esc(game.name)}</span></div>
+      <div class="ln"><span>${esc(t('sum.player'))}</span><span>${esc(player)}</span></div>
+      ${st.nick ? `<div class="ln"><span>${esc(t('sum.account'))}</span><span>${esc(st.nick)}</span></div>` : ''}
+      <div class="ln"><span>${esc(t('sum.product'))}</span><span>${st.pkg ? esc(st.pkg.name) : '—'}</span></div>
+      <div class="ln"><span>${esc(t('sum.price'))}</span><span>${st.pkg ? rp(st.pkg.price) : '—'}</span></div>
+      <div class="ln"><span>${esc(t('sum.method'))}</span><span>${st.method ? esc(st.method.name) : '—'}</span></div>
+      <div class="ln"><span>${esc(t('sum.fee'))}</span><span>${st.method ? rp(fee) : '—'}</span></div>
+      <div class="ln tot"><span>${esc(t('sum.total'))}</span><span>${rp(total)}</span></div>`;
+    document.getElementById('mTotal').textContent = rp(total);
+  }
+  update();
+  document.getElementById('mbar').hidden = false;
+
+  let busy = false;
+  async function submit() {
+    if (busy) return;
+    const fe = document.getElementById('formErr'); fe.innerHTML = '';
+    let first = null;
+    if (!checkFields()) first ||= document.getElementById('p1');
+    if (!st.pkg) { document.getElementById('e-product').textContent = t('err.product'); first ||= document.getElementById('p2'); }
+    if (!st.method) { document.getElementById('e-method').textContent = t('err.method'); first ||= document.getElementById('p3'); }
+    const c = contact.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) && !/^\+?\d{9,15}$/.test(c.replace(/[\s-]/g, ''))) {
+      document.getElementById('f-contact').classList.add('bad'); document.getElementById('e-contact').textContent = t('err.contact'); first ||= document.getElementById('p4');
+    }
+    if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (game.nick && !st.nick) {
+      if (st.checked) { document.getElementById('p1').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (!(await checkAccount())) { document.getElementById('p1').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    }
+    busy = true;
+    const btns = [document.getElementById('go'), document.getElementById('mGo')];
+    btns.forEach((b) => { b.disabled = true; b.innerHTML = `<span class="spin"></span>${esc(t('processing'))}`; });
+    try {
+      const r = await window.NX_API.createOrder({ game: game.slug, fields: st.f, packageId: st.pkg.id, method: st.method.code, contact: c });
+      NX.history.add(r.orderId);
+      location.href = r.payUrl;
+    } catch (e) {
+      const msg = e.field && t('err.' + e.field) !== 'err.' + e.field ? t('err.' + e.field) : e.message;
+      fe.innerHTML = `<div class="note bad">${esc(msg)}</div>`;
+      NX.toast(msg, 'bad');
+      busy = false;
+      btns.forEach((b) => { b.disabled = false; b.textContent = t('cont'); });
+    }
+  }
+  document.getElementById('go').onclick = submit;
+  document.getElementById('mGo').onclick = submit;
+});
+</script>
+</body>
+</html>

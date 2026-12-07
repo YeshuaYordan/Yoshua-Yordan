@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101116">
+<meta name="description" content="Nexora: Your Digital Game Store. Top up game currencies and in-game items.">
+<title>Help Center · Nexora</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="nx.css">
+</head>
+<body data-nav="help">
+<main class="wrap">
+  <div class="page-head"><h1 data-reveal data-i18n="h.h">Help Center</h1><p data-i18n="h.p"></p></div>
+
+  <section class="panel" id="track" data-in>
+    <h2 style="font-size:18px;margin-bottom:12px" data-i18n="tr.h">Track your order</h2>
+    <form id="trackF" class="field" novalidate style="grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px">
+      <label class="sr" for="tq" data-i18n="tr.h">Track your order</label>
+      <input class="input" id="tq" data-i18n-ph="tr.ph" autocomplete="off" style="text-transform:uppercase">
+      <button class="btn btn-primary" data-i18n="tr.btn">Track</button>
+      <span class="msg" id="te" style="grid-column:1/-1"></span>
+    </form>
+  </section>
+
+  <div class="two" style="margin-top:20px">
+    <div style="display:grid;gap:20px">
+      <section class="panel faq" data-in><h2 style="font-size:18px" data-i18n="faq.h">Frequently asked questions</h2><div id="faq"></div></section>
+      <section class="panel" data-in><h2 style="font-size:18px;margin-bottom:8px" data-i18n="pa.h">Payment assistance</h2><p class="text2" data-i18n="pa.p"></p></section>
+      <section class="panel" data-in><h2 style="font-size:18px;margin-bottom:8px" data-i18n="rf.h">Refund information</h2><p class="text2" data-i18n="rf.p"></p>
+        <a class="btn btn-ghost" style="margin-top:16px" href="legal.html?p=refund" data-i18n="refund">Refund Policy</a></section>
+    </div>
+    <section class="panel" id="contact" data-in>
+      <h2 style="font-size:18px" data-i18n="cs.h">Contact support</h2>
+      <p class="text2" style="margin:4px 0 16px" data-i18n="cs.p"></p>
+      <form id="cf" novalidate style="display:grid;gap:14px">
+        <div class="field" id="f-orderId"><label for="c-order" data-i18n="cs.order">Order number (optional)</label><input class="input" id="c-order" autocomplete="off" style="text-transform:uppercase"><span class="msg"></span></div>
+        <div class="field" id="f-email"><label for="c-email" data-i18n="cs.email">Email address</label><input class="input" id="c-email" type="email" autocomplete="email"><span class="msg"></span></div>
+        <div class="field" id="f-category"><label for="c-cat" data-i18n="cs.cat">Issue category</label><select class="select" id="c-cat"></select><span class="msg"></span></div>
+        <div class="field" id="f-message"><label for="c-msg" data-i18n="cs.msg">Message</label><textarea class="textarea" id="c-msg" maxlength="2000"></textarea><span class="msg"></span></div>
+        <button class="btn btn-grad btn-block" id="send" data-i18n="cs.send">Send message</button>
+        <div id="cres" role="status"></div>
+      </form>
+      <p class="hint" style="margin-top:16px">support@nexora.example · WhatsApp +62 800 0000 0000 <span class="devtag" style="margin-left:4px" data-i18n="dev">Development placeholder</span></p>
+    </section>
+  </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
+<script src="catalog.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+<script>
+NX.page(async () => {
+  const { t, esc } = NX;
+  document.getElementById('faq').innerHTML = [1, 2, 3, 4, 5].map((i) => `<details><summary>${esc(t('faq.q' + i))}</summary><p>${esc(t('faq.a' + i))}</p></details>`).join('');
+  const cat = document.getElementById('c-cat');
+  cat.innerHTML = `<option value="">${esc(t('cs.choose'))}</option>` + ['order', 'payment', 'refund', 'account', 'other'].map((c) => `<option value="${c}">${esc(t('cat.' + c))}</option>`).join('');
+  const pre = NX.qs('order'); if (pre) { document.getElementById('c-order').value = pre; cat.value = 'order'; }
+
+  document.getElementById('trackF').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = document.getElementById('tq').value.trim().toUpperCase();
+    if (!v) { document.getElementById('te').textContent = t('tr.bad'); return; }
+    location.href = 'order.html?id=' + encodeURIComponent(v);
+  });
+
+  const setErr = (f, msg) => { const b = document.getElementById('f-' + f); if (!b) return; b.classList.toggle('bad', !!msg); b.querySelector('.msg').textContent = msg || ''; };
+  ['orderId', 'email', 'category', 'message'].forEach((f) => document.getElementById('f-' + f).addEventListener('input', () => setErr(f, '')));
+  document.getElementById('cf').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = { orderId: document.getElementById('c-order').value.trim().toUpperCase(), email: document.getElementById('c-email').value.trim(), category: cat.value, message: document.getElementById('c-msg').value.trim() };
+    let bad = false;
+    if (body.orderId && !/^[A-Z0-9]{8,24}$/.test(body.orderId)) { setErr('orderId', t('err.orderId')); bad = true; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) { setErr('email', t('err.email')); bad = true; }
+    if (!body.category) { setErr('category', t('err.category')); bad = true; }
+    if (body.message.length < 10) { setErr('message', t('err.message')); bad = true; }
+    if (bad) return;
+    const b = document.getElementById('send'); b.disabled = true; b.innerHTML = `<span class="spin"></span>${esc(t('cs.sending'))}`;
+    try {
+      const r = await window.NX_API.support(body);
+      document.getElementById('cres').innerHTML = `<div class="note ok"><span><b>${esc(t('cs.sent'))} #${esc(r.ticket)}.</b> ${esc(t('cs.sentp'))}</span></div>`;
+      document.getElementById('c-msg').value = '';
+      NX.toast(`${t('cs.sent')} #${r.ticket}`);
+    } catch (err) {
+      if (err.field) setErr(err.field, t('err.' + err.field));
+      else document.getElementById('cres').innerHTML = `<div class="note bad">${esc(err.message)}</div>`;
+    }
+    b.disabled = false; b.textContent = t('cs.send');
+  });
+});
+</script>
+</body>
+</html>

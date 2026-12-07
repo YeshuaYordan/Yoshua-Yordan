@@ -1,0 +1,38 @@
+<!-- title: All Games · Nexora -->
+<body data-nav="games">
+<main class="wrap">
+  <div class="page-head"><h1 data-reveal data-i18n="games.h">All Games</h1><p data-i18n="games.p">Choose a game to start your top-up.</p></div>
+  <div class="filters">
+    <div style="flex:1 1 240px;max-width:360px"><label class="sr" for="q" data-i18n="search.title">Search games</label><input class="input" id="q" type="search" data-i18n-ph="search.ph" autocomplete="off"></div>
+    <div id="cats" style="display:flex;gap:8px;flex-wrap:wrap" role="group" aria-label="Category"></div>
+  </div>
+  <div class="grid-games" id="list"></div>
+  <div class="empty" id="none" hidden>
+    <div class="ico"></div>
+    <h2 data-i18n="games.empty">No games found</h2><p data-i18n="games.emptyp">Try another name or category.</p>
+  </div>
+</main>
+<!-- scripts -->
+<script>
+NX.page(async (cfg) => {
+  const { t, esc } = NX;
+  const q = document.getElementById('q'), list = document.getElementById('list'), none = document.getElementById('none');
+  none.querySelector('.ico').innerHTML = NX.I.search;
+  const cats = ['all', ...new Set(cfg.games.map((g) => g.category))];
+  let cat = 'all';
+  const catBox = document.getElementById('cats');
+  catBox.innerHTML = cats.map((c) => `<button class="pill" data-c="${esc(c)}" aria-pressed="${c === cat}">${esc(c === 'all' ? t('all') : c)}</button>`).join('');
+  catBox.onclick = (e) => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; catBox.querySelectorAll('.pill').forEach((p) => p.setAttribute('aria-pressed', p === b)); draw(); };
+  q.value = NX.qs('q') || '';
+  function draw() {
+    const v = q.value.trim().toLowerCase();
+    const g = cfg.games.filter((x) => (cat === 'all' || x.category === cat) && (!v || x.name.toLowerCase().includes(v)));
+    list.innerHTML = g.map(NX.gameCard).join('');
+    none.hidden = g.length > 0;
+    NX.observeIn(list);
+  }
+  q.addEventListener('input', draw);
+  draw();
+});
+</script>
+</body>

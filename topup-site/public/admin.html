@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Shop Admin</title>
+<title>Nexora Admin</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header><div class="in"><span class="logo">Admin</span><span class="demo" id="mode"></span></div></header>
+<header><div class="in"><span class="logo">Nexora <span>Admin</span></span><span class="demo" id="mode"></span></div></header>
 <main>
   <section class="box" id="login">
     <h2>Log in</h2>
@@ -29,6 +29,11 @@
       <div class="scroll"><table id="orders"></table></div>
     </section>
 
+    <section class="box" style="margin-bottom:16px">
+      <h2>Support tickets</h2>
+      <div class="scroll"><table id="tickets"></table></div>
+    </section>
+
     <section class="box">
       <h2>Packages &amp; prices</h2>
       <p class="hint">Cost = what the supplier charges you. Price = what buyers pay. SKU = the supplier's product code. Starting prices are placeholders: set real ones once you pick a supplier.</p>
@@ -36,6 +41,7 @@
     </section>
   </div>
 </main>
+<script src="catalog.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
@@ -74,24 +80,31 @@ async function render(s) {
       <td>${o.status === 'failed' ? `<button data-retry="${esc(o.id)}">Retry</button> <button class="ghost" data-refund="${esc(o.id)}">Mark refunded</button>` : ''}</td>
     </tr>`).join('');
 
+  const tk = await api('tickets');
+  $('tickets').innerHTML = tk.length ? '<tr><th>#</th><th>Time</th><th>Email</th><th>Order</th><th>Category</th><th>Message</th><th>Status</th><th></th></tr>' +
+    tk.map((x) => `<tr><td>${x.id}</td><td>${new Date(x.created_at).toLocaleString()}</td><td>${esc(x.email)}</td><td>${esc(x.order_id || '')}</td><td>${esc(x.category)}</td>
+      <td style="white-space:pre-wrap;max-width:360px">${esc(x.message)}</td><td>${esc(x.status)}</td><td>${x.status === 'open' ? `<button data-close="${x.id}">Close</button>` : ''}</td></tr>`).join('')
+    : '<tr><td class="hint">No tickets yet.</td></tr>';
+
   const pk = await api('packages');
-  $('pkgs').innerHTML = '<tr><th>Name</th><th>SKU</th><th>Cost</th><th>Price</th><th>Margin</th><th>On</th><th></th></tr>' +
-    pk.map((p) => `<tr data-id="${p.id}">
+  $('pkgs').innerHTML = '<tr><th>Game</th><th>Name</th><th>SKU</th><th>Cost</th><th>Price</th><th>Margin</th><th>On</th><th></th></tr>' +
+    pk.map((p) => `<tr data-id="${p.id}"><td>${esc(p.game)}</td>
       <td><input name="name" value="${esc(p.name)}"></td><td><input name="sku" value="${esc(p.sku)}"></td>
       <td><input name="cost" type="number" value="${p.cost}"></td><td><input name="price" type="number" value="${p.price}"></td>
       <td>${rp(p.price - p.cost)}</td><td><input name="active" type="checkbox" ${p.active ? 'checked' : ''} style="width:auto"></td>
       <td><button data-save="${p.id}">Save</button></td></tr>`).join('') +
-    `<tr id="newrow"><td><input name="name" placeholder="e.g. Weekly Diamond Pass"></td><td><input name="sku" placeholder="supplier code"></td>
+    `<tr id="newrow"><td><select name="game" style="background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px">${(window.NX_CATALOG?.games || []).map((g) => `<option value="${g.slug}">${g.slug}</option>`).join('')}</select></td><td><input name="name" placeholder="e.g. Weekly Diamond Pass"></td><td><input name="sku" placeholder="supplier code"></td>
       <td><input name="cost" type="number"></td><td><input name="price" type="number"></td><td></td><td></td><td><button id="add">Add</button></td></tr>`;
 }
 document.addEventListener('click', async (e) => {
   const t = e.target;
   try {
+    if (t.dataset.close) { await api(`tickets/${t.dataset.close}/close`, 'POST'); render(); }
     if (t.dataset.retry && confirm('Send this order to the supplier again?')) { await api(`orders/${t.dataset.retry}/retry`, 'POST'); render(); }
     if (t.dataset.refund && confirm('Did you already send the money back to the buyer?')) { await api(`orders/${t.dataset.refund}/refunded`, 'POST'); render(); }
     if (t.dataset.save || t.id === 'add') {
       const tr = t.closest('tr'); const v = (n) => tr.querySelector(`[name=${n}]`);
-      const body = { game: 'mlbb', name: v('name').value, sku: v('sku').value, cost: v('cost').value, price: v('price').value, active: t.id === 'add' || v('active').checked };
+      const body = { game: t.id === 'add' ? v('game').value : undefined, name: v('name').value, sku: v('sku').value, cost: v('cost').value, price: v('price').value, active: t.id === 'add' || v('active').checked };
       if (Number(body.price) < Number(body.cost) && !confirm('Price is lower than cost: you would lose money. Save anyway?')) return;
       await api(t.id === 'add' ? 'packages' : `packages/${t.dataset.save}`, t.id === 'add' ? 'POST' : 'PUT', body);
       render();

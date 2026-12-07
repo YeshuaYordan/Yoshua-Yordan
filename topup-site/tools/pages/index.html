@@ -1,0 +1,66 @@
+<!-- title: Nexora Game Store -->
+<body data-nav="home">
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1 data-reveal data-i18n="hero.h">Your Game. Your Power.</h1>
+        <p data-i18n="hero.p">Top up your favorite games with a smooth, secure, and simple experience.</p>
+        <div class="cta">
+          <a class="btn btn-grad" href="games.html" data-i18n="hero.explore">Explore Games</a>
+          <a class="btn btn-ghost" href="promotions.html" data-i18n="hero.promos">View Promotions</a>
+        </div>
+        <div class="trust" id="trust"></div>
+      </div>
+      <div class="hero-visual" id="heroVis" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <div><h2 data-reveal data-i18n="pop.h">Popular Games</h2><p data-i18n="pop.p">Find your favorite game and get back to playing.</p></div>
+        <a class="btn btn-ghost" href="games.html" data-i18n="pop.all">View All Games</a>
+      </div>
+      <div class="grid-games" id="popular">
+        <div class="skel" style="aspect-ratio:4/4.2"></div><div class="skel" style="aspect-ratio:4/4.2"></div><div class="skel" style="aspect-ratio:4/4.2"></div><div class="skel" style="aspect-ratio:4/4.2"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap">
+      <div class="promo" data-in>
+        <svg class="deco" width="260" height="260" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.5 28.6 8.75v14.5L16 30.5 3.4 23.25V8.75Z" fill="none" stroke="#fff" stroke-width="1"/><path d="M16 6.5 24.2 11.25v9.5L16 25.5 7.8 20.75v-9.5Z" fill="none" stroke="#fff" stroke-width="1"/></svg>
+        <div><h2 data-i18n="promo.h">More Value. More Gaming.</h2><p data-i18n="promo.p">Discover available deals and special offers.</p></div>
+        <a class="btn" href="promotions.html" data-i18n="promo.btn">See Promotions</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head"><h2 data-reveal data-i18n="why.h">Why Choose Nexora</h2></div>
+      <div class="feats" id="feats"></div>
+    </div>
+  </section>
+</main>
+<!-- scripts -->
+<script>
+NX.page(async (cfg) => {
+  const { t, I, esc } = NX;
+  const tick = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>';
+  document.getElementById('trust').innerHTML = ['trust.1', 'trust.2', 'trust.3'].map((k) => `<span>${tick}${esc(t(k))}</span>`).join('');
+  document.getElementById('feats').innerHTML = [['bolt', 'why.1'], ['shield', 'why.2'], ['tap', 'why.3'], ['chat', 'why.4']]
+    .map(([ic, k]) => `<div class="card feat" data-in><div class="ico">${I[ic]}</div><h3>${esc(t(k))}</h3><p>${esc(t(k + 'p'))}</p></div>`).join('');
+  document.getElementById('popular').innerHTML = cfg.games.slice(0, 8).map(NX.gameCard).join('');
+  const rings = [140, 110, 80].map((r, i) => {
+    const pts = [...Array(6)].map((_, k) => { const a = Math.PI / 3 * k - Math.PI / 2; return `${200 + r * Math.cos(a)},${160 + r * Math.sin(a)}`; }).join(' ');
+    return `<polygon points="${pts}" fill="none" stroke="#8B5CF6" stroke-opacity="${0.18 + i * 0.12}" stroke-width="1.5"/>`;
+  }).join('');
+  document.getElementById('heroVis').innerHTML =
+    `<svg viewBox="0 0 400 320" style="position:absolute;inset:0;width:100%;height:100%"><defs><radialGradient id="hvg"><stop offset="0" stop-color="#8B5CF6" stop-opacity=".35"/><stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/></radialGradient></defs><circle cx="200" cy="160" r="150" fill="url(#hvg)"/>${rings}</svg>` +
+    cfg.games.slice(0, 3).map((g, i) => `<div class="hv-card" style="--i:${i - 1}">${NX.gameArt(g, false)}</div>`).join('');
+});
+</script>
+</body>

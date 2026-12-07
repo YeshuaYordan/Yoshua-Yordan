@@ -1,12 +1,13 @@
+/* Admin page styles (the shop uses nx.css). */
 :root {
-  --bg: #0d1020; --card: #171b33; --card2: #1f2446; --line: #2c3263;
-  --text: #eef0ff; --mute: #9aa0c8; --accent: #6c5cff; --accent2: #22d3ee;
+  --bg: #101116; --card: #1D1F29; --card2: #242633; --line: #30313F;
+  --text: #FFFFFF; --mute: #B6B6C5; --accent: #8B5CF6; --accent2: #A78BFA;
   --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444; --r: 14px;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 a { color: var(--accent2); }
-header { background: linear-gradient(90deg, #1a1440, #0f2a44); border-bottom: 1px solid var(--line); }
+header { background: #171820; border-bottom: 1px solid var(--line); }
 header .in { max-width: 960px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; gap: 10px; }
 .logo { font-weight: 800; font-size: 20px; letter-spacing: .3px; text-decoration: none; color: var(--text); }
 .logo span { color: var(--accent2); }

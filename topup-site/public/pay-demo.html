@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101116">
+<meta name="description" content="Nexora: Your Digital Game Store. Top up game currencies and in-game items.">
+<title>Demo Payment · Nexora</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="nx.css">
+</head>
+<body data-nav="">
+<main class="wrap" style="max-width:520px">
+  <div class="page-head" style="padding-bottom:16px"><span class="devtag" data-i18n="dev">Development placeholder</span><h1 style="margin-top:12px" data-i18n="pd.title">Demo payment</h1></div>
+  <section class="panel">
+    <p class="text2" data-i18n="pd.p">This page exists only in development.</p>
+    <svg id="qr" viewBox="0 0 21 21" shape-rendering="crispEdges" style="width:180px;height:180px;margin:20px auto;background:#fff;border-radius:12px;padding:12px" aria-hidden="true"></svg>
+    <div class="sum"><div class="ln"><span data-i18n="o.number">Order number</span><span id="oid"></span></div><div class="ln tot"><span data-i18n="sum.total">Total</span><span id="amt"></span></div></div>
+    <div style="display:grid;gap:8px;margin-top:16px">
+      <button class="btn btn-grad btn-block" id="ok" data-i18n="pd.ok">Simulate successful payment</button>
+      <button class="btn btn-ghost btn-block" id="no" data-i18n="pd.cancel">Simulate cancelled payment</button>
+    </div>
+    <div id="err" style="margin-top:12px" role="alert"></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
+<script src="catalog.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+<script>
+NX.page(async () => {
+  const order = NX.qs('order') || '', amount = NX.qs('amount') || '0', tok = NX.qs('t') || '';
+  document.getElementById('oid').textContent = order;
+  document.getElementById('amt').textContent = NX.rp(amount);
+  let s = [...order].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) >>> 0 || 1, r = '';
+  const fin = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`;
+  for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) {
+    if ((x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12)) continue;
+    s = s * 16807 % 2147483647; if (s % 2) r += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+  }
+  document.getElementById('qr').innerHTML = `<g fill="#111">${r}${fin(0, 0)}${fin(14, 0)}${fin(0, 14)}</g>`;
+  async function go(status, btn) {
+    document.querySelectorAll('button').forEach((b) => b.disabled = true);
+    btn.innerHTML = `<span class="spin"></span>${NX.esc(NX.t('processing'))}`;
+    try { await window.NX_API.mockPay({ orderId: order, amount, t: tok, status }); location.href = 'order.html?id=' + encodeURIComponent(order); }
+    catch (e) { document.getElementById('err').innerHTML = `<div class="note bad">${NX.esc(e.message)}</div>`; document.querySelectorAll('button').forEach((b) => b.disabled = false); NX.applyI18n(); }
+  }
+  document.getElementById('ok').onclick = (e) => go('paid', e.currentTarget);
+  document.getElementById('no').onclick = (e) => go('expired', e.currentTarget);
+});
+</script>
+</body>
+</html>

@@ -6,16 +6,11 @@ const sign = (s) => crypto.createHmac('sha256', SECRET).update(s).digest('hex');
 
 module.exports = {
   name: 'mock',
-  methods: [
-    { code: 'QRIS', name: 'QRIS', fee: 0 },
-    { code: 'DANA', name: 'DANA', fee: 0 },
-    { code: 'OVO', name: 'OVO', fee: 0 },
-    { code: 'BCAVA', name: 'BCA Virtual Account', fee: 0 },
-  ],
+  methods: require('../../public/catalog.js').demoMethods,
   async createPayment({ orderId, amount, method }) {
     // A real gateway returns its own checkout URL / QR string here.
     const token = sign(`${orderId}:${amount}`);
-    return { payRef: 'MOCK-' + orderId, payUrl: `/mock-pay.html?order=${orderId}&amount=${amount}&t=${token}` };
+    return { payRef: 'MOCK-' + orderId, payUrl: `pay-demo.html?order=${orderId}&amount=${amount}&t=${token}` };
   },
   // Return { orderId, status: 'paid' | 'expired' | 'failed', amount } or null if the signature is wrong.
   verifyCallback({ headers, rawBody }) {

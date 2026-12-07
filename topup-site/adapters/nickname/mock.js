@@ -9,7 +9,7 @@ module.exports = {
   // Return { found: true, nickname } or { found: false }
   async check({ game, userId, zoneId }) {
     if (userId.endsWith('404')) return { found: false };
-    const n = Number(userId.slice(-6)) + Number(zoneId);
+    const n = Number(userId.slice(-6)) + (Number(zoneId) || 0);
     return { found: true, nickname: `${A[n % 8]}${B[(n >> 3) % 8]}${userId.slice(-2)}` };
   },
 };

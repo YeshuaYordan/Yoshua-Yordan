@@ -4,7 +4,7 @@
 module.exports = {
   name: 'template',
   // List the channels you enabled in the gateway dashboard. fee = extra Rp added to the price (or 0).
-  methods: [{ code: 'QRIS', name: 'QRIS', fee: 0 }],
+  methods: [{ code: 'QRIS', name: 'QRIS', group: 'qr', fee: 0 }], // group: qr | ewallet | bank
   // Create the invoice. Amount is already computed by the server. Set the gateway's
   // callback URL to  https://<your-domain>/api/callback/payment
   async createPayment({ orderId, amount, method, contact, itemName }) {

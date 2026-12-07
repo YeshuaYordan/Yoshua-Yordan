@@ -7,11 +7,25 @@ const db = require('./db');
 const { supplier, payment, nickname } = require('./adapters');
 
 const PORT = Number(process.env.PORT || 3000);
-const SITE_NAME = process.env.SITE_NAME || 'TopUp Store';
+const SITE_NAME = process.env.SITE_NAME || 'Nexora';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const PAY_EXPIRE_MIN = Number(process.env.PAY_EXPIRE_MIN || 60);
 const PUBLIC = path.join(__dirname, 'public');
-const GAMES = { mlbb: { name: 'Mobile Legends', zone: true } };
+const CATALOG = require('./public/catalog.js');
+const GAMES = Object.fromEntries(CATALOG.games.map((g) => [g.slug, g]));
+
+// Checks the player fields a game needs. Returns { userId, zoneId } or { error }.
+function playerFields(game, f) {
+  if (!game || !f || typeof f !== 'object') return { error: 'Missing player information.' };
+  const out = { userId: '', zoneId: '' };
+  for (const d of game.fields) {
+    const v = typeof f[d.key] === 'string' ? f[d.key].trim() : '';
+    if (d.kind === 'digits' && !digits(v, d.min, d.max)) return { error: `${d.label} must be ${d.min}-${d.max} digits.` };
+    if (d.kind === 'select' && !d.options.includes(v)) return { error: `Choose a ${d.label}.` };
+    out[d.key] = v;
+  }
+  return out;
+}
 
 // ---------- helpers ----------
 const now = () => Date.now();
@@ -123,7 +137,7 @@ async function api(req, res, url) {
   const m = req.method; const p = url.pathname;
 
   if (m === 'GET' && p === '/api/config') {
-    return send(res, 200, { siteName: SITE_NAME, games: GAMES, methods: payment.methods, demo: payment.name === 'mock' || supplier.name === 'mock' });
+    return send(res, 200, { siteName: SITE_NAME, games: CATALOG.games, methods: payment.methods, demo: payment.name === 'mock' || supplier.name === 'mock' });
   }
 
   if (m === 'GET' && p === '/api/packages') {
@@ -132,55 +146,69 @@ async function api(req, res, url) {
   }
 
   if (m === 'POST' && p === '/api/check-nickname') {
-    if (limited(ip, 'nick', 15, 60000)) return send(res, 429, { error: 'Terlalu banyak percobaan, coba lagi sebentar.' });
+    if (limited(ip, 'nick', 15, 60000)) return send(res, 429, { error: 'Too many checks. Try again in a minute.' });
     const b = json(await readBody(req));
-    if (!digits(b.userId, 4, 12) || !digits(b.zoneId, 1, 6)) return send(res, 400, { error: 'User ID dan Zone ID harus angka.' });
+    const game = GAMES[b.game];
+    if (!game || !game.nick) return send(res, 400, { error: 'This game has no account check.' });
+    const pf = playerFields(game, b.fields);
+    if (pf.error) return send(res, 400, { error: pf.error });
     try {
-      const r = await nickname.check({ game: 'mlbb', userId: b.userId, zoneId: b.zoneId });
+      const r = await nickname.check({ game: game.slug, userId: pf.userId, zoneId: pf.zoneId });
       return send(res, 200, r.found ? { found: true, nickname: r.nickname } : { found: false });
-    } catch (e) { return send(res, 502, { error: 'Cek ID sedang tidak tersedia.' }); }
+    } catch (e) { return send(res, 502, { error: 'Account check is unavailable right now.' }); }
   }
 
   if (m === 'POST' && p === '/api/orders') {
-    if (limited(ip, 'order', 10, 600000)) return send(res, 429, { error: 'Terlalu banyak pesanan, coba lagi nanti.' });
+    if (limited(ip, 'order', 10, 600000)) return send(res, 429, { error: 'Too many orders. Try again later.' });
     const b = json(await readBody(req));
-    if (!digits(b.userId, 4, 12) || !digits(b.zoneId, 1, 6)) return send(res, 400, { error: 'User ID dan Zone ID harus angka.' });
-    const contact = String(b.contact || '').replace(/[^\d+]/g, '');
-    if (!/^\+?\d{9,15}$/.test(contact)) return send(res, 400, { error: 'Nomor WhatsApp tidak valid.' });
+    const game = GAMES[b.game];
+    if (!game) return send(res, 400, { error: 'Unknown game.' });
+    const pf = playerFields(game, b.fields);
+    if (pf.error) return send(res, 400, { error: pf.error, field: 'player' });
+    const contact = String(b.contact || '').trim().slice(0, 120);
+    const isMail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
+    const isPhone = /^\+?\d{9,15}$/.test(contact.replace(/[\s-]/g, ''));
+    if (!isMail && !isPhone) return send(res, 400, { error: 'Enter a valid email or WhatsApp number.', field: 'contact' });
     const method = payment.methods.find((x) => x.code === b.method);
-    if (!method) return send(res, 400, { error: 'Pilih metode pembayaran.' });
-    const pkg = db.prepare('SELECT * FROM packages WHERE id = ? AND active = 1').get(Number(b.packageId));
-    if (!pkg) return send(res, 400, { error: 'Pilih paket.' });
-    // Check the ID again on the server; never trust the browser.
-    let nick;
-    try {
-      const r = await nickname.check({ game: pkg.game, userId: b.userId, zoneId: b.zoneId });
-      if (!r.found) return send(res, 400, { error: 'ID tidak ditemukan. Periksa User ID dan Zone ID.' });
-      nick = r.nickname;
-    } catch { return send(res, 502, { error: 'Cek ID sedang tidak tersedia.' }); }
+    if (!method) return send(res, 400, { error: 'Choose a payment method.', field: 'method' });
+    const pkg = db.prepare('SELECT * FROM packages WHERE id = ? AND game = ? AND active = 1').get(Number(b.packageId), game.slug);
+    if (!pkg) return send(res, 400, { error: 'Choose a product.', field: 'product' });
+    // Check the account again on the server; never trust the browser.
+    let nick = null;
+    if (game.nick) {
+      try {
+        const r = await nickname.check({ game: game.slug, userId: pf.userId, zoneId: pf.zoneId });
+        if (!r.found) return send(res, 400, { error: 'Account not found. Check your player information.', field: 'player' });
+        nick = r.nickname;
+      } catch { return send(res, 502, { error: 'Account check is unavailable right now.' }); }
+    }
 
-    const amount = pkg.price + (method.fee || 0); // price always from the database
+    const fee = method.fee || 0;
+    const amount = pkg.price + fee; // price always from the database
     const id = newOrderId();
-    db.prepare(`INSERT INTO orders (id, game, package_id, package_name, sku, user_id, zone_id, nickname, contact, method, amount, cost, status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`)
-      .run(id, pkg.game, pkg.id, pkg.name, pkg.sku, b.userId, b.zoneId, nick, contact, method.code, amount, pkg.cost, now());
+    db.prepare(`INSERT INTO orders (id, game, package_id, package_name, sku, user_id, zone_id, nickname, contact, method, amount, fee, cost, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`)
+      .run(id, game.slug, pkg.id, pkg.name, pkg.sku, pf.userId, pf.zoneId, nick, isMail ? contact : contact.replace(/[\s-]/g, ''), method.code, amount, fee, pkg.cost, now());
     try {
-      const pay = await payment.createPayment({ orderId: id, amount, method: method.code, contact, itemName: `${GAMES[pkg.game].name} ${pkg.name}` });
+      const pay = await payment.createPayment({ orderId: id, amount, method: method.code, contact, itemName: `${game.name} ${pkg.name}` });
       db.prepare('UPDATE orders SET pay_ref = ?, pay_url = ? WHERE id = ?').run(pay.payRef, pay.payUrl, id);
       return send(res, 200, { orderId: id, payUrl: pay.payUrl });
     } catch (e) {
       move(id, 'pending', 'expired', { note: 'Payment create failed: ' + e.message });
-      return send(res, 502, { error: 'Pembayaran sedang bermasalah, coba lagi.' });
+      return send(res, 502, { error: 'Payment is unavailable right now. Please try again.' });
     }
   }
 
   let mm;
   if (m === 'GET' && (mm = p.match(/^\/api\/orders\/([A-Z0-9]{8,20})$/))) {
     const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(mm[1]);
-    if (!o) return send(res, 404, { error: 'Pesanan tidak ditemukan.' });
+    if (!o) return send(res, 404, { error: 'Order not found.' });
+    const g = GAMES[o.game];
+    const m = payment.methods.find((x) => x.code === o.method);
     return send(res, 200, {
-      id: o.id, game: GAMES[o.game]?.name, item: o.package_name, userId: o.user_id, zoneId: o.zone_id,
-      nickname: o.nickname, amount: o.amount, method: o.method, status: o.status,
+      id: o.id, game: o.game, gameName: g?.name, item: o.package_name,
+      player: (g?.fields || []).map((d) => ({ label: d.label, value: d.key === 'userId' ? o.user_id : o.zone_id })),
+      nickname: o.nickname, price: o.amount - o.fee, fee: o.fee, amount: o.amount, method: m ? m.name : o.method, status: o.status,
       payUrl: o.status === 'pending' ? o.pay_url : null, sn: o.status === 'success' ? o.sn : null,
       createdAt: o.created_at,
     });
@@ -213,6 +241,22 @@ async function api(req, res, url) {
     return send(res, r.code, r.body);
   }
 
+  // Support form: saved as a ticket, shown in /admin.
+  if (m === 'POST' && p === '/api/support') {
+    if (limited(ip, 'ticket', 5, 600000)) return send(res, 429, { error: 'Too many messages. Try again later.' });
+    const b = json(await readBody(req));
+    const email = String(b.email || '').trim().slice(0, 120);
+    const cats = ['order', 'payment', 'refund', 'account', 'other'];
+    const msg = String(b.message || '').trim().slice(0, 2000);
+    const orderId = String(b.orderId || '').trim().toUpperCase().slice(0, 24);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 400, { error: 'Enter a valid email.', field: 'email' });
+    if (!cats.includes(b.category)) return send(res, 400, { error: 'Choose a category.', field: 'category' });
+    if (msg.length < 10) return send(res, 400, { error: 'Write at least 10 characters.', field: 'message' });
+    if (orderId && !/^[A-Z0-9]{8,24}$/.test(orderId)) return send(res, 400, { error: 'Order number looks wrong.', field: 'orderId' });
+    const r = db.prepare('INSERT INTO tickets (order_id, email, category, message, created_at) VALUES (?, ?, ?, ?, ?)').run(orderId || null, email, b.category, msg, now());
+    return send(res, 200, { ok: true, ticket: Number(r.lastInsertRowid) });
+  }
+
   // ---------- admin ----------
   if (p.startsWith('/api/admin/')) {
     if (limited(ip, 'admin', 60, 60000)) return send(res, 429, { error: 'slow down' });
@@ -230,6 +274,13 @@ async function api(req, res, url) {
         ? db.prepare('SELECT * FROM orders WHERE status = ? ORDER BY created_at DESC LIMIT 200').all(st)
         : db.prepare('SELECT * FROM orders ORDER BY created_at DESC LIMIT 200').all();
       return send(res, 200, rows);
+    }
+    if (m === 'GET' && p === '/api/admin/tickets') {
+      return send(res, 200, db.prepare('SELECT * FROM tickets ORDER BY created_at DESC LIMIT 200').all());
+    }
+    if (m === 'POST' && (mm = p.match(/^\/api\/admin\/tickets\/(\d+)\/close$/))) {
+      db.prepare("UPDATE tickets SET status = 'closed' WHERE id = ?").run(Number(mm[1]));
+      return send(res, 200, { ok: true });
     }
     if (m === 'GET' && p === '/api/admin/packages') {
       return send(res, 200, db.prepare('SELECT * FROM packages ORDER BY game, sort, price').all());
@@ -269,9 +320,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 
 function serveStatic(req, res, url) {
   let p = decodeURIComponent(url.pathname);
   if (p === '/') p = '/index.html';
-  if (/^\/order\/[A-Z0-9]+$/.test(p)) p = '/order.html';
   if (p === '/admin') p = '/admin.html';
-  if (p === '/mock-pay.html' && payment.name !== 'mock') return send(res, 404, { error: 'not found' });
+  if (p === '/pay-demo.html' && payment.name !== 'mock') return send(res, 404, { error: 'not found' });
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC + path.sep)) return send(res, 403, { error: 'forbidden' });
   fs.readFile(file, (err, data) => {

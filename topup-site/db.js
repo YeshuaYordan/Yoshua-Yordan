@@ -1,6 +1,7 @@
 // SQLite database (built into Node 22+, no install needed).
 const { DatabaseSync } = require('node:sqlite');
 const path = require('node:path');
+const CATALOG = require('./public/catalog.js');
 
 const db = new DatabaseSync(process.env.DB_FILE || path.join(__dirname, 'data.db'));
 db.exec(`
@@ -22,11 +23,11 @@ CREATE TABLE IF NOT EXISTS orders (
   package_name TEXT NOT NULL,
   sku TEXT NOT NULL,
   user_id TEXT NOT NULL,
-  zone_id TEXT NOT NULL,
+  zone_id TEXT NOT NULL,      -- second player field (zone / server), '' if the game has none
   nickname TEXT,
   contact TEXT NOT NULL,
   method TEXT NOT NULL,
-  amount INTEGER NOT NULL,
+  amount INTEGER NOT NULL,    -- total the buyer pays (price + fee)
   cost INTEGER NOT NULL,
   status TEXT NOT NULL,       -- pending | paid | processing | success | failed | expired | refunded
   pay_ref TEXT,
@@ -40,19 +41,26 @@ CREATE TABLE IF NOT EXISTS orders (
   done_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS orders_status ON orders(status);
+CREATE TABLE IF NOT EXISTS tickets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id TEXT,
+  email TEXT NOT NULL,
+  category TEXT NOT NULL,
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at INTEGER NOT NULL
+);
 `);
+try { db.exec('ALTER TABLE orders ADD COLUMN fee INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ }
 
-// Sample Mobile Legends packages. PLACEHOLDER prices: change them in /admin.html
-// once you know your supplier's real prices.
-if (db.prepare('SELECT COUNT(*) AS n FROM packages').get().n === 0) {
-  const seed = [
-    [5, 1450, 1600], [12, 3400, 3700], [19, 5300, 5800], [28, 7800, 8500],
-    [44, 12100, 13200], [59, 16200, 17600], [85, 23300, 25300], [170, 46500, 50500],
-    [240, 65700, 71400], [296, 81000, 88000], [408, 111700, 121400], [568, 155400, 168900],
-    [875, 239400, 260000], [2010, 545000, 592000],
-  ];
-  const ins = db.prepare('INSERT INTO packages (game, name, sku, cost, price, sort) VALUES (?, ?, ?, ?, ?, ?)');
-  seed.forEach(([dm, cost, price], i) => ins.run('mlbb', `${dm} Diamonds`, `ML${dm}`, cost, price, i));
+// Seed demo packages for any game that has none. PLACEHOLDER prices: change them in /admin.
+const ins = db.prepare('INSERT INTO packages (game, name, sku, cost, price, sort) VALUES (?, ?, ?, ?, ?, ?)');
+for (const g of CATALOG.games) {
+  if (db.prepare('SELECT COUNT(*) AS n FROM packages WHERE game = ?').get(g.slug).n) continue;
+  (CATALOG.packages[g.slug] || []).forEach(([unit, amount, cost, price], i) => {
+    const name = amount > 1 ? `${amount} ${unit}` : unit;
+    ins.run(g.slug, name, `${g.slug.toUpperCase()}-${amount}`, cost, price, i);
+  });
 }
 
 module.exports = db;

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101116">
+<meta name="description" content="Nexora: Your Digital Game Store. Top up game currencies and in-game items.">
+<title>Legal · Nexora</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="nx.css">
+</head>
+<body data-nav="">
+<main class="wrap">
+  <div class="page-head"><span class="devtag" data-i18n="lg.tpl">Template text. Review it with a legal adviser before launch.</span><h1 style="margin-top:16px" id="title"></h1></div>
+  <article class="panel prose" id="doc" data-in></article>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
+<script src="catalog.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+<script>
+NX.page(async () => {
+  // TEMPLATE TEXT: have it reviewed before launch (company name, address, governing law, timelines).
+  const D = {
+    terms: {
+      en: [['Using Nexora', 'By buying on Nexora you agree to these terms. You must be allowed to make purchases in your country, or have permission from a parent or guardian.'],
+        ['Orders', 'You are responsible for entering correct player information. A top-up is final once it is delivered to the account you entered.'],
+        ['Prices', 'Prices are shown in Indonesian Rupiah and include the product price plus any payment fee shown before you pay.'],
+        ['Game publishers', 'Game names and trademarks belong to their owners. Nexora is an independent store and is not run by the game publishers.']],
+      id: [['Menggunakan Nexora', 'Dengan membeli di Nexora kamu menyetujui syarat ini. Kamu harus boleh melakukan pembelian di negaramu, atau punya izin dari orang tua atau wali.'],
+        ['Pesanan', 'Kamu bertanggung jawab memasukkan data pemain yang benar. Top up bersifat final setelah terkirim ke akun yang kamu masukkan.'],
+        ['Harga', 'Harga dalam Rupiah dan terdiri dari harga produk ditambah biaya pembayaran yang ditampilkan sebelum bayar.'],
+        ['Penerbit game', 'Nama game dan merek dagang milik pemiliknya. Nexora adalah toko independen dan tidak dijalankan oleh penerbit game.']],
+    },
+    privacy: {
+      en: [['What we collect', 'Your player information, the product you buy, your email or WhatsApp number, and payment status from the payment provider. We do not store card or e-wallet passwords.'],
+        ['Why', 'To deliver your order, send receipts, answer support messages and prevent fraud.'],
+        ['Sharing', 'We share only what is needed with the payment provider and the top-up supplier that delivers your order.'],
+        ['Your choices', 'Contact support to ask for a copy of your data or to have it deleted, unless we must keep it by law.']],
+      id: [['Data yang dikumpulkan', 'Data pemain, produk yang dibeli, email atau nomor WhatsApp, dan status pembayaran dari penyedia pembayaran. Kami tidak menyimpan kata sandi kartu atau e-wallet.'],
+        ['Tujuan', 'Untuk mengirim pesanan, mengirim bukti, menjawab pesan bantuan, dan mencegah penipuan.'],
+        ['Berbagi data', 'Kami hanya membagikan data yang perlu ke penyedia pembayaran dan supplier top up yang mengirim pesananmu.'],
+        ['Pilihanmu', 'Hubungi bantuan untuk meminta salinan data atau penghapusan data, kecuali wajib kami simpan menurut hukum.']],
+    },
+    refund: {
+      en: [['Failed orders', 'If you paid and the top-up could not be delivered, you get a full refund to your original payment method or e-wallet.'],
+        ['Delivered orders', 'Top-ups delivered to the player information you entered cannot be refunded or moved to another account.'],
+        ['How to ask', 'Contact support with your order number. Include proof of payment if the order still shows Pending.'],
+        ['Timing', 'Refund timing depends on the payment provider. Set your exact timeline here before launch.']],
+      id: [['Pesanan gagal', 'Kalau kamu sudah bayar dan top up tidak bisa dikirim, dana dikembalikan penuh ke metode pembayaran atau e-wallet asal.'],
+        ['Pesanan terkirim', 'Top up yang sudah terkirim ke data pemain yang kamu masukkan tidak bisa direfund atau dipindah ke akun lain.'],
+        ['Cara mengajukan', 'Hubungi bantuan dengan nomor pesanan. Sertakan bukti bayar kalau status masih Menunggu.'],
+        ['Waktu', 'Lama refund tergantung penyedia pembayaran. Tulis waktu pastinya di sini sebelum peluncuran.']],
+    },
+  };
+  const key = D[NX.qs('p')] ? NX.qs('p') : 'terms';
+  const title = NX.t(key);
+  document.title = title + ' · Nexora';
+  document.getElementById('title').textContent = title;
+  document.getElementById('doc').innerHTML = (D[key][NX.lang] || D[key].en).map(([h, p]) => `<h2>${NX.esc(h)}</h2><p>${NX.esc(p)}</p>`).join('');
+});
+</script>
+</body>
+</html>

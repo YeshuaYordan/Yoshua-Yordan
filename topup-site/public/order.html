@@ -1,51 +1,86 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Status Pesanan</title>
-<link rel="stylesheet" href="/style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101116">
+<meta name="description" content="Nexora: Your Digital Game Store. Top up game currencies and in-game items.">
+<title>Order Status · Nexora</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="nx.css">
 </head>
-<body>
-<header><div class="in"><a class="logo" href="/" id="logo">TopUp<span>Store</span></a></div></header>
-<main style="max-width:520px">
-  <section class="box">
-    <h2>Status Pesanan</h2>
-    <div id="body">Memuat…</div>
-  </section>
-  <p style="text-align:center"><a href="/">← Kembali ke toko</a></p>
+<body data-nav="">
+<main class="wrap" style="max-width:640px">
+  <div class="page-head" style="padding-bottom:16px"><h1 data-i18n="o.title">Order status</h1></div>
+  <div id="root"><div class="skel" style="height:420px"></div></div>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
+<script src="catalog.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
 <script>
-const $ = (id) => document.getElementById(id);
-const rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
-const id = location.pathname.split('/').pop();
-const LABEL = {
-  pending: 'Menunggu pembayaran', paid: 'Pembayaran diterima', processing: 'Sedang diproses',
-  success: 'Berhasil', failed: 'Gagal — dana akan dikembalikan', expired: 'Kedaluwarsa', refunded: 'Dana dikembalikan',
-};
-function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
-
-async function load() {
-  const r = await fetch('/api/orders/' + encodeURIComponent(id));
-  const o = await r.json();
-  if (!r.ok) { $('body').textContent = o.error || 'Pesanan tidak ditemukan.'; return; }
-  fetch('/api/config').then((r) => r.json()).then((c) => { $('logo').textContent = c.siteName; document.title = 'Status Pesanan - ' + c.siteName; });
-  $('body').innerHTML = `
-    <div class="sum">
-      <div><span>Invoice</span><span>${esc(o.id)}</span></div>
-      <div><span>Status</span><span class="badge s-${esc(o.status)}">${esc(LABEL[o.status] || o.status)}</span></div>
-      <div><span>Game</span><span>${esc(o.game)}</span></div>
-      <div><span>Item</span><span>${esc(o.item)}</span></div>
-      <div><span>Akun</span><span>${esc(o.nickname)} (${esc(o.userId)} / ${esc(o.zoneId)})</span></div>
-      <div><span>Pembayaran</span><span>${esc(o.method)}</span></div>
-      ${o.sn ? `<div><span>SN / Bukti</span><span>${esc(o.sn)}</span></div>` : ''}
-      <div class="total"><span>Total</span><span>${rp(o.amount)}</span></div>
-    </div>
-    ${o.payUrl ? `<a href="${esc(o.payUrl)}"><button class="big">Bayar Sekarang</button></a>` : ''}
-    <p class="hint">Simpan nomor invoice ini. Halaman ini diperbarui otomatis.</p>`;
-  if (['pending', 'paid', 'processing'].includes(o.status)) setTimeout(load, 3000);
-}
-load();
+NX.page(async () => {
+  const { t, esc, rp, I } = NX;
+  const root = document.getElementById('root');
+  const id = (NX.qs('id') || '').trim().toUpperCase();
+  // [steps done, step that failed (-1 = none)] for Payment / Processing / Delivered
+  const prog = { pending: [0, -1], paid: [1, -1], processing: [1, -1], success: [3, -1], failed: [2, 2], expired: [0, 0], refunded: [2, 2] };
+  let timer = null, first = true;
+  async function load() {
+    let o;
+    try { o = await window.NX_API.order(id); }
+    catch (e) {
+      if (e.status === 404 || e.message === 'Order not found.' || !id) {
+        root.innerHTML = `<div class="panel empty"><div class="ico">${I.box}</div><h2>${esc(t('o.notfound'))}</h2><p>${esc(t('o.notfoundp'))}</p><a class="btn btn-primary" href="support.html#track">${esc(t('f.track'))}</a></div>`;
+      } else {
+        root.innerHTML = `<div class="note bad" style="justify-content:space-between;align-items:center">${esc(t('err.load'))}<button class="btn btn-ghost" id="rl">${esc(t('retry'))}</button></div>`;
+        document.getElementById('rl').onclick = load;
+      }
+      return;
+    }
+    NX.history.add(o.id);
+    const s = o.status === 'paid' ? 'processing' : o.status;
+    const [done, failAt] = prog[o.status] || [0, -1];
+    const cls = (i) => (i === failAt ? 'bad' : i < done ? 'on' : '');
+    const note = { success: 'ok', failed: 'bad', expired: 'bad', pending: 'warn', processing: 'info', refunded: 'info' }[s];
+    root.innerHTML = `<section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div><span class="small muted">${esc(t('o.number'))}</span><div style="font-weight:800;font-size:18px;letter-spacing:.02em">${esc(o.id)}</div></div>${NX.badge(o.status)}</div>
+      <div class="track" aria-hidden="true">
+        ${[['t.pay', 0], ['t.proc', 1], ['t.done', 2]].map(([k, i]) => `<div class="t-step ${cls(i)}"><div class="bar"><i></i></div>${esc(t(k))}</div>`).join('')}
+      </div>
+      <div class="note ${note}" role="status"><span><b>${esc(t('sh.' + s))}.</b> ${esc(t('sp.' + s))}</span></div>
+      <div class="sum" style="margin-top:16px">
+        <div class="ln"><span>${esc(t('sum.game'))}</span><span>${esc(o.gameName)}</span></div>
+        ${(o.player || []).map((p) => `<div class="ln"><span>${esc(p.label)}</span><span>${esc(p.value)}</span></div>`).join('')}
+        ${o.nickname ? `<div class="ln"><span>${esc(t('sum.account'))}</span><span>${esc(o.nickname)}</span></div>` : ''}
+        <div class="ln"><span>${esc(t('sum.product'))}</span><span>${esc(o.item)}</span></div>
+        <div class="ln"><span>${esc(t('sum.method'))}</span><span>${esc(o.method)}</span></div>
+        <div class="ln"><span>${esc(t('sum.price'))}</span><span>${rp(o.price)}</span></div>
+        <div class="ln"><span>${esc(t('sum.fee'))}</span><span>${rp(o.fee)}</span></div>
+        ${o.sn ? `<div class="ln"><span>${esc(t('o.ref'))}</span><span>${esc(o.sn)}</span></div>` : ''}
+        <div class="ln"><span>${esc(t('o.date'))}</span><span>${esc(NX.fmtDate(o.createdAt))}</span></div>
+        <div class="ln tot"><span>${esc(t('sum.total'))}</span><span>${rp(o.amount)}</span></div>
+      </div>
+      <div style="display:grid;gap:8px;margin-top:16px">
+        ${o.payUrl ? `<a class="btn btn-grad btn-block" href="${esc(o.payUrl)}">${esc(t('o.pay'))}</a>` : ''}
+        ${['success', 'refunded'].includes(o.status) ? `<a class="btn btn-primary btn-block" href="game.html?g=${encodeURIComponent(o.game)}">${esc(t('o.again'))}</a>` : ''}
+        <a class="btn btn-ghost btn-block" href="support.html?order=${encodeURIComponent(o.id)}#contact">${esc(t('o.help'))}</a>
+      </div>
+      <p class="hint" style="margin-top:12px">${esc(t('o.save'))}</p>
+    </section>`;
+    if (first && window.Motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) window.Motion.animate(root.firstElementChild, { opacity: [0, 1], y: [12, 0] }, { duration: 0.3 });
+    first = false;
+    clearTimeout(timer);
+    if (['pending', 'paid', 'processing'].includes(o.status)) timer = setTimeout(load, 3000);
+  }
+  await load();
+});
 </script>
 </body>
 </html>
