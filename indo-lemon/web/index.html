@@ -334,7 +334,8 @@ cv.addEventListener("pointerdown", e => {
   if (setPanel) { settingsTap(x, y); return; }
   if (shop) { shopTap(x, y); return; }
   if (hit(L.mute, x, y)) { setPress = 1; sfx.pop(); setPanel = { t: 0 }; return; }
-  for (const b of BTN) if (hit(b, x, y)) { b.press = 1; if (b.k === "upgrade") openShop(); else { sfx.no(); toast = { t: 0, text: "Segera hadir!" }; } return; }
+  if (world) { worldDown(x, y); return; }
+  for (const b of BTN) if (hit(b, x, y)) { b.press = 1; if (b.k === "upgrade") openShop(); else if (b.k === "world") openWorld(); else { sfx.no(); toast = { t: 0, text: "Segera hadir!" }; } return; }
   if (y < L.barY) tapBrew(x, y);
 });
 
@@ -542,6 +543,135 @@ function drawHud() {
   }
 }
 
+// ---------- Dunia: scrollable vertical map of cities ----------
+// Cities from the bottom (first) to the top. Later: each city keeps its own stand/upgrades/money,
+// all cities earn at once and money can be moved between them (save.city = the one being played).
+const CITIES = [
+  { key: "balikpapan", name: "Balikpapan", island: "Kalimantan", logo: "city_balikpapan", open: true },
+  { key: "yogyakarta", name: "Yogyakarta", island: "Jawa" },
+  { key: "c3", name: "???" }, { key: "c4", name: "???" }, { key: "c5", name: "???" },
+];
+if (!save.city) save.city = "balikpapan";
+let world = null;
+const NODE_GAP = 300;
+function openWorld() { sfx.pop(); world = { t: 0, scroll: 0, drag: null, v: 0, msg: null }; }
+function worldBox() { const x = 24, y = SAFE_T + 70, w = W - 48, h = L.barY - 16 - y; return { x, y, w, h, map: { x: x + 14, y: y + 124, w: w - 28, h: h - 138 } }; }
+function mapH() { return 260 + (CITIES.length - 1) * NODE_GAP + 200; }
+function nodePos(i, m, scroll) { // i = 0 at the bottom
+  const xs = [0.32, 0.68, 0.30, 0.70, 0.36];
+  return { x: m.x + m.w * xs[i % xs.length], y: m.y + m.h + scroll - 230 - i * NODE_GAP };
+}
+function maxScroll(m) { return Math.max(0, mapH() - m.h); }
+function worldDown(x, y) {
+  const b = worldBox();
+  if (hit(world.close || { x: -1, y: -1, w: 0, h: 0 }, x, y) || !hit(b, x, y)) { sfx.pop(); world = null; return; }
+  if (hit(b.map, x, y)) world.drag = { x, y, s0: world.scroll, moved: 0, lastY: y, t: performance.now() };
+}
+cv.addEventListener("pointermove", e => {
+  if (!world || !world.drag) return;
+  const y = e.clientY / SC, d = world.drag, m = worldBox().map;
+  d.moved = Math.max(d.moved, Math.abs(y - d.y));
+  const now = performance.now(); world.v = (y - d.lastY) / Math.max(1, now - d.t) * 1000; d.lastY = y; d.t = now;
+  world.scroll = Math.max(0, Math.min(maxScroll(m), d.s0 + (y - d.y)));
+});
+cv.addEventListener("pointerup", e => {
+  if (!world || !world.drag) return;
+  const d = world.drag; world.drag = null;
+  if (d.moved > 12) return;
+  world.v = 0;
+  const m = worldBox().map, x = e.clientX / SC, y = e.clientY / SC;
+  CITIES.forEach((c, i) => {
+    const p = nodePos(i, m, world.scroll);
+    if (Math.hypot(x - p.x, y - p.y) < 90) {
+      if (c.key === save.city) { sfx.pop(); world.msg = { t: 0, text: "Kamu sedang di " + c.name + "!" }; }
+      else if (c.open) { sfx.big(); save.city = c.key; writeSave(); world = null; }
+      else { sfx.no(); world.msg = { t: 0, text: c.name === "???" ? "Kota rahasia, segera hadir!" : c.name + " segera hadir!" }; }
+    }
+  });
+});
+cv.addEventListener("wheel", e => { if (!world) return; const m = worldBox().map; world.scroll = Math.max(0, Math.min(maxScroll(m), world.scroll - e.deltaY)); }, { passive: true });
+function island(cx, cy, r, seed) { // wobbly island blob
+  ctx.beginPath();
+  for (let i = 0; i <= 24; i++) {
+    const a = i / 24 * Math.PI * 2, k = 1 + 0.13 * Math.sin(a * 3 + seed) + 0.08 * Math.sin(a * 5 + seed * 2);
+    const px = cx + Math.cos(a) * r * 1.35 * k, py = cy + Math.sin(a) * r * 0.8 * k;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+}
+function drawWorld() {
+  const wd = world; wd.t += 1 / 60;
+  const b = worldBox(), m = b.map;
+  if (!wd.drag && Math.abs(wd.v) > 5) { wd.scroll = Math.max(0, Math.min(maxScroll(m), wd.scroll + wd.v / 60)); wd.v *= 0.93; }
+  const a = Math.min(1, wd.t / 0.18);
+  ctx.save();
+  wd.close = panelFrame(b.x, b.y, b.w, b.h, IMG.icon_world, "Dunia", a);
+  // map
+  ctx.save(); rr(m.x, m.y, m.w, m.h, 22); ctx.clip();
+  const sea = ctx.createLinearGradient(0, m.y, 0, m.y + m.h); sea.addColorStop(0, "#3aa8e8"); sea.addColorStop(1, "#7fd3f5");
+  ctx.fillStyle = sea; ctx.fillRect(m.x, m.y, m.w, m.h);
+  // waves
+  ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+  for (let k = 0; k < 40; k++) {
+    const wx = m.x + ((k * 137) % m.w), wy = m.y + m.h + wd.scroll - ((k * 211) % mapH()) + Math.sin(time * 1.5 + k) * 3;
+    if (wy < m.y - 10 || wy > m.y + m.h + 10) continue;
+    ctx.beginPath(); ctx.arc(wx, wy, 9, Math.PI * 1.1, Math.PI * 1.9); ctx.arc(wx + 17, wy, 9, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  }
+  // path between cities
+  ctx.setLineDash([4, 18]); ctx.lineWidth = 9; ctx.strokeStyle = "#fff7d6";
+  ctx.beginPath();
+  CITIES.forEach((c, i) => {
+    const p = nodePos(i, m, wd.scroll);
+    if (!i) ctx.moveTo(p.x, p.y); else { const q = nodePos(i - 1, m, wd.scroll); ctx.bezierCurveTo(q.x, q.y - NODE_GAP * 0.5, p.x, p.y + NODE_GAP * 0.5, p.x, p.y); }
+  });
+  ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = "butt";
+  // islands + city pins
+  CITIES.forEach((c, i) => {
+    const p = nodePos(i, m, wd.scroll);
+    if (p.y < m.y - 200 || p.y > m.y + m.h + 200) return;
+    const known = c.name !== "???", cur = c.key === save.city;
+    ctx.fillStyle = "#f6dc9a"; island(p.x, p.y + 30, 112, i * 1.7); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = known ? "#8fd14f" : "#a9b48f"; island(p.x, p.y + 26, 92, i * 1.7); ctx.fill();
+    // medallion
+    const bob = cur ? Math.sin(time * 3) * 4 : 0, r = 66;
+    ctx.fillStyle = "rgba(40,25,10,.3)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + 50, 62, 16, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = cur ? "#ffd523" : c.open ? "#fff7d6" : "#d8cfbd"; ctx.beginPath(); ctx.arc(p.x, p.y - 20 + bob, r, 0, 7); ctx.fill();
+    ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+    const lg = IMG[c.logo];
+    if (ok(lg)) { const lw = r * 1.7, lh = lw * lg.naturalHeight / lg.naturalWidth; ctx.drawImage(lg, p.x - lw / 2, p.y - 20 + bob - lh / 2, lw, lh); }
+    else if (known) { // locked city: padlock
+      const lx = p.x, ly = p.y - 18 + bob;
+      ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(lx, ly - 10, 17, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = "#ffd523"; rr(lx - 27, ly - 10, 54, 42, 9); ctx.fill(); ctx.lineWidth = 5; ctx.stroke();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(lx, ly + 8, 6, 0, 7); ctx.fill();
+    } else text("?", p.x, p.y - 18 + bob, 70, "#a08f72", "center", INK, 0);
+    // name plate
+    ctx.font = "30px " + FONT; const nw = Math.max(170, ctx.measureText(c.name).width + 50);
+    ctx.fillStyle = "#1e120a"; rr(p.x - nw / 2, p.y + 52, nw, 50, 25); ctx.fill();
+    ctx.fillStyle = cur ? "#3ab36c" : "#8a5a2e"; rr(p.x - nw / 2, p.y + 47, nw, 50, 25); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    text(c.name, p.x, p.y + 72, 30, "#fff", "center", INK, 6);
+    const tag = cur ? "Sedang main" : c.open ? "Ketuk untuk main" : known ? "Segera hadir" : "Rahasia";
+    ctx.font = "20px " + FONT; const tw = ctx.measureText(tag).width + 28;
+    ctx.fillStyle = cur ? "#ffd523" : "#fff7d6"; rr(p.x - tw / 2, p.y + 104, tw, 32, 16); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+    text(tag, p.x, p.y + 121, 20, cur ? INK : "#7d6a52");
+    if (c.island && known) text(c.island, p.x + (p.x < m.x + m.w / 2 ? 150 : -150), p.y - 20, 22, "rgba(255,255,255,.85)", "center", "rgba(30,60,90,.6)", 5);
+  });
+  // edge fades so it reads as scrollable
+  const ft = ctx.createLinearGradient(0, m.y, 0, m.y + 40); ft.addColorStop(0, "rgba(255,247,214,.9)"); ft.addColorStop(1, "rgba(255,247,214,0)");
+  ctx.fillStyle = ft; ctx.fillRect(m.x, m.y, m.w, 40);
+  ctx.restore();
+  ctx.lineWidth = 5; ctx.strokeStyle = INK; rr(m.x, m.y, m.w, m.h, 22); ctx.stroke();
+  // scroll hint arrow at the top while more map is above
+  if (wd.scroll < maxScroll(m) - 20) { const ay = m.y + 26 + Math.sin(time * 4) * 4; ctx.fillStyle = "#fff"; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(m.x + m.w / 2 - 22, ay + 12); ctx.lineTo(m.x + m.w / 2, ay - 10); ctx.lineTo(m.x + m.w / 2 + 22, ay + 12); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  // message
+  if (wd.msg) {
+    wd.msg.t += 1 / 60; const ma = Math.min(1, wd.msg.t / 0.12, (2 - wd.msg.t) / 0.3);
+    if (ma <= 0) wd.msg = null;
+    else { ctx.globalAlpha = ma; ctx.font = "28px " + FONT; const mw = ctx.measureText(wd.msg.text).width + 50; ctx.fillStyle = "#3b2412"; rr(W / 2 - mw / 2, m.y + m.h - 80, mw, 56, 28); ctx.fill(); text(wd.msg.text, W / 2, m.y + m.h - 52, 28, "#fff"); ctx.globalAlpha = 1; }
+  }
+  ctx.restore();
+}
+
 // ---------- Settings panel ----------
 let setPanel = null, setPress = 0;
 function panelFrame(x, y, w, h, icon, title, a) {
@@ -703,12 +833,13 @@ function draw() {
   for (const k of coins) drawCoin(k.x, k.y, 14);
   drawHud();
   drawBar();
+  if (shop) drawShop();
+  if (setPanel) drawSettings();
+  if (world) drawWorld();
   if (toast) {
     const a = Math.min(1, toast.t / 0.15, (1.8 - toast.t) / 0.3), y = L.ground - 440;
     ctx.globalAlpha = Math.max(0, a); text(toast.text, W / 2, y, 46, "#fff", "center", INK, 10); ctx.globalAlpha = 1;
   }
-  if (shop) drawShop();
-  if (setPanel) drawSettings();
   if (welcome) drawWelcome();
 }
 
