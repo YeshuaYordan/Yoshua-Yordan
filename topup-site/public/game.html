@@ -23,6 +23,7 @@
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/rough-notation@0.5.1/lib/rough-notation.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
 <script src="catalog.js"></script>
 <script src="api.js"></script>
 <script src="app.js"></script>
@@ -188,8 +189,10 @@ NX.page(async (cfg) => {
       <div class="ln"><span>${esc(t('sum.price'))}</span><span>${st.pkg ? rp(st.pkg.price) : '—'}</span></div>
       <div class="ln"><span>${esc(t('sum.method'))}</span><span>${st.method ? esc(st.method.name) : '—'}</span></div>
       <div class="ln"><span>${esc(t('sum.fee'))}</span><span>${st.method ? rp(fee) : '—'}</span></div>
-      <div class="ln tot"><span>${esc(t('sum.total'))}</span><span>${rp(total)}</span></div>`;
-    document.getElementById('mTotal').textContent = rp(total);
+      <div class="ln tot"><span>${esc(t('sum.total'))}</span><span id="sTot">${rp(st.shown || 0)}</span></div>`;
+    NX.countTo(document.getElementById('sTot'), total, st.shown || 0);
+    NX.countTo(document.getElementById('mTotal'), total);
+    st.shown = total;
     // Mark the total once product and payment are chosen (animate only the first time).
     if (st.pkg && st.method) { NX.mark(document.querySelector('#sum .tot > :last-child'), 'underline', { strokeWidth: 3, animate: !st.marked }); st.marked = true; }
   }

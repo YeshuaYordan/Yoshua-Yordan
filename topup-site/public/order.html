@@ -22,6 +22,7 @@
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/rough-notation@0.5.1/lib/rough-notation.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
 <script src="catalog.js"></script>
 <script src="api.js"></script>
 <script src="app.js"></script>
@@ -77,6 +78,10 @@ NX.page(async () => {
       <p class="hint" style="margin-top:12px">${esc(t('o.save'))}</p>
     </section>`;
     NX.mark(document.getElementById('oNum'), 'box', { animate: first, padding: 5 });
+    if (o.status === 'success') {
+      let seen = false; try { seen = sessionStorage.getItem('nx-burst-' + o.id) === '1'; sessionStorage.setItem('nx-burst-' + o.id, '1'); } catch {}
+      if (!seen) setTimeout(() => NX.burst(root.querySelector('.badge')), 300);
+    }
     if (first && window.Motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) window.Motion.animate(root.firstElementChild, { opacity: [0, 1], y: [12, 0] }, { duration: 0.3 });
     first = false;
     clearTimeout(timer);

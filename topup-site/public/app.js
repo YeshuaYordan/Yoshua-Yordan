@@ -343,6 +343,10 @@
       });
     } else if (lenis) { const raf = (x) => { lenis.raf(x); requestAnimationFrame(raf); }; requestAnimationFrame(raf); }
     observeIn(document);
+    if (window.Motion) document.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('.btn, .opt, .pill, .icon-btn');
+      if (el && !el.disabled) window.Motion.animate(el, { scale: [0.95, 1] }, { type: 'spring', stiffness: 500, damping: 18 });
+    });
   }
   function observeIn(root) {
     if (reduce || !window.Motion) return;
@@ -380,7 +384,32 @@
     a.show();
     return a;
   }
+  // Anime.js: count a price from its last value to the new one.
+  function countTo(el, to, start) {
+    if (!el) return;
+    const from = start ?? Number(el.dataset.v || 0); el.dataset.v = to;
+    if (reduce || !window.anime || from === to) { el.textContent = rp(to); return; }
+    const o = { v: from };
+    window.anime({ targets: o, v: to, round: 1, duration: 520, easing: 'easeOutCubic', update: () => { el.textContent = rp(o.v); } });
+  }
+  // Anime.js: a burst of small diamonds from the middle of an element (order completed).
+  function burst(el) {
+    if (!el || reduce || !window.anime) return;
+    const r = el.getBoundingClientRect();
+    const box = document.createElement('div');
+    box.style.cssText = `position:fixed;left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;width:0;height:0;pointer-events:none;z-index:95`;
+    const cols = ['#A78BFA', '#8B5CF6', '#C4B5FD', '#22D3EE', '#FFFFFF'];
+    box.innerHTML = Array.from({ length: 22 }, (_, i) => `<svg width="14" height="14" viewBox="0 0 24 24" style="position:absolute;left:-7px;top:-7px"><path d="M12 2 3 9l9 13 9-13-9-7Z" fill="${cols[i % cols.length]}"/></svg>`).join('');
+    document.body.appendChild(box);
+    window.anime({
+      targets: box.children,
+      translateX: () => window.anime.random(-140, 140), translateY: () => window.anime.random(-150, 40),
+      rotate: () => window.anime.random(-180, 180), scale: [{ value: [0.2, 1.3], duration: 300 }, { value: 0.6, duration: 700 }],
+      opacity: [{ value: 1, duration: 100 }, { value: 0, duration: 600, delay: 500 }],
+      easing: 'easeOutExpo', duration: 1200, delay: window.anime.stagger(12), complete: () => box.remove(),
+    });
+  }
   function scrollTop() { if (lenis) lenis.scrollTo(0, { immediate: true }); else scrollTo(0, 0); }
 
-  window.NX = { t, lang, applyI18n, esc, rp, qs, fmtDate, I, logo, gameArt, gameCard, badge, history, toast, modal, closeModal, page, mark, reduce, observeIn, scrollTop, get cfg() { return CFG; } };
+  window.NX = { t, lang, applyI18n, esc, rp, qs, fmtDate, I, logo, gameArt, gameCard, badge, history, toast, modal, closeModal, page, mark, reduce, countTo, burst, observeIn, scrollTop, get cfg() { return CFG; } };
 })();
