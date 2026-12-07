@@ -736,7 +736,8 @@ function drawWorld() {
 // ---------- Settings panel ----------
 let setPanel = null, setPress = 0;
 // ---------- rewarded ad bonus: every 3 min of play an offer appears (6 min of earnings) ----------
-const AD = { every: 180, mins: 6, playT: 0, offer: false };
+const AD = { every: 180, mins: 6, playT: +save.adT || 0, offer: false, last: 0 };
+if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; }
 let adPanel = null;
 const adReward = () => Math.round(perMin() * AD.mins);
 function adIconBox() { return { x: W - 116, y: SAFE_T + 246, w: 104, h: 104 }; }
@@ -746,7 +747,9 @@ function updateAd(dt) {
     if (adPanel.play <= 0) giveAd();
     return;
   }
-  if (!AD.offer && !adPanel) { AD.playT += dt; if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; sfx.pop(); } }
+  // count real time (not the capped frame dt, so slow phones are not slower), skip gaps over 1 s (app in background)
+  const now = performance.now(), real = AD.last ? Math.min(1, (now - AD.last) / 1000) : 0; AD.last = now;
+  if (!AD.offer && !adPanel) { AD.playT += real; save.adT = AD.playT; if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; save.adT = AD.every; sfx.pop(); } }
 }
 function showRewardedAd(done) { // real ad SDK hook later; web: short placeholder screen
   if (window.nativeShowRewardedAd) { window.nativeShowRewardedAd().then(ok => ok ? giveAd() : closeAd()); adPanel.play = 9999; return; }
@@ -754,10 +757,10 @@ function showRewardedAd(done) { // real ad SDK hook later; web: short placeholde
 }
 function giveAd() {
   const b = adIconBox(), n = adReward();
-  adPanel = null; AD.offer = false; AD.playT = 0;
+  adPanel = null; AD.offer = false; AD.playT = 0; save.adT = 0;
   earn(n, W / 2, H / 2); sfx.welcome(); moneyPulse = 1; writeSave();
 }
-function closeAd() { adPanel = null; AD.offer = false; AD.playT = 0; }
+function closeAd() { adPanel = null; AD.offer = false; AD.playT = 0; save.adT = 0; writeSave(); }
 function adTap(x, y) {
   const p = adPanel;
   if (p.play != null) return;
