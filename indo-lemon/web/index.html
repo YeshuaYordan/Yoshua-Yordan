@@ -92,9 +92,9 @@ try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) Object.a
 let noSave = false;
 function writeSave() { if (noSave) return; save.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
 
-const price = () => Math.round(BASE_PRICE * STANDS[save.stand].mult * (1 + 0.1 * save.recipe) * Math.pow(2, save.double));
-const brewTime = () => Math.max(0.6, 3 * Math.pow(0.92, save.speed));
-const spawnTime = () => Math.max(0.6, 5 * Math.pow(0.92, save.promo));
+const price = () => Math.round(BASE_PRICE * STANDS[save.stand].mult * (1 + 0.2 * save.recipe) * Math.pow(2, save.double));
+const brewTime = () => Math.max(0.6, 3 * Math.pow(0.9, save.speed));
+const spawnTime = () => Math.max(0.6, 5 * Math.pow(0.9, save.promo));
 const maxQueue = () => 5 + 2 * save.stand;
 const perMin = () => 60 * price() / Math.max(brewTime(), spawnTime());
 const upCost = k => k === "stand" ? (STANDS[save.stand + 1] || {}).cost : Math.round(UPG[k].base * Math.pow(UPG[k].grow, save[k]));
@@ -1011,9 +1011,9 @@ function draw() {
 let shop = null;
 const UP_INFO = {
   stand: { name: "Toko", desc: () => isMax("stand") ? "Toko terbaik!" : "Jadi " + STANDS[save.stand + 1].name + " (harga x1,5)" },
-  recipe: { name: "Resep", desc: () => "Harga per gelas +10%" },
-  speed: { name: "Kecepatan", desc: () => "Bikin lemonade 8% lebih cepat" },
-  promo: { name: "Promosi", desc: () => "Pembeli datang 8% lebih sering" },
+  recipe: { name: "Resep", desc: () => "Harga per gelas +20%" },
+  speed: { name: "Kecepatan", desc: () => "Bikin lemonade 10% lebih cepat" },
+  promo: { name: "Promosi", desc: () => "Pembeli datang 10% lebih sering" },
   double: { name: "x2 Harga Jual", desc: () => "Harga per gelas x2" },
 };
 function openShop() { sfx.pop(); shop = { t: 0, rows: [], shake: {} }; }
