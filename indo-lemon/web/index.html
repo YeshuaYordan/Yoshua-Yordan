@@ -44,8 +44,11 @@ const SRC = {
 };
 // Buyers: before (walking in, waiting) and after (happy with a cup). The art faces left.
 const BUYERS = ["boy", "girl", "office"];
-for (const b of BUYERS) for (const st of ["before", "after"]) SRC["buyer_" + b + "_" + st] = "assets/img/buyer_" + b + "_" + st + ".webp";
+for (const b of BUYERS) for (const st of ["before", "after", "stand"]) SRC["buyer_" + b + "_" + st] = "assets/img/buyer_" + b + "_" + st + ".webp";
 const BUYER_H = 215;
+// Standing pose (used while waiting in the queue); height in the source sheet keeps hats and helmets taller.
+// hijab, ojek and tourist have standing art only so far: add them to BUYERS when their walking art arrives.
+const STAND_H = { boy: 563, girl: 562, office: 568, hijab: 570, ojek: 595, tourist: 603 };
 let loaded = 0; const total = Object.keys(SRC).length;
 for (const k in SRC) {
   const im = new Image();
@@ -358,10 +361,11 @@ function drawLemon(x, y, r) {
 
 // Buyer picture. dir 1 = facing right (mirror the left-facing art), -1 = facing left.
 function drawBuyer(c) {
-  const im = IMG["buyer_" + c.kind + "_" + (c.cup ? "after" : "before")];
-  if (!ok(im)) return drawKid(c);
   const walking = c.state !== "wait";
-  const h = BUYER_H * c.s, w = h * im.naturalWidth / im.naturalHeight;
+  const standIm = IMG["buyer_" + c.kind + "_stand"], standing = !walking && !c.cup && ok(standIm);
+  const im = standing ? standIm : IMG["buyer_" + c.kind + "_" + (c.cup ? "after" : "before")];
+  if (!ok(im)) return drawKid(c);
+  const h = (standing ? BUYER_H * 1.02 * (STAND_H[c.kind] || 565) / 565 : BUYER_H) * c.s, w = h * im.naturalWidth / im.naturalHeight;
   const bob = walking ? Math.abs(Math.sin(c.ph)) * 7 : 0;
   const tilt = walking ? Math.sin(c.ph) * 0.045 : 0;
   const breathe = walking ? 1 : 1 + Math.sin(time * 3 + c.ph) * 0.012;
@@ -422,7 +426,7 @@ function drawKid(c) {
 function drawBubble(b) {
   const c = b.c, k = Math.min(1, b.t / 0.15) * (b.t > 1.4 ? Math.max(0, 1 - (b.t - 1.4) / 0.3) : 1);
   if (k <= 0) return;
-  const x = c.x + b.side * 30, y = c.y - BUYER_H * c.s - 14;
+  const x = c.x + b.side * 30, y = c.y - BUYER_H * 1.08 * c.s - 14;
   ctx.save(); ctx.translate(x, y); ctx.rotate(b.rot); ctx.scale(k, k);
   ctx.font = "30px " + FONT; const w = ctx.measureText(b.text).width + 34, h = 52;
   ctx.fillStyle = "#fff"; ctx.strokeStyle = INK; ctx.lineWidth = 4;
