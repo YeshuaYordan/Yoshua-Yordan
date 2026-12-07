@@ -59,7 +59,8 @@ for (const k in SRC) {
 const ok = im => im && im.complete && im.naturalWidth > 0;
 
 // Background: source 819x1920, stand base sits on the pavement at source y 1580.
-const BG = { w: 819, h: 1920, ground: 1580 };
+const BG = { w: 819, h: 1920, ground: 1580, pavement: 1455 }; // pavement = first row of tiles under the wall
+const PERSON = 340; // full height of the seller and every buyer, in game units
 // Stand levels: display width + seller anchors (fractions of the stand picture).
 // sx = seller centre x, aw = awning bottom, ct = counter top.
 const STANDS = [
@@ -131,15 +132,17 @@ function layout() {
   const s = Math.max(W / BG.w, H / BG.h), bh = BG.h * s, bw = BG.w * s;
   const barH = 150 + SAFE_B, barY = H - barH;
   const st = STANDS[save.stand], sh = st.w * ASP[save.stand];
-  // buyers: 1.25x the seller's original size
-  BUYER_H = (st.ct - st.aw) * sh * 0.94 / 0.5 * 1.25;
+  // one person size for everyone (seller and buyers), the same on every stand level
+  BUYER_H = PERSON;
   // the crowd stands low enough that its heads stay below the counter top
   const depth = (1 - st.ct) * sh;
-  const rowOff = Math.max(70, BUYER_H - depth + 10);
+  let rowOff = Math.max(70, BUYER_H - depth + 10);
   let ground = barY + 30 - 52 - rowOff;
   ground = Math.max(ground, sh + SAFE_T + 195); // keep the stand's sign below the money board
-  // background: bottom of the picture on the bottom of the screen (pavement fills the lower part)
-  L = { bgS: s, bgX: (W - bw) / 2, bgY: H - bh, bgW: bw, bgH: bh, ground, barH, barY, rowOff };
+  // background: bottom of the picture on the bottom of the screen; the stand never floats above the pavement
+  const bgY = H - bh, pavement = bgY + BG.pavement * s;
+  if (ground < pavement + 8) { ground = pavement + 8; rowOff = Math.max(60, Math.min(rowOff, barY + 30 - 52 - ground)); }
+  L = { bgS: s, bgX: (W - bw) / 2, bgY, bgW: bw, bgH: bh, ground, barH, barY, rowOff };
   L.cx = W / 2;
   buildSlots();
   buildButtons();
@@ -524,7 +527,7 @@ function drawStandAndSeller() {
   const sim = sellerMake > 0 ? IMG.seller_make : IMG.seller_idle;
   if (ok(sim)) {
     const aw = r.y + r.h * st.aw, ct = r.y + r.h * st.ct;
-    const top = aw - (ct - aw) * 0.04, sh2 = (ct - top) / 0.42, sw2 = sh2 * sim.naturalWidth / sim.naturalHeight;
+    const sh2 = PERSON, top = ct - sh2 * 0.45, sw2 = sh2 * sim.naturalWidth / sim.naturalHeight;
     const sx = r.x + r.w * st.sx, breathe = sellerMake > 0 ? Math.sin(time * 18) * 1.5 : Math.sin(time * 2.2) * 1.2;
     ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, ct - r.y + 2); ctx.clip();
     ctx.drawImage(sim, sx - sw2 / 2, top + breathe, sw2, sh2);
