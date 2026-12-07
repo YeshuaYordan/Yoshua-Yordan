@@ -821,9 +821,12 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const inRect = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 
+const ELITE_GLOW = new Map(); // elite aura glow pictures (colour|size)
+const HEXA_PRE = new Map(); // "#rrggbb" -> "rgba(r,g,b," (parsed once)
 function hexA(hex, a) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  let pre = HEXA_PRE.get(hex);
+  if (pre === undefined) { const n = parseInt(hex.slice(1), 16); pre = `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},`; if (HEXA_PRE.size > 500) HEXA_PRE.clear(); HEXA_PRE.set(hex, pre); }
+  return pre + a + ")";
 }
 function shade(hex, k) {
   const n = parseInt(hex.slice(1), 16);
@@ -2606,7 +2609,10 @@ class Enemy {
   drawEliteAura(s, t) {
     const c = ELITE_TRAITS[this.elite].col, p = 0.5 + 0.5 * Math.sin(t * 4 + this.x), rg = this.rage;
     ctx.save(); ctx.globalCompositeOperation = "lighter";
-    const g = ctx.createRadialGradient(0, 0, s * 0.3, 0, 0, s * 1.6); g.addColorStop(0, hexA(c, 0.28 + 0.14 * p + (rg ? 0.2 : 0))); g.addColorStop(1, hexA(c, 0)); ctx.fillStyle = g; ctx.fillRect(-s * 1.7, -s * 1.7, s * 3.4, s * 3.4);
+    // the soft glow is one saved picture per colour and size, faded with globalAlpha (same look as the per-frame gradient)
+    { const gk = c + "|" + Math.round(s), R = s * 1.6; let gs = ELITE_GLOW.get(gk);
+      if (!gs) { gs = document.createElement("canvas"); const N = Math.ceil(R * 2) + 2; gs.width = gs.height = N; const gg = gs.getContext("2d"), gr = gg.createRadialGradient(N / 2, N / 2, s * 0.3, N / 2, N / 2, R); gr.addColorStop(0, hexA(c, 1)); gr.addColorStop(1, hexA(c, 0)); gg.fillStyle = gr; gg.fillRect(0, 0, N, N); ELITE_GLOW.set(gk, gs); }
+      const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * Math.min(1, 0.28 + 0.14 * p + (rg ? 0.2 : 0)); ctx.drawImage(gs, -gs.width / 2, -gs.height / 2); ctx.globalAlpha = a0; }
     ctx.restore();
     ctx.save(); ctx.translate(0, s * 0.85); ctx.scale(1, 0.32); ctx.rotate(t * (rg ? 4 : 1.2)); ring(0, 0, s * 1.15, hexA(c, 0.75), 3);
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; circle(Math.cos(a) * s * 1.15, Math.sin(a) * s * 1.15, 3.5, c); } ctx.restore();
@@ -2640,7 +2646,13 @@ class Enemy {
     path(); ctx.strokeStyle = LN; ctx.lineWidth = w ?? Math.max(2.4, s * 0.13); ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
   }
   layer(name, fn, dx = 0, dy = 0) {
-    const key = `en|${this.kind}|${this.size}|${this.layerCol}|${EN_DETAIL ? 1 : 0}|${name}`;
+    // the picture key only changes when size, colour, detail or layer change: rebuilt only then, not every frame
+    const lk = this._lk || (this._lk = {});
+    let key = lk[name];
+    if (!key || lk.s !== this.size || lk.c !== this.layerCol || lk.d !== EN_DETAIL) {
+      if (lk.s !== this.size || lk.c !== this.layerCol || lk.d !== EN_DETAIL) { this._lk = { s: this.size, c: this.layerCol, d: EN_DETAIL }; }
+      key = this._lk[name] = `en|${this.kind}|${this.size}|${this.layerCol}|${EN_DETAIL ? 1 : 0}|${name}`;
+    }
     let sp = EN_LAYERS.get(key);
     if (!sp) {
       const R = Math.ceil(this.size * 2.7), res = 2, c = document.createElement("canvas"); c.width = c.height = R * 2 * res;
@@ -4058,6 +4070,10 @@ const colAt = (cols, k) => {
   return `${Math.round(a[0] + (b[0] - a[0]) * u)},${Math.round(a[1] + (b[1] - a[1]) * u)},${Math.round(a[2] + (b[2] - a[2]) * u)}`;
 };
 function leafPath(s) { ctx.beginPath(); ctx.moveTo(-s, 0); ctx.quadraticCurveTo(0, -s * 0.7, s, 0); ctx.quadraticCurveTo(0, s * 0.7, -s, 0); ctx.closePath(); }
+// "r,g,b" -> "rgb(r,g,b)" and colour-ramp steps, built once (colAtRgb uses 64 steps along the ramp)
+const RGB_STR = new Map(), RAMP_STR = new WeakMap();
+function rgbStr(c) { let s2 = RGB_STR.get(c); if (s2 === undefined) { if (RGB_STR.size > 2000) RGB_STR.clear(); s2 = "rgb(" + c + ")"; RGB_STR.set(c, s2); } return s2; }
+function colAtRgb(cols, k) { let a = RAMP_STR.get(cols); if (!a) { a = []; for (let i = 0; i <= 64; i++) a.push("rgb(" + colAt(cols, i / 64) + ")"); RAMP_STR.set(cols, a); } return a[Math.round(clamp(k, 0, 1) * 64)]; }
 // particles fully outside the screen are not drawn (margin covers their size, growth and trails)
 function partOff(p) { const m = 60 + (p.size || 0) * 2 + Math.abs(p.grow || 0) * (p.kind === "ring" ? 1 : p.size || 1); return p.x < -m || p.x > W + m || p.y < -TOP - m || p.y > H + m; }
 function drawParts() {
@@ -4092,16 +4108,17 @@ function drawParts() {
     }
   }
   ctx.save(); ctx.globalCompositeOperation = "source-over";
+  const ga0 = ctx.globalAlpha; // additive particles: colour set as "rgb(...)" (cached) and the fade as globalAlpha, the same result as an rgba() string per particle
   for (const p of parts) {
     if (!p.add || partOff(p)) continue;
     const k = p.t / p.life, fade = 1 - k;
     if (p.kind === "glow") {
-      const c = p.cols ? colAt(p.cols, k) : p.rgb, r = p.size * Math.max(0.05, 1 + p.grow * k);
-      ctx.fillStyle = `rgba(${c},${p.a * fade})`; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+      const r = p.size * Math.max(0.05, 1 + p.grow * k);
+      ctx.globalAlpha = ga0 * Math.max(0, Math.min(1, p.a * fade)); ctx.fillStyle = p.cols ? colAtRgb(p.cols, k) : rgbStr(p.rgb); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = ga0;
     } else if (p.kind === "spark") {
-      const c = p.cols ? colAt(p.cols, k) : p.rgb, l = p.len || 0.03;
-      ctx.strokeStyle = `rgba(${c},${p.a * fade})`; ctx.lineWidth = p.size; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * l, p.y - p.vy * l); ctx.stroke();
+      const l = p.len || 0.03;
+      ctx.globalAlpha = ga0 * Math.max(0, Math.min(1, p.a * fade)); ctx.strokeStyle = p.cols ? colAtRgb(p.cols, k) : rgbStr(p.rgb); ctx.lineWidth = p.size; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * l, p.y - p.vy * l); ctx.stroke(); ctx.globalAlpha = ga0;
     } else if (p.kind === "glint") {
       const s = p.size * (0.6 + 0.4 * Math.sin(p.t * 25 + p.rot)), c = p.rgb;
       ctx.strokeStyle = `rgba(${c},${p.a * fade})`; ctx.lineWidth = 1.6; ctx.beginPath();
@@ -4837,6 +4854,31 @@ function drawWhirlpool(z) {
     ctx.restore();
   }
 }
+// damage numbers: each text/size/colour is drawn once (2x resolution, it pops up to 1.9x) and reused; the same numbers repeat a lot
+const DMG_SPR = new Map();
+function dmgSprite(txt, size, color, outline) {
+  const key = txt + "|" + size + "|" + color + "|" + outline; let sp = DMG_SPR.get(key);
+  if (!sp) {
+    if (DMG_SPR.size > 600) DMG_SPR.clear();
+    const res = 2, main = ctx; ctx.font = `900 ${size}px ${FONT}`;
+    const tw = ctx.measureText(txt).width, w = Math.ceil(tw + outline + 8), h = Math.ceil(size * 1.5 + outline + 6), ox = w / 2, oy = size + outline / 2 + 3;
+    const c = document.createElement("canvas"); c.width = w * res; c.height = h * res;
+    const g = c.getContext("2d"); g.scale(res, res); ctx = g;
+    try { text(txt, ox, oy, size, color, { weight: 900, outline }); } finally { ctx = main; }
+    sp = { c, w, h, ox, oy }; DMG_SPR.set(key, sp);
+  }
+  return sp;
+}
+// finished damage-number effects are kept and reused instead of making new objects for every hit
+const FX_POOL = [];
+function dmgFx(opt) {
+  const f = FX_POOL.pop();
+  if (!f) return new Fx("dmg", opt);
+  f.mode = "dmg"; f.t = 0; f.dead = false; f.duration = 0.4; f.color = "#ffffff"; f.radius = 40; f.x = 0; f.y = 0; f.big = false; f.size = undefined;
+  return Object.assign(f, opt);
+}
+// removes finished effects in place (no new array each frame) and returns damage numbers to the pool
+function sweepFx(list) { let n = 0; for (const f of list) { if (!f.dead) list[n++] = f; else if (f.mode === "dmg" && FX_POOL.length < 200) FX_POOL.push(f); } list.length = n; return list; }
 class Fx {
   constructor(mode, opt) { Object.assign(this, { mode, t: 0, dead: false, duration: 0.4, color: "#ffffff", radius: 40, x: 0, y: 0 }, opt); }
   update(dt) { this.t += dt; if (this.t >= this.duration) this.dead = true; if (this.mode === "text") this.y -= 45 * dt;
@@ -4930,7 +4972,7 @@ class Fx {
     } else if (this.mode === "dmg") {
       const pop = 1 + (this.big ? 0.9 : 0.55) * Math.max(0, 1 - this.t / 0.13);
       ctx.save(); ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4; ctx.translate(this.x, this.y); ctx.scale(pop, pop); if (this.big) ctx.rotate(Math.sin(this.t * 30) * 0.04 * (1 - k));
-      text(this.text, 0, 0, this.size || 18, this.color, { weight: 900, outline: this.big ? 6 : 4.5 }); ctx.restore();
+      const sp = dmgSprite(this.text, this.size || 18, this.color, this.big ? 6 : 4.5); ctx.drawImage(sp.c, -sp.ox, -sp.oy, sp.w, sp.h); ctx.restore();
     }
   }
 }
@@ -8234,7 +8276,7 @@ function hitEnemy(e, el, r, dmg, sm = 1) {
   if (crit) addPart({ add: true, kind: "ring", x, y, rgb: "200,140,255", size: 10, grow: 70, w: 4, sq: 0.7, life: 0.3 });
   const col = crit ? "#e0a0ff" : mult > 1.01 ? "#ffe34a" : mult < 0.99 ? "#a89878" : PARCH;
   if ((settings.dmgNums || crit) && soulShieldT <= 0) { const big = crit || amount >= e.maxHp * 0.33;
-    fxs.push(new Fx("dmg", { x: x + rand(-10, 10), y: y - 26, vx: rand(-60, 60), vy: rand(-230, -170), text: crit ? `${fmtShort(amount)}!` : fmtShort(amount), color: big && !crit && col === PARCH ? "#ffd84a" : col, size: crit ? 26 : big ? 23 : 18, big, duration: 0.75 })); }
+    fxs.push(dmgFx({ x: x + rand(-10, 10), y: y - 26, vx: rand(-60, 60), vy: rand(-230, -170), text: crit ? `${fmtShort(amount)}!` : fmtShort(amount), color: big && !crit && col === PARCH ? "#ffd84a" : col, size: crit ? 26 : big ? 23 : 18, big, duration: 0.75 })); }
 }
 
 const SPECIAL_SHOP_CD = 90;
@@ -9641,7 +9683,7 @@ function update(dt) {
   restartArmed = Math.max(0, restartArmed - dt);
   updateStorage(dt); updateShopTap(dt); updateRevive(dt); updateWild(dt);
   for (const r in rows) for (const c of rows[r]) if (c) { if (r === "storage" && !c.dragging && (c.hx < -CARD_W || c.hx > W + CARD_W)) { c.x = c.hx; c.y = c.hy; continue; } c.update(dt); }
-  if (chamberOpen) { updateAltar(dt); updateFusion(dt); for (const f of fxs) f.update(dt); fxs = fxs.filter(f => !f.dead); }
+  if (chamberOpen) { updateAltar(dt); updateFusion(dt); for (const f of fxs) f.update(dt); fxs = sweepFx(fxs); }
   if (paused || bookOpen || chamberOpen || settingsOpen || spell || guide || reviveOffer || speedOffer || relicOffer || testPick || timeStopT > 0 || state === "title" || state === "gameover") shakeT = 0;
   if (paused || bookOpen || chamberOpen || state === "title" || state === "gameover" || tutBlocking() || guide || reviveOffer || speedOffer || relicOffer || settingsOpen || testPick || questsOpen || bringPick || altarIntro) return;
   wallFlash = Math.max(0, wallFlash - dt * 3);
@@ -9651,7 +9693,7 @@ function update(dt) {
   callCd = Math.max(0, callCd - dt); spellCd = Math.max(0, spellCd - dt); specialShopCd = Math.max(0, specialShopCd - dt);
   if ((state === "wave" || state === "break") && updateTimeStop(realDt)) {
     time -= dt;
-    for (const f of fxs) f.update(dt); fxs = fxs.filter(f => !f.dead);
+    for (const f of fxs) f.update(dt); fxs = sweepFx(fxs);
     for (const c of rows.shop) if (c) { c.isFree = freeCard; c.affordable = freeCard || gold >= c.price; }
     return;
   }
@@ -9699,7 +9741,7 @@ function update(dt) {
   updateParts(dt);
   updateMeteors(dt); updateDoom(doomDt);
   for (const f of fxs) f.update(dt);
-  projectiles = projectiles.filter(p => !p.dead); zones = zones.filter(z => !z.dead); fxs = fxs.filter(f => !f.dead);
+  projectiles = projectiles.filter(p => !p.dead); zones = zones.filter(z => !z.dead); fxs = sweepFx(fxs);
   if (state === "wave") {
     for (const sp of spawners.slice()) {
       if (sp.left <= 0 && !sp.boss && !enemies.some(e => e.wave === sp.wave)) { spawners.splice(spawners.indexOf(sp), 1); waveCleared(sp.wave); }
