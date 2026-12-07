@@ -124,13 +124,14 @@ function loadSounds() {
     go(0);
   });
 }
+const MASTER_VOL = 0.5; // every sound at 50%
 function play(n, vol = 1, gap = 0.04) {
   if (!AC || save.mute || !SND[n]) return false;
   const now = AC.currentTime;
   if (SND_LAST[n] && now - SND_LAST[n] < gap) return true;
   SND_LAST[n] = now;
   const src = AC.createBufferSource(), g = AC.createGain();
-  src.buffer = SND[n]; src.playbackRate.value = 0.95 + Math.random() * 0.1; g.gain.value = vol;
+  src.buffer = SND[n]; src.playbackRate.value = 0.95 + Math.random() * 0.1; g.gain.value = vol * MASTER_VOL;
   src.connect(g); g.connect(AC.destination); src.start();
   return true;
 }
@@ -139,7 +140,7 @@ function beep(freq, dur, type = "sine", vol = 0.15, slide = 0, delay = 0) {
   const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  g.gain.setValueAtTime(vol * MASTER_VOL, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
 }
 const synth = {
