@@ -71,11 +71,11 @@ const PERSON = 340; // full height of the seller and every buyer, in game units
 // sx = seller centre x, aw = awning bottom, ct = counter top.
 const STANDS = [
   { name: "Gerobak Kayu",    w: 500, sx: 0.46, aw: 0.40, ct: 0.665, cost: 0,        mult: 1 },
-  { name: "Gerobak Daun",    w: 530, sx: 0.46, aw: 0.42, ct: 0.655, cost: 500e3,    mult: 2 },
-  { name: "Gerobak Besar",   w: 640, sx: 0.60, aw: 0.40, ct: 0.655, cost: 5e6,      mult: 4 },
-  { name: "Kafe Mungil",     w: 600, sx: 0.47, aw: 0.40, ct: 0.737, cost: 50e6,     mult: 8 },
-  { name: "Kafe Lemon",      w: 680, sx: 0.47, aw: 0.47, ct: 0.745, cost: 500e6,    mult: 16 },
-  { name: "Kafe Bunga",      w: 710, sx: 0.46, aw: 0.44, ct: 0.735, cost: 5e9,      mult: 32 },
+  { name: "Gerobak Daun",    w: 530, sx: 0.46, aw: 0.42, ct: 0.655, cost: 500e3,    mult: 1.5 },
+  { name: "Gerobak Besar",   w: 640, sx: 0.60, aw: 0.40, ct: 0.655, cost: 5e6,      mult: 2.25 },
+  { name: "Kafe Mungil",     w: 600, sx: 0.47, aw: 0.40, ct: 0.737, cost: 50e6,     mult: 3.375 },
+  { name: "Kafe Lemon",      w: 680, sx: 0.47, aw: 0.47, ct: 0.745, cost: 500e6,    mult: 5.0625 },
+  { name: "Kafe Bunga",      w: 710, sx: 0.46, aw: 0.44, ct: 0.735, cost: 5e9,      mult: 7.59375 },
 ];
 const BASE_PRICE = 1000;
 const UPG = {
@@ -736,7 +736,7 @@ function drawWorld() {
 // ---------- Settings panel ----------
 let setPanel = null, setPress = 0;
 // ---------- rewarded ad bonus: every 3 min of play an offer appears (6 min of earnings) ----------
-const AD = { every: 180, mins: 6, playT: +save.adT || 0, offer: false, last: 0 };
+const AD = { every: 120, mins: 10, playT: +save.adT || 0, offer: false, last: 0 };
 if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; }
 let adPanel = null;
 const adReward = () => Math.round(perMin() * AD.mins);
@@ -794,7 +794,6 @@ function drawAdPanel() {
   ctx.fillStyle = "#f3e6bd"; rr(x + 40, y + 196, w - 80, 110, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
   if (ok(im)) { const ih = 80, iw = ih * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, x + 64, y + 211, iw, ih); }
   fitText(rp(adReward()), W / 2 + 40, y + 252, 50, w - 260, "#3ab36c", "center", INK, 8);
-  text("= " + AD.mins + " menit penghasilan", W / 2, y + 340, 24, "#7d6a52");
   const b = { x: W / 2 - 150, y: y + 368, w: 300, h: 84 }; p.btn = b;
   const bob = Math.sin(time * 5) * 2;
   drawBtnArt("green", b.x, b.y + bob, b.w, b.h);
@@ -1011,7 +1010,7 @@ function draw() {
 // ---------- Upgrade panel (stand, recipe, speed, promo) ----------
 let shop = null;
 const UP_INFO = {
-  stand: { name: "Toko", desc: () => isMax("stand") ? "Toko terbaik!" : "Jadi " + STANDS[save.stand + 1].name + " (harga x2)" },
+  stand: { name: "Toko", desc: () => isMax("stand") ? "Toko terbaik!" : "Jadi " + STANDS[save.stand + 1].name + " (harga x1,5)" },
   recipe: { name: "Resep", desc: () => "Harga per gelas +10%" },
   speed: { name: "Kecepatan", desc: () => "Bikin lemonade 8% lebih cepat" },
   promo: { name: "Promosi", desc: () => "Pembeli datang 8% lebih sering" },
