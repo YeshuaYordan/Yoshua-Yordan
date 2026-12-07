@@ -42,7 +42,7 @@ const SRC = {
   stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
-  city_balikpapan: "assets/img/city_balikpapan.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", icon_toko: "assets/img/icon_toko.webp",
 };
 // Buyers: before (walking in, waiting) and after (happy with a cup). The art faces left.
 const BUYERS = ["boy", "girl", "office", "hijab", "ojek", "tourist"];
@@ -328,7 +328,8 @@ cv.addEventListener("pointerdown", e => {
   if (!started) { if (loaded >= total) start(); return; }
   if (welcome) { if (hit(welcome.btn, x, y)) collectWelcome(); return; }
   if (hit(L.mute, x, y)) { save.mute = save.mute ? 0 : 1; writeSave(); return; }
-  for (const b of BTN) if (hit(b, x, y)) { buy(b); return; }
+  if (shop) { shopTap(x, y); return; }
+  for (const b of BTN) if (hit(b, x, y)) { if (b.k === "stand") { b.press = 1; openShop(); } else buy(b); return; }
   if (y < L.barY) tapBrew(x, y);
 });
 
@@ -532,8 +533,8 @@ function drawHud() {
 function drawIcon(k, x, y) {
   ctx.lineWidth = 3.5; ctx.strokeStyle = INK;
   if (k === "stand") {
-    const im = IMG["stand" + Math.min(STANDS.length, save.stand + 2)];
-    if (ok(im)) { const h = 54, w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, x - w / 2, y - h / 2, w, h); }
+    const im = IMG.icon_toko;
+    if (ok(im)) { const h = 62, w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, x - w / 2, y - h / 2, w, h); }
   } else if (k === "recipe") drawLemon(x, y, 22);
   else if (k === "speed") {
     ctx.fillStyle = "#ffd523"; ctx.beginPath(); ctx.moveTo(x + 6, y - 28); ctx.lineTo(x - 16, y + 4); ctx.lineTo(x - 1, y + 4); ctx.lineTo(x - 8, y + 28); ctx.lineTo(x + 16, y - 6); ctx.lineTo(x + 1, y - 6); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -634,7 +635,88 @@ function draw() {
     const a = Math.min(1, toast.t / 0.15, (1.8 - toast.t) / 0.3), y = L.ground - 440;
     ctx.globalAlpha = Math.max(0, a); text(toast.text, W / 2, y, 46, "#fff", "center", INK, 10); ctx.globalAlpha = 1;
   }
+  if (shop) drawShop();
   if (welcome) drawWelcome();
+}
+
+// ---------- Toko panel (stand upgrades) ----------
+let shop = null;
+function openShop() { sfx.pop(); shop = { t: 0 }; }
+function shopTap(x, y) {
+  const s = shop;
+  if (s.close && (hit(s.close, x, y) || !hit(s.box, x, y))) { sfx.pop(); shop = null; return; }
+  if (s.buy && hit(s.buy, x, y)) {
+    if (isMax("stand")) return;
+    const b = BTN.find(b => b.k === "stand"), before = save.stand;
+    buy(b);
+    if (save.stand > before) shop = null; else s.shakeT = 0.4;
+  }
+}
+function drawShop() {
+  const s = shop; s.t += 1 / 60; s.shakeT = Math.max(0, (s.shakeT || 0) - 1 / 60);
+  const k = Math.min(1, s.t / 0.18), pop = 0.85 + 0.15 * (1 - Math.pow(1 - k, 3));
+  ctx.fillStyle = "rgba(20,15,10," + 0.6 * k + ")"; ctx.fillRect(0, 0, W, H);
+  const w = 620, h = 660, x = W / 2 - w / 2, y = Math.max(SAFE_T + 90, H / 2 - h / 2 - 40);
+  s.box = { x, y, w, h };
+  ctx.save(); ctx.translate(W / 2, y + h / 2); ctx.scale(pop, pop); ctx.translate(-W / 2, -(y + h / 2));
+  ctx.fillStyle = "#1e120a"; rr(x, y + 8, w, h, 32); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 32); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  // header band
+  ctx.fillStyle = "#ffd523"; rr(x + 14, y + 14, w - 28, 96, 22); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+  const ic = IMG.icon_toko;
+  if (ok(ic)) { const ih = 120, iw = ih * ic.naturalWidth / ic.naturalHeight; ctx.drawImage(ic, x + 30, y + 2, iw, ih); }
+  text("Upgrade Toko", x + 190, y + 62, 46, "#fff", "left", INK, 9);
+  // close
+  const c = { x: x + w - 58, y: y - 18, w: 64, h: 64 }; s.close = c;
+  ctx.fillStyle = "#1e120a"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 36, 30, 0, 7); ctx.fill();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 32, 30, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.beginPath();
+  ctx.moveTo(c.x + 21, c.y + 21); ctx.lineTo(c.x + 43, c.y + 43); ctx.moveTo(c.x + 43, c.y + 21); ctx.lineTo(c.x + 21, c.y + 43); ctx.stroke(); ctx.lineCap = "butt";
+  const cur = save.stand, max = isMax("stand"), nxt = max ? cur : cur + 1;
+  const stand = (i, cx, by, hh, dim) => {
+    const im = IMG["stand" + (i + 1)]; if (!ok(im)) return;
+    const ww = hh * im.naturalWidth / im.naturalHeight, f = Math.min(1, 230 / ww), H2 = hh * f, W2 = ww * f;
+    ctx.globalAlpha = dim ? 0.85 : 1; ctx.drawImage(im, cx - W2 / 2, by - H2, W2, H2); ctx.globalAlpha = 1;
+  };
+  // stands: current -> next
+  const rowB = y + 390;
+  ctx.fillStyle = "#f3e6bd"; rr(x + 24, y + 130, w - 48, 316, 24); ctx.fill();
+  if (max) {
+    stand(cur, W / 2, rowB, 230);
+    text(STANDS[cur].name, W / 2, rowB + 28, 30, INK);
+  } else {
+    stand(cur, x + 150, rowB, 160, true);
+    stand(nxt, x + w - 165, rowB, 225);
+    // arrow
+    const ax = W / 2 - 8, ay = rowB - 90, bob = Math.sin(time * 5) * 5;
+    ctx.fillStyle = "#8fd14f"; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath();
+    ctx.moveTo(ax - 30 + bob, ay - 14); ctx.lineTo(ax + bob, ay - 14); ctx.lineTo(ax + bob, ay - 34); ctx.lineTo(ax + 36 + bob, ay); ctx.lineTo(ax + bob, ay + 34); ctx.lineTo(ax + bob, ay + 14); ctx.lineTo(ax - 30 + bob, ay + 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    fitText(STANDS[cur].name, x + 150, rowB + 28, 24, 220, "#7d6a52");
+    fitText(STANDS[nxt].name, x + w - 165, rowB + 28, 30, 250, INK);
+  }
+  // level dots
+  const n = STANDS.length, dx = 44, d0 = W / 2 - (n - 1) * dx / 2;
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = i <= cur ? "#ffd523" : i === nxt ? "#c9ef9a" : "#e2d5b0";
+    ctx.beginPath(); ctx.arc(d0 + i * dx, y + 478, 13, 0, 7); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+  }
+  // price per cup
+  if (max) text("Toko sudah maksimal!", W / 2, y + 528, 32, "#3ab36c", "center", INK, 0);
+  else {
+    const p0 = price(), p1 = p0 * STANDS[nxt].mult / STANDS[cur].mult;
+    pillText(rp(p0) + "  \u2192  " + rp(p1), "/gelas", W / 2, y + 528, w - 80, "#d9720f");
+  }
+  // buy button
+  s.buy = null;
+  if (!max) {
+    const cost = upCost("stand"), can = save.money >= cost, sh = s.shakeT > 0 ? Math.sin(s.shakeT * 60) * 8 : 0;
+    const b = { x: W / 2 - 200 + sh, y: y + 562, w: 400, h: 78 }; s.buy = b;
+    ctx.fillStyle = "#1e120a"; rr(b.x, b.y + 6, b.w, b.h, 22); ctx.fill();
+    ctx.fillStyle = can ? "#3ab36c" : "#b9ad93"; rr(b.x, b.y, b.w, b.h, 22); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+    if (can) { ctx.fillStyle = "rgba(255,255,255," + (0.2 + 0.15 * Math.sin(time * 5)) + ")"; rr(b.x + 8, b.y + 8, b.w - 16, 16, 8); ctx.fill(); }
+    fitText("Beli  " + rp(cost), W / 2 + sh, b.y + b.h / 2, 38, b.w - 40, "#fff", "center", INK, 8);
+  }
+  ctx.restore();
 }
 
 function drawTitle() {
