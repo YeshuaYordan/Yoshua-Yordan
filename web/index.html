@@ -13764,6 +13764,26 @@ function diagTick(now) {
     try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (!k || !k.startsWith("af_diag_")) continue; const v = +localStorage.getItem(k); if (t - v < 2000) live++; else if (t - v > 60000) old.push(k); } old.forEach(k => localStorage.removeItem(k)); } catch (e) {}
     diagLine = `copies ${live} | ${DIAG_ID} ${Math.round((t - DIAG_T0) / 1000)}s | cv ${canvas.width}x${canvas.height} | win ${innerWidth}x${innerHeight}@${devicePixelRatio} | ${window.__actDiag || "web"}`; }
 }
+// Slow-start guard (2026-12-07): on some Android cold starts the WebView draws the game on the CPU instead of the GPU, and the
+// lobby then costs ~45 ms a frame (18 FPS) until the page is reloaded ("Delete my data" reload fixed it). While TAP TO START
+// shows (and in the first seconds of the lobby) the lobby scene is drawn and timed; if it is slow, the page reloads (max 2 per session).
+const GPU_CHECK = { n: 0, sum: 0, done: false, avg: 0, info: "" };
+if (!window.AndroidBilling) { GPU_CHECK.done = true; GPU_CHECK.info = "chk web"; }
+try { if (Date.now() - (+localStorage.getItem("af_gpu_skip") || 0) < 3 * 864e5) { GPU_CHECK.done = true; GPU_CHECK.info = "chk skip"; } } catch (e) {}
+function gpuCheck(ms) {
+  if (GPU_CHECK.done) return;
+  GPU_CHECK.n++; if (GPU_CHECK.n <= 6) return; // skip warm-up frames
+  GPU_CHECK.sum += ms; const k = GPU_CHECK.n - 6; GPU_CHECK.avg = GPU_CHECK.sum / k;
+  if (k < 24) return;
+  GPU_CHECK.done = true;
+  let tries = 0; try { tries = +sessionStorage.getItem("af_gpu_reload") || 0; } catch (e) {}
+  GPU_CHECK.info = `chk ${GPU_CHECK.avg.toFixed(1)}ms r${tries}`;
+  if (GPU_CHECK.avg > 14 && tries >= 2) { try { localStorage.setItem("af_gpu_skip", String(Date.now())); } catch (e) {} } // reloading didn't help: this phone is just slow, skip the check for 3 days
+  if (GPU_CHECK.avg > 14 && tries < 2) {
+    try { sessionStorage.setItem("af_gpu_reload", String(tries + 1)); } catch (e) { return; }
+    writeSave(); location.reload();
+  }
+}
 function frame(now) {
   if (!LOAD.finished) {
     const filesIn = LOAD.total > 0 && LOAD.done >= LOAD.total;
@@ -13771,7 +13791,11 @@ function frame(now) {
     if (filesIn && WARM.fontsOk && !WARM.done) warmStep(10);
     if (!LOAD.ready && ((filesIn && WARM.done && now - LOAD.t0 > 1200) || now - LOAD.t0 > 120000)) LOAD.ready = true; // 2 min safety net only
     if (LOAD.go && now - LOAD.go > 450) { if (CG.ready) try { CG.sdk.game.loadingStop(); } catch (e) {} LOAD.finished = true; fadeIn = 0.6; last = now; }
-    else { last = now; ctx.setTransform(1, 0, 0, 1, 0, TOP); drawLoading(now); requestAnimationFrame(frame); return; }
+    else {
+      last = now; ctx.setTransform(1, 0, 0, 1, 0, TOP);
+      if (LOAD.ready && !GPU_CHECK.done) { const t0 = performance.now(); ctx.save(); try { drawHomeScene(); } catch (e) {} ctx.restore(); gpuCheck(performance.now() - t0); }
+      drawLoading(now); requestAnimationFrame(frame); return;
+    }
   }
   diagTick(now); diagS0 = performance.now();
   if (state === "wave" || state === "break") perfWatch(now - last);
@@ -13779,7 +13803,7 @@ function frame(now) {
   if (LOWFX() && now < 20000 && now - snapClearT > 2500) { CARD_SNAP.clear(); snapClearT = now; }
   update(dt); updateCounters(dt); panelPopFrame(dt); cgTick();
   ctx.setTransform(1, 0, 0, 1, 0, TOP); ctx.clearRect(0, -TOP, W, H + TOP);
-  if (state === "title") drawLobby(dt);
+  if (state === "title") { const t0 = performance.now(); drawLobby(dt); if (!GPU_CHECK.done && !openPanels() && !fadeIn) gpuCheck(performance.now() - t0); }
   else {
     ctx.save();
     if (shakeT > 0) {
@@ -13824,7 +13848,7 @@ function frame(now) {
     text(`${f} FPS`, fx + 54, fy + 19, 20, col, { weight: 900, baseline: "middle" });
     text(diagLine, W - 8, fy + 56, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
     if (DPROF.show) DPROF.show.forEach((l, i) => text(l, W - 8, fy + 100 + i * 22, 14, "#ffff80", { align: "right", weight: 800, outline: 4 }));
-    text(`js ${diagJs.toFixed(1)} ms (max ${diagMaxShow.toFixed(0)}) | frame ${(1000 / Math.max(1, fpsAvg)).toFixed(1)} ms | sky ${((lobbyT / 2) % 20).toFixed(1)} | ${state} | perf ${perfLevel} | low ${settings.lite ? 1 : 0} | ${DIAG_RS.join(" ")}`, W - 8, fy + 78, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
+    text(`js ${diagJs.toFixed(1)} ms (max ${diagMaxShow.toFixed(0)}) | frame ${(1000 / Math.max(1, fpsAvg)).toFixed(1)} ms | sky ${((lobbyT / 2) % 20).toFixed(1)} | ${state} | perf ${perfLevel} | low ${settings.lite ? 1 : 0} | ${GPU_CHECK.info || "chk " + GPU_CHECK.avg.toFixed(1)}`, W - 8, fy + 78, 15, "#ffffff", { align: "right", weight: 800, outline: 4 });
   } else fpsLast = 0;
   { const js = performance.now() - diagS0; diagJs += (js - diagJs) * 0.05; diagMax = Math.max(diagMax, js); if (diagAt === now) { diagMaxShow = diagMax; diagMax = 0; } }
   requestAnimationFrame(frame);
