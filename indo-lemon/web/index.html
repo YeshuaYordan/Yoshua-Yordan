@@ -45,6 +45,7 @@ const SRC = {
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
   city_balikpapan: "assets/img/city_balikpapan.webp", icon_toko: "assets/img/icon_toko.webp",
+  icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
 // Buyers: before (walking in, waiting) and after (happy with a cup). The art faces left.
@@ -543,6 +544,8 @@ function drawHud() {
 }
 
 function drawIcon(k, x, y) {
+  const art = IMG["icon_" + k];
+  if (ok(art)) { const f = Math.min(92 / art.naturalWidth, 92 / art.naturalHeight); ctx.drawImage(art, x - art.naturalWidth * f / 2, y - art.naturalHeight * f / 2, art.naturalWidth * f, art.naturalHeight * f); return; }
   ctx.lineWidth = 3.5; ctx.strokeStyle = INK;
   if (k === "stand") {
     const im = IMG.icon_toko;
