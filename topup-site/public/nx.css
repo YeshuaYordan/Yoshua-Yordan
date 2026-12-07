@@ -274,3 +274,7 @@ html.lenis, html.lenis body { height: auto; }
 .feat .ico.lot { width: 56px; height: 56px; }
 .feat .ico.lot > svg { width: 100% !important; height: 100% !important; }
 .feat .ico.lot > svg:first-child:not(:last-child) { display: none; }
+/* Readable hero text over the Vanta background: dark soft panel + text shadow */
+.hero-copy { position: relative; padding: var(--s5); margin: calc(-1 * var(--s5)); border-radius: var(--r-panel); background: radial-gradient(120% 100% at 30% 50%, rgba(16,17,22,.92) 0%, rgba(16,17,22,.78) 60%, rgba(16,17,22,.35) 100%); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.hero-copy h1, .hero-copy p, .hero-copy .trust { text-shadow: 0 2px 10px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.8); }
+@media (max-width: 899px) { .hero-copy { margin: calc(-1 * var(--s3)); padding: var(--s3); } }
