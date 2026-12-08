@@ -1544,10 +1544,10 @@ function drawWelcome() {
 // Production = min(total of the Lantai, Lift). Upgrades are paid from the World Bank (save.bank), prices /10,000 to match the 0.01% deposit tax.
 const MINE = {
   unlock: 1e6, // Rp 1Jt from the World Bank, on the Dunia map (needs Yogyakarta open; Surabaya needs Tambang open)
-  max: 50, grow: 1.2, // levels 1-50; values grow by the same factor every level from the Lv 1 value to the Lv 50 value; costs x1.2 per level
-  shafts: [ { rate: 0.2, top: 10, open: 0, up: 1e6 }, { rate: 0.1, top: 10, open: 2e7, up: 1e6 }, { rate: 0.1, top: 10, open: 1e8, up: 1e6 } ], // each robot: max 10 diamonds/min at Lv 50
-  lift: { rate: 0.25, top: 30, up: 1.5e6 }, // Lv 50 carries all 3 maxed Lantai
-  wh: { cap: 60, top: 18000, up: 1e6 }, // Lv 50 holds 10 h of full production
+  max: 50, grow: 1.1, // levels 1-50; values grow by the same factor every level from the Lv 1 value to the Lv 50 value; costs x1.1 per level
+  shafts: [ { rate: 0.2, top: 10, open: 0, up: 1e5 }, { rate: 0.1, top: 10, open: 2e6, up: 1e5 }, { rate: 0.1, top: 10, open: 1e7, up: 1e5 } ], // each robot: max 10 diamonds/min at Lv 50
+  lift: { rate: 0.25, top: 30, up: 1.5e5 }, // Lv 50 carries all 3 maxed Lantai
+  wh: { cap: 60, top: 18000, up: 1e5 }, // Lv 50 holds 10 h of full production
 };
 if (!save.mine) save.mine = { sh: [1, 0, 0], lift: 1, wh: 1, stock: 0, at: Date.now() };
 const mineOpen = () => save.unlocked.includes("tambang");
