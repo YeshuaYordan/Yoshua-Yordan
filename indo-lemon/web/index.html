@@ -1085,7 +1085,7 @@ function drawGamepass() {
 }
 // ---------- Transfer Uang via the World Bank ----------
 // SETOR: city -> World Bank, only 0.01% arrives (tax). AMBIL: World Bank -> the city you are in, 100%.
-const DIA_RATE = 100e9; // Tukar: Rp 100M = 1 diamond (from the current city's money)
+const DIA_RATE = 500e9; // Tukar: Rp 500M = 1 diamond (from the current city's money)
 const TRANSFER_TAX = 0.0001, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
 let tfPanel = null;
 if (save.bank == null) save.bank = 0;
@@ -1545,7 +1545,7 @@ function drawWelcome() {
 const MINE = {
   unlock: 1e6, // Rp 1Jt from the World Bank, on the Dunia map (needs Yogyakarta open; Surabaya needs Tambang open)
   max: 50, grow: 1.2, // levels 1-50; values grow by the same factor every level from the Lv 1 value to the Lv 50 value; costs x1.2 per level
-  shafts: [ { rate: 0.2, top: 10, open: 0, up: 1e6 }, { rate: 0.1, top: 10, open: 2e7, up: 5e6 }, { rate: 0.1, top: 10, open: 1e8, up: 2.5e7 } ], // each robot: max 10 diamonds/min at Lv 50
+  shafts: [ { rate: 0.2, top: 10, open: 0, up: 1e6 }, { rate: 0.1, top: 10, open: 2e7, up: 1e6 }, { rate: 0.1, top: 10, open: 1e8, up: 1e6 } ], // each robot: max 10 diamonds/min at Lv 50
   lift: { rate: 0.25, top: 30, up: 1.5e6 }, // Lv 50 carries all 3 maxed Lantai
   wh: { cap: 60, top: 18000, up: 1e6 }, // Lv 50 holds 10 h of full production
 };
