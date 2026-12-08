@@ -138,7 +138,7 @@ const rpFull = n => "Rp " + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d
 let AC = null;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); loadSounds(); } catch (e) {} } if (AC && AC.state === "suspended") AC.resume(); }
 // recorded sounds (assets/audio/<name>.mp3); the synth below is the fallback until they load
-const SND_NAMES = ["coin", "tap", "pop", "buy", "big", "no", "pour", "serve", "angry", "welcome", "fever", "bonus", "transfer", "unlock", "travel", "map", "toggle"];
+const SND_NAMES = ["coin", "tap", "pop", "buy", "big", "no", "pour", "serve", "angry", "welcome", "fever", "bonus", "transfer", "unlock", "travel", "map", "toggle", ...[0, 1, 2, 3, 4, 5, 6].flatMap(i => ["vg" + i, "vb" + i])];
 const SND = {}, SND_LAST = {};
 function loadSounds() {
   SND_NAMES.forEach(n => {
@@ -316,8 +316,24 @@ function finishBrew() {
     for (let i = 0; i < 14; i++) stars.push({ x: fx, y: fy, vx: (Math.random() - 0.5) * 360, vy: -160 - Math.random() * 260, t: 0, life: 0.8, r: 0, vr: 6, col: pick(["#5fc8ff", "#bdf0ff", "#ffffff", "#2f8fd8"]), sz: 7 + Math.random() * 7, drop: true });
   } else earn(price() * (boostOn("sell") ? 2 : 1), r.x + r.w * st.sx, r.y + r.h * st.ct - 10);
   save.served++; sfx.serve();
-  if (Math.random() < 0.35) say(c, pick(["SEGAR!", "ENAK!", "MANTAP!", "DINGIN!", "ASAM MANIS!"]));
+  if (!c.dia && !voice(c, VOX_OUT, 0.4) && Math.random() < 0.35) say(c, pick(["SEGAR!", "ENAK!", "MANTAP!", "DINGIN!", "ASAM MANIS!"]));
   assignSlots();
+}
+
+// buyer voices: short lines, girl or boy; one voice at a time with a gap, rarer when the stand is crowded
+const VOX_TEXT = { g: ["YEY!", "BELI DONG!", "MAU SATU!", "MAKASIH!", "ENAK!", "SEGAR!", "MANTAP!"], b: ["YES!", "BELI, BANG!", "SATU YA!", "MAKASIH!", "ENAK!", "SEGER!", "MANTAP!"] };
+const VOX_IN = [1, 2], VOX_OUT = [0, 3, 4, 5, 6];
+let voxFree = 0;
+function voxOf(c) { if (!c.vox) c.vox = c.kind === "girl" || c.kind === "hijab" ? "g" : c.kind === "office" || c.kind === "tourist" ? (Math.random() < 0.5 ? "g" : "b") : "b"; return c.vox; }
+function voice(c, lines, chance) {
+  if (!AC || save.mute) return false;
+  const crowd = customers.filter(k => k.state !== "leave").length;
+  if (AC.currentTime < voxFree || Math.random() > chance / Math.max(1, crowd / 3)) return false;
+  const v = voxOf(c), i = pick(lines), n = "v" + v + i;
+  if (!SND[n] || !play(n, 0.8, 0)) return false;
+  voxFree = AC.currentTime + SND[n].duration + 0.7 + Math.random() * 0.8;
+  say(c, VOX_TEXT[v][i]);
+  return true;
 }
 
 function say(c, text) {
@@ -341,7 +357,7 @@ function update(dt) {
     const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy);
     if (c.state === "walk" || c.state === "wait") {
       if (d > 4) { const sp = Math.min(d, c.speed * dt); c.x += dx / d * sp; c.y += dy / d * sp; c.state = "walk"; if (Math.abs(dx) > 2) c.dir = dx > 0 ? 1 : -1; }
-      else { c.state = "wait"; c.wait += dt; c.dir = c.x < L.cx ? 1 : -1; }
+      else { c.state = "wait"; c.wait += dt; c.dir = c.x < L.cx ? 1 : -1; if (!c.hi) { c.hi = 1; if (!c.dia) voice(c, VOX_IN, 0.3); } }
       if (c.wait > 30 && c !== (brew && brew.c)) { c.state = "leave"; c.mood = -1; c.tx = c.x < L.cx ? -80 : W + 80; c.dir = c.tx < 0 ? -1 : 1; say(c, "LAMA!"); sfx.angry(); assignSlots(); }
     } else if (c.state === "leave") {
       const sp = c.speed * 1.1 * dt; c.x += Math.sign(c.tx - c.x) * sp;
