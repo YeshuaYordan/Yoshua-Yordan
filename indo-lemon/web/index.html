@@ -1076,9 +1076,9 @@ function drawGamepass() {
   ctx.restore();
 }
 // ---------- Transfer Uang via the World Bank ----------
-// SETOR: city -> World Bank, only 0.001% arrives (tax). AMBIL: World Bank -> the city you are in, 100%.
+// SETOR: city -> World Bank, only 0.01% arrives (tax). AMBIL: World Bank -> the city you are in, 100%.
 const DIA_RATE = 100e9; // Tukar: Rp 100M = 1 diamond (from the current city's money)
-const TRANSFER_TAX = 0.00001, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
+const TRANSFER_TAX = 0.0001, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
 let tfPanel = null;
 if (save.bank == null) save.bank = 0;
 const cityIcon = c => ok(IMG[c.logo]) ? IMG[c.logo] : IMG[c.icon];
