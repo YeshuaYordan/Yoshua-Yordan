@@ -153,7 +153,7 @@ function loadSounds() {
   gm(0);
 }
 // background music: one 48 s seamless loop, quieter than the sound effects; follows the Suara switch
-const MUSIC = { buf: null, src: null, gain: null, vol: 0.5 };
+const MUSIC = { buf: null, src: null, gain: null, vol: 1 };
 function musicSync() {
   if (!AC || !MUSIC.buf) return;
   if (!MUSIC.src) {
@@ -161,7 +161,7 @@ function musicSync() {
     MUSIC.src = AC.createBufferSource(); MUSIC.src.buffer = MUSIC.buf; MUSIC.src.loop = true;
     MUSIC.src.connect(MUSIC.gain); MUSIC.src.start();
   }
-  MUSIC.gain.gain.setTargetAtTime(save.mute ? 0 : MUSIC.vol * MASTER_VOL, AC.currentTime, 0.4);
+  MUSIC.gain.gain.setTargetAtTime(save.mute ? 0 : MUSIC.vol, AC.currentTime, 0.4);
 }
 const MASTER_VOL = 0.5; // every sound at 50%
 function play(n, vol = 1, gap = 0.04) {
@@ -191,8 +191,8 @@ const synth = {
   pop: () => beep(300, 0.08, "sine", 0.1, 2.2),
 };
 const sfx = {};
-["coin", "tap", "pop", "buy", "big", "no"].forEach(n => { sfx[n] = () => { if (!play(n, n === "coin" ? 0.6 : 0.8)) synth[n](); }; });
-sfx.pour = () => play("pour", 0.45, 0.5);
+["coin", "tap", "pop", "buy", "big", "no"].forEach(n => { sfx[n] = () => { if (!play(n, n === "coin" ? 0.3 : 0.8)) synth[n](); }; });
+sfx.pour = () => play("pour", 0.225, 0.5);
 sfx.serve = () => play("serve", 0.7);
 sfx.angry = () => play("angry", 0.8);
 sfx.welcome = () => { if (!play("welcome", 0.9)) synth.big(); };
