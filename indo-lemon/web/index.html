@@ -786,6 +786,14 @@ function drawWorld() {
   const a = Math.min(1, wd.t / 0.18);
   ctx.save();
   wd.close = panelFrame(b.x, b.y, b.w, b.h, IMG.icon_world, "Dunia", a);
+  { // World Bank balance beside the title
+    ctx.font = "50px " + FONT; const px = b.x + 186 + ctx.measureText("Dunia").width + 22, pr = b.x + b.w - 34, pw = pr - px, py = b.y + 36, ph = 54, bi = IMG.icon_bank;
+    ctx.fillStyle = "#1e120a"; rr(px, py + 5, pw, ph, 27); ctx.fill();
+    ctx.fillStyle = "#fff7d6"; rr(px, py, pw, ph, 27); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    let tx = px + 18;
+    if (ok(bi)) { const ih = 56, iw = ih * bi.naturalWidth / bi.naturalHeight; ctx.drawImage(bi, px + 4, py + ph / 2 - ih / 2 - 2, iw, ih); tx = px + 10 + iw; }
+    fitText(rp(save.bank), tx, py + ph / 2 + 1, 28, pr - 14 - tx, "#2e9a49", "left");
+  }
   // map
   ctx.save(); rr(m.x, m.y, m.w, m.h, 22); ctx.clip();
   const sea = ctx.createLinearGradient(0, m.y, 0, m.y + m.h); sea.addColorStop(0, "#3aa8e8"); sea.addColorStop(1, "#7fd3f5");
