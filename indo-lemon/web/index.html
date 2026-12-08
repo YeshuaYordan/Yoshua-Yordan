@@ -46,7 +46,7 @@ const SRC = {
   yog_stand4: "assets/img/yog_stand4.webp", yog_stand5: "assets/img/yog_stand5.webp", yog_stand6: "assets/img/yog_stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
-  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", bg_martapura: "assets/img/bg_martapura.webp", mine_cave: "assets/img/mine_cave.webp", mine_shed: "assets/img/mine_shed.webp", rock1: "assets/img/rock1.webp", rock2: "assets/img/rock2.webp", rock3: "assets/img/rock3.webp", rock4: "assets/img/rock4.webp", rock5: "assets/img/rock5.webp", rock6: "assets/img/rock6.webp", rock7: "assets/img/rock7.webp", rock8: "assets/img/rock8.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x5: "assets/img/diamond_x5.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", bg_martapura: "assets/img/bg_martapura.webp", mine_cave: "assets/img/mine_cave.webp", mine_lift: "assets/img/mine_lift.webp", mine_cage: "assets/img/mine_cage.webp", rock1: "assets/img/rock1.webp", rock2: "assets/img/rock2.webp", rock3: "assets/img/rock3.webp", rock4: "assets/img/rock4.webp", rock5: "assets/img/rock5.webp", rock6: "assets/img/rock6.webp", rock7: "assets/img/rock7.webp", rock8: "assets/img/rock8.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x5: "assets/img/diamond_x5.webp",
   icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp", icon_ad: "assets/img/icon_ad.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
@@ -1668,6 +1668,67 @@ function lvButton(x, y, w, h, lv, k) { // level badge that opens the upgrade pop
   fitText(c == null ? "Lv " + lv + " MAX" : "Lv " + lv + "  ▲", x + w / 2, y + h / 2 - 2, 28, w - 30, "#fff", "center", INK, 6);
   mineBtn({ x, y, w, h }, () => { sfx.pop(); mine.pop = { k, t: 0, shake: 0 }; });
 }
+// the user's lift art: a fixed frame (winch, pillars, lanterns, base) and a cage that rides a rope down the shaft.
+// Each trip stops at every open Lantai to load diamonds, then rides back up and unloads at the top. Faster with a better Lift.
+const LIFT_W = 230, LIFT_SRC = 1124, LIFT_ROPE = [569, 234], LIFT_CAGE_TOP = 452, LIFT_ARROWS = [[889, 659], [889, 706]], LIFT_COIL = [505, 62, 685, 178];
+function liftPlan(m, o, k) { // stops (cage top y, relative to o) and timings for one round trip
+  const s = LIFT_W / LIFT_SRC, ch = LCG_H(), top = 282 - 970 * s + LIFT_CAGE_TOP * s, stops = [top];
+  m.sh.forEach((lv, i) => { if (lv) stops.push(MINE_SURF + i * MINE_ROW + 196 - ch); });
+  const v = 300 * k, seg = []; let T = 0;
+  const path = stops.concat([top]);
+  for (let i = 0; i < path.length - 1; i++) {
+    const wait = i === 0 ? 1.1 / Math.sqrt(k) : 0.8 / Math.sqrt(k);
+    seg.push({ a: path[i], b: path[i], t0: T, t1: T + wait, stop: i }); T += wait;
+    const d = Math.abs(path[i + 1] - path[i]), mv = Math.max(0.5, d / v);
+    seg.push({ a: path[i], b: path[i + 1], t0: T, t1: T + mv, stop: -1, leg: i }); T += mv;
+  }
+  return { seg, T, n: stops.length - 1 };
+}
+function LCG_H() { const c = IMG.mine_cage; return LIFT_W / LIFT_SRC * 476 * c.naturalHeight / c.naturalWidth; }
+function drawLift(m, o, LC, deepest, t, LF, LCG) {
+  const s = LIFT_W / LIFT_SRC, fh = LIFT_W * LF.naturalHeight / LF.naturalWidth, fx = LC - LIFT_ROPE[0] * s, fyTop = o + 282 - fh;
+  const k = liftV(m.lift) / MINE.lift.rate, plan = liftPlan(m, o, k), tt = t % plan.T;
+  let cyRel = plan.seg[0].a, dir = 0, loaded = 0;
+  for (const g of plan.seg) if (tt >= g.t0 && tt < g.t1) {
+    const f = (tt - g.t0) / (g.t1 - g.t0), e = 0.5 - 0.5 * Math.cos(f * Math.PI);
+    cyRel = g.a + (g.b - g.a) * e;
+    if (g.stop >= 0) loaded = g.stop === 0 ? 0 : g.stop; // unloads at the top, picks up one load per Lantai
+    else { dir = Math.sign(g.b - g.a); loaded = g.leg; }
+    break;
+  }
+  const cw = 476 * s, ch = LCG_H(), cTop = o + cyRel, ropeY = fyTop + LIFT_ROPE[1] * s;
+  // warm shaft glow inside the frame
+  const gx0 = LC - 52, gl = ctx.createLinearGradient(0, ropeY, 0, o + 270);
+  gl.addColorStop(0, "rgba(255,170,60,.10)"); gl.addColorStop(1, "rgba(255,150,40,.32)");
+  ctx.fillStyle = gl; ctx.fillRect(gx0, ropeY, 104, o + 270 - ropeY);
+  // rope
+  ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(LC, ropeY); ctx.lineTo(LC, cTop + 12); ctx.stroke();
+  ctx.strokeStyle = "#7d7a8c"; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.save(); ctx.setLineDash([4, 5]); ctx.lineDashOffset = -cyRel; ctx.strokeStyle = "#c9c6d6"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+  // cage (behind the frame's base stones, so it sinks into the ground)
+  ctx.drawImage(LCG, LC - cw / 2, cTop, cw, ch);
+  if (loaded > 0 && ok(IMG.diamond)) {
+    const di = IMG.diamond, dh = 18, dw = dh * di.naturalWidth / di.naturalHeight;
+    for (let q = 0; q < Math.min(loaded, 3); q++) ctx.drawImage(di, LC - dw / 2 + (q - (Math.min(loaded, 3) - 1) / 2) * 20, cTop + ch - 26 - dh + Math.sin(t * 3 + q) * 1, dw, dh);
+  }
+  ctx.drawImage(LF, fx, fyTop, LIFT_W, fh);
+  // winch drum: rope bands slide while the cage moves
+  const [c0, c1, c2, c3] = LIFT_COIL.map(v => v * s);
+  ctx.save(); ctx.beginPath(); ctx.rect(fx + c0, fyTop + c1, c2 - c0, c3 - c1); ctx.clip();
+  ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = 3;
+  const off = (cyRel * 0.35) % 9;
+  for (let x = fx + c0 - 9 + ((off + 9) % 9); x < fx + c2; x += 9) { ctx.beginPath(); ctx.moveTo(x, fyTop + c1); ctx.lineTo(x + 4, fyTop + c3); ctx.stroke(); }
+  ctx.restore();
+  // up / down lights on the right pillar
+  const lit = dir < 0 ? 0 : dir > 0 ? 1 : -1;
+  if (lit >= 0) {
+    const [ax, ay] = LIFT_ARROWS[lit], pulse = 0.55 + 0.45 * Math.sin(t * 10);
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = pulse;
+    const rg = ctx.createRadialGradient(fx + ax * s, fyTop + ay * s, 0, fx + ax * s, fyTop + ay * s, 13);
+    rg.addColorStop(0, lit ? "rgba(255,80,60,.95)" : "rgba(90,255,90,.95)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rg; ctx.fillRect(fx + ax * s - 14, fyTop + ay * s - 14, 28, 28); ctx.restore();
+  }
+}
 function drawMine() {
   const mn = mine, m = save.mine; mn.t += 1 / 60; mn.btns = [];
   mineTick();
@@ -1704,7 +1765,7 @@ function drawMine() {
   text(pl, W / 2 + 40, o + 36, 26, "#fff", "center", INK, 5);
   if (slowLift) text("Lift terlalu lambat!", W / 2 + 10, o + 72, 22, "#ffe14d", "center", INK, 5);
   // gudang (warehouse)
-  const wide = ok(IMG.mine_shed), gx = wide ? 438 : 400, gy = o + 116, gw = wide ? 256 : 290, gh = 146; mn.gudang = { x: gx + 40, y: gy + 30, w: gw - 80, h: gh - 60 };
+  const wide = ok(IMG.mine_shed) || ok(IMG.mine_lift), gx = wide ? 438 : 400, gy = o + 116, gw = wide ? 256 : 290, gh = 146; mn.gudang = { x: gx + 40, y: gy + 30, w: gw - 80, h: gh - 60 };
   ctx.lineWidth = 5; ctx.strokeStyle = INK;
   ctx.fillStyle = "#fff0c8"; rr(gx, gy, gw, gh, 10); ctx.fill(); ctx.stroke();
   ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.moveTo(gx - 16, gy + 6); ctx.lineTo(gx + gw / 2, gy - 44); ctx.lineTo(gx + gw + 16, gy + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -1714,7 +1775,7 @@ function drawMine() {
   text("GUDANG", gx + gw / 2, gy + 26, 26, "#8a5a2e");
   lvButton(gx + gw - 128, gy - 58, 132, 50, m.wh, "wh");
   // stock pill + AMBIL
-  const full = m.stock >= mineCap() - 1e-6, shed = IMG.mine_shed, hasShed = ok(shed);
+  const full = m.stock >= mineCap() - 1e-6, shed = IMG.mine_shed, hasShed = ok(shed) || ok(IMG.mine_lift);
   const PX = hasShed ? 256 : 170, PW = hasShed ? 172 : 214; // the shed over the lift takes the left side
   ctx.fillStyle = "#1e120a"; rr(PX, o + 120, PW, 50, 25); ctx.fill();
   ctx.fillStyle = "#fff7d6"; rr(PX, o + 116, PW, 50, 25); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
@@ -1725,13 +1786,16 @@ function drawMine() {
   drawBtnArt(can ? "green" : "brown", ab.x, ab.y, ab.w, ab.h); text("AMBIL", ab.x + ab.w / 2, ab.y + ab.h / 2 - 3, 34, "#fff", "center", INK, 7);
   mineBtn(ab, mineCollect);
   // lift column
-  const deepest = m.sh.reduce((d, lv, i) => lv ? i : d, 0), lx = 28, lw = 112;
-  const colTop = hasShed ? o + 230 : o + 150;
+  const deepest = m.sh.reduce((d, lv, i) => lv ? i : d, 0), lx = 28, lw = 112, LC = lx + lw / 2;
+  const LF = IMG.mine_lift, LCG = IMG.mine_cage, hasLift = ok(LF) && ok(LCG);
+  const colTop = hasLift ? o + 262 : hasShed ? o + 230 : o + 150;
   ctx.fillStyle = "#2a1a0e"; ctx.fillRect(lx, colTop, lw, bottom - colTop - 20);
   ctx.strokeStyle = "#7a5a3a"; ctx.lineWidth = 5; for (const rx of [lx + 12, lx + lw - 12]) { ctx.beginPath(); ctx.moveTo(rx, colTop); ctx.lineTo(rx, bottom - 20); ctx.stroke(); }
-  // tower + wheel (code-drawn; the user's shed art replaces it)
-  const wy = hasShed ? o + 200 : o + 124;
-  if (!hasShed) {
+  if (hasLift) drawLift(m, o, LC, deepest, t, LF, LCG);
+  else {
+  // tower + wheel (code-drawn; the user's lift art replaces it)
+  const wy = ok(shed) ? o + 200 : o + 124;
+  if (!ok(shed)) {
   ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(lx + 4, o + 262); ctx.lineTo(lx + lw / 2, o + 120); ctx.lineTo(lx + lw - 4, o + 262); ctx.stroke();
   ctx.strokeStyle = "#8a5a2e"; ctx.lineWidth = 4; ctx.stroke();
   ctx.save(); ctx.translate(lx + lw / 2, wy); ctx.rotate(t * 2);
@@ -1746,7 +1810,7 @@ function drawMine() {
   ctx.fillStyle = "#8a9099"; rr(lx + 14, cy - 34, lw - 28, 76, 8); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
   ctx.fillStyle = "#3a2414"; rr(lx + 22, cy - 24, lw - 44, 56, 6); ctx.fill();
   if (ph > 0.5 && ok(di)) { const dh = 26, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, lx + lw / 2 - dw / 2, cy - 2, dw, dh); }
-  if (hasShed) { // dirt mound under the shed so it stands on the ground (also hides the cage as it passes the ground line)
+  if (ok(shed)) { // dirt mound under the shed so it stands on the ground (also hides the cage as it passes the ground line)
     const mx0 = -20, mx1 = lx + lw / 2 + 16 + 160, my = o + 258, mb = o + 312;
     ctx.fillStyle = "#b65e2a"; ctx.beginPath(); ctx.moveTo(mx0, mb);
     ctx.lineTo(mx0, my + 6); ctx.quadraticCurveTo((mx0 + mx1) / 2, my - 8, mx1, my + 6); ctx.quadraticCurveTo(mx1 + 26, (my + mb) / 2, mx1 - 6, mb);
@@ -1755,9 +1819,10 @@ function drawMine() {
     ctx.fillStyle = "rgba(90,40,15,.35)";
     for (let k = 0; k < 9; k++) { ctx.beginPath(); ctx.ellipse(mx0 + 30 + k * 31, my + 30 + (k % 3) * 8, 7 + k % 2 * 3, 4, 0, 0, 7); ctx.fill(); }
   }
-  if (hasShed) { const sw = 300, sh = sw * shed.naturalHeight / shed.naturalWidth; ctx.drawImage(shed, lx + lw / 2 + 16 - sw / 2, o + 274 - sh, sw, sh); } // the user's mine shed sits over the lift; the cage hides inside it at the top
+  if (ok(shed)) { const sw = 300, sh = sw * shed.naturalHeight / shed.naturalWidth; ctx.drawImage(shed, lx + lw / 2 + 16 - sw / 2, o + 274 - sh, sw, sh); }
+  }
   // lift label + level button on the surface
-  text("LIFT", 85, o + 22, 26, "#fff", "center", INK, 6);
+  text("LIFT", 85, o + 8, 26, "#fff", "center", INK, 6);
   // Lantai rows
   for (let i = 0; i < n; i++) {
     const ry = o + MINE_SURF + i * MINE_ROW, lv = m.sh[i], tx = 160, tw = W - tx - 16;
@@ -1820,7 +1885,7 @@ function drawMine() {
       } else text("Buka Lantai " + i + " dulu", tx + tw / 2, ry + 130, 26, "#d8cfbd", "center", INK, 5);
     }
   }
-  lvButton(10, o + 40, 150, 50, m.lift, "lift");
+  lvButton(10, o + 24, 150, 50, m.lift, "lift");
   ctx.restore();
   // header
   ctx.fillStyle = "#4a2c16"; ctx.fillRect(0, 0, W, top); ctx.fillStyle = "#ffd523"; ctx.fillRect(0, top - 6, W, 6);
