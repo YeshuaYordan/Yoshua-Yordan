@@ -30,5 +30,5 @@
 - ElevenLabs eleven_v4, one prompt per voice with `[long pause]` between lines, 2 takes each; take 1 used, cut by word timings, `CAP=1.1-1.3 FO=0.08 TGT=-14 tools/sfx/proc.sh`.
 - Girl = "Cahaya" (iWydkXKoiVtvdn4vLKp9), boy = "Angga" (6pV38JR5tJddUtfDjNQD). Flows: girl 8s2OxecrzBdq4bt4eb99, boy mmzmQbY6bsugjArpPbyZ.
 - Files `assets/audio/vg0-6.mp3` / `vb0-6.mp3`, index = line: 0 Yey/Yes, 1 Beli dong/Beli Bang, 2 Mau satu/Satu ya, 3 Makasih, 4 Enak, 5 Segar/Seger, 6 Mantap. Bubble text in `VOX_TEXT`.
-- `voice(c, lines, chance)`: girl/hijab = girl, boy/ojek/rich = boy, office/tourist random per buyer. Arrival (first reach of slot) 30% lines 1-2; served 40% lines 0,3-6 (falls back to old 35% text bubble). Rich buyer silent (keeps PAKAI DIAMOND!).
+- `voice(c, lines, chance)`: girl/hijab = girl; boy/ojek/office/tourist/rich = boy. Arrival (first reach of slot) 30% lines 1-2; served 40% lines 0,3-6 (falls back to old 35% text bubble). Rich buyer silent (keeps PAKAI DIAMOND!).
 - No stacking: one voice at a time, next allowed after clip length + 0.7-1.5 s; chance divided by (buyers/3) when crowded. Respects mute.

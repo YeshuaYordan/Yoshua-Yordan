@@ -324,7 +324,7 @@ function finishBrew() {
 const VOX_TEXT = { g: ["YEY!", "BELI DONG!", "MAU SATU!", "MAKASIH!", "ENAK!", "SEGAR!", "MANTAP!"], b: ["YES!", "BELI, BANG!", "SATU YA!", "MAKASIH!", "ENAK!", "SEGER!", "MANTAP!"] };
 const VOX_IN = [1, 2], VOX_OUT = [0, 3, 4, 5, 6];
 let voxFree = 0;
-function voxOf(c) { if (!c.vox) c.vox = c.kind === "girl" || c.kind === "hijab" ? "g" : c.kind === "office" || c.kind === "tourist" ? (Math.random() < 0.5 ? "g" : "b") : "b"; return c.vox; }
+function voxOf(c) { if (!c.vox) c.vox = c.kind === "girl" || c.kind === "hijab" ? "g" : "b"; return c.vox; }
 function voice(c, lines, chance) {
   if (!AC || save.mute) return false;
   const crowd = customers.filter(k => k.state !== "leave").length;
