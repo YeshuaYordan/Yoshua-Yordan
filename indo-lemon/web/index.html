@@ -147,6 +147,21 @@ function loadSounds() {
       .catch(() => { if (k < 3) setTimeout(() => go(k + 1), 1500 * (k + 1)); });
     go(0);
   });
+  const gm = (k) => fetch("assets/audio/music.mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(b => new Promise((ok, bad) => AC.decodeAudioData(b, ok, bad))).then(buf => { MUSIC.buf = buf; musicSync(); })
+    .catch(() => { if (k < 3) setTimeout(() => gm(k + 1), 2000 * (k + 1)); });
+  gm(0);
+}
+// background music: one 48 s seamless loop, quieter than the sound effects; follows the Suara switch
+const MUSIC = { buf: null, src: null, gain: null, vol: 0.5 };
+function musicSync() {
+  if (!AC || !MUSIC.buf) return;
+  if (!MUSIC.src) {
+    MUSIC.gain = AC.createGain(); MUSIC.gain.gain.value = 0; MUSIC.gain.connect(AC.destination);
+    MUSIC.src = AC.createBufferSource(); MUSIC.src.buffer = MUSIC.buf; MUSIC.src.loop = true;
+    MUSIC.src.connect(MUSIC.gain); MUSIC.src.start();
+  }
+  MUSIC.gain.gain.setTargetAtTime(save.mute ? 0 : MUSIC.vol * MASTER_VOL, AC.currentTime, 0.4);
 }
 const MASTER_VOL = 0.5; // every sound at 50%
 function play(n, vol = 1, gap = 0.04) {
@@ -439,7 +454,7 @@ function collectWelcome() {
   welcome = null; writeSave();
 }
 
-addEventListener("visibilitychange", () => { if (document.hidden) writeSave(); else if (started && !welcome) {
+addEventListener("visibilitychange", () => { if (AC) { if (document.hidden) AC.suspend(); else AC.resume(); } if (document.hidden) writeSave(); else if (started && !welcome) {
   checkAway();
 } });
 addEventListener("pagehide", writeSave);
@@ -1085,7 +1100,7 @@ function panelFrame(x, y, w, h, icon, title, a) {
 function settingsTap(x, y) {
   const p = setPanel;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); setPanel = null; return; }
-  if (hit(p.sound, x, y)) { save.mute = save.mute ? 0 : 1; writeSave(); sfx.toggle(); }
+  if (hit(p.sound, x, y)) { save.mute = save.mute ? 0 : 1; writeSave(); sfx.toggle(); musicSync(); }
   if (hit(p.reset, x, y)) {
     if (p.ask > 0) { // second tap: wipe progress (keep the sound setting) and restart
       const mute = save.mute; noSave = true;
@@ -1120,7 +1135,7 @@ function drawSettings() {
   ctx.stroke();
   }
   text("Suara", rx + 128, ry + 42, 34, INK, "left");
-  text(save.mute ? "Semua suara mati" : "Efek suara menyala", rx + 128, ry + 84, 21, "#7d6a52", "left");
+  text(save.mute ? "Semua suara mati" : "Musik & suara menyala", rx + 128, ry + 84, 21, "#7d6a52", "left");
   const b = { x: rx + rw - 196, y: ry + 22, w: 184, h: 80 }; p.sound = b;
   drawBtnArt(save.mute ? "red" : "green", b.x, b.y, b.w, b.h);
   text(save.mute ? "MATI" : "NYALA", b.x + b.w / 2, b.y + b.h / 2 - 2, 32, "#fff", "center", INK, 6);
