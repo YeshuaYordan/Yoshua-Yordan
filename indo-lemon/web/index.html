@@ -838,7 +838,7 @@ let setPanel = null, setPress = 0;
 // ---------- rewarded ad bonus: every 3 min of play an offer appears (6 min of earnings) ----------
 const AD = { every: 50, mins: 10, playT: +save.adT || 0, offer: false, last: 0 };
 if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; }
-if (!save.adKind) save.adKind = "money";
+if (!save.adKind || save.adKindV !== 2) { save.adKindV = 2; save.adKind = null; } // old saves: re-roll the waiting offer
 let adPanel = null;
 const adReward = () => Math.round(perMin() * AD.mins);
 // each offer is one random reward (kept in the save so a reload shows the same one); timed boosts run 60 s
@@ -850,7 +850,8 @@ const AD_KINDS = [
   { k: "fever", name: "Super Cepat!",  desc: "Langsung Super Cepat, 2x lebih lama", badge: "!", col: "#e8483f" },
 ];
 const adKind = () => AD_KINDS.find(a => a.k === save.adKind) || AD_KINDS[0];
-function rollAdKind() { save.adKind = pick(AD_KINDS).k; }
+function rollAdKind() { save.adKind = pick(AD_KINDS).k; writeSave(); }
+if (!save.adKind) rollAdKind();
 if (!save.boost) save.boost = {};
 const boostOn = k => (save.boost[k] || 0) > 0;
 const tapMult = () => boostOn("tap") ? 3 : 1;
