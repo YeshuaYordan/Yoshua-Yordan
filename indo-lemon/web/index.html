@@ -92,7 +92,7 @@ const STANDS_YOG = [
 // cup price and cost multipliers, unlock price (paid from the money of the city you are in).
 const CITY_CFG = {
   balikpapan: { bg: "bg", stand: "stand", stands: STANDS_BPN, asp: [638 / 526, 649 / 557, 606 / 736, 440 / 497, 529 / 779, 552 / 777], price: 1, cost: 1 },
-  yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 3, cost: 10, unlock: 100e9 },
+  yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 3, cost: 10, unlock: 10e6 } // unlock paid from the World Bank (Rp 10Jt),
 };
 const BASE_PRICE = 1000;
 const UPG = {
@@ -689,7 +689,7 @@ function drawHud() {
 const CITIES = [
   { key: "balikpapan", name: "Balikpapan", island: "Kalimantan", logo: "city_balikpapan", icon: "map_balikpapan", open: true },
   { key: "yogyakarta", name: "Yogyakarta", island: "Jawa", icon: "map_yogyakarta", open: true },
-  { key: "tambang", name: "Tambang", island: "Martapura", mine: true, unlockMoney: 10e9 },
+  { key: "tambang", name: "Tambang", island: "Martapura", mine: true, unlockMoney: 1e6 },
   { key: "surabaya", name: "Surabaya", island: "Jawa", icon: "map_surabaya", unlockDia: 400 }, { key: "c4", name: "???" }, { key: "c5", name: "???" },
 ];
 const cityOpen = c => save.unlocked.includes(c.key);
@@ -697,7 +697,7 @@ const cityOpen = c => save.unlocked.includes(c.key);
 const prevOpen = c => { const i = CITIES.indexOf(c); return i <= 0 || cityOpen(CITIES[i - 1]); };
 const playable = c => !!(c.mine || (c.open && CITY_CFG[c.key]));
 const cityCost = c => c.unlockMoney ? { money: c.unlockMoney } : c.unlockDia ? { dia: c.unlockDia } : CITY_CFG[c.key] && CITY_CFG[c.key].unlock ? { money: CITY_CFG[c.key].unlock } : null;
-const costText = k => k.dia ? fmt(k.dia) + " Diamond" : rp(k.money);
+const costText = k => k.dia ? fmt(k.dia) + " Diamond" : rp(k.money) + " Bank"; // money prices are paid from the World Bank
 // money per minute of any city from its saved progress (same formula as perMin)
 function perMinFor(key, d) {
   const cfg = CITY_CFG[key]; if (!cfg) return 0;
@@ -757,10 +757,10 @@ cv.addEventListener("pointerup", e => {
       else if (c.name !== "???" && !prevOpen(c)) { sfx.no(); world.msg = { t: 0, text: "Buka " + CITIES[CITIES.indexOf(c) - 1].name + " dulu!" }; }
       else if (!playable(c) && cityCost(c)) { sfx.no(); world.msg = { t: 0, text: c.name + " segera hadir! (Buka: " + costText(cityCost(c)) + ")" }; }
       else if (playable(c) && cityCost(c)) {
-        const k = cityCost(c), have = k.dia ? (save.diamonds || 0) >= k.dia : save.money >= k.money;
+        const k = cityCost(c), have = k.dia ? (save.diamonds || 0) >= k.dia : save.bank >= k.money;
         if (!have) { sfx.no(); world.msg = { t: 0, text: "Butuh " + costText(k) + " untuk buka!" }; }
         else if (world.ask === c.key) { // second tap: buy it
-          if (k.dia) { save.diamonds -= k.dia; diaPulse = 1; } else save.money -= k.money;
+          if (k.dia) { save.diamonds -= k.dia; diaPulse = 1; } else save.bank -= k.money;
           save.unlocked.push(c.key); sfx.unlock(); world = null; if (c.mine) { save.mine.at = Date.now(); openMine(); writeSave(); } else switchCity(c.key);
           toast = { t: 0, text: c.name + " terbuka!" };
         } else { sfx.pop(); world.ask = c.key; world.msg = { t: 0, text: "Ketuk lagi untuk buka (" + costText(k) + ")" }; }
@@ -1535,7 +1535,7 @@ function drawWelcome() {
 // Robots dig in each Lantai, the Lift carries it up, the Gudang stores diamonds (also while away) up to its cap.
 // Production = min(total of the Lantai, Lift). Upgrades are paid from the World Bank (save.bank), prices /10,000 to match the 0.01% deposit tax.
 const MINE = {
-  unlock: 10e9, // Rp 10M, on the Dunia map (needs Yogyakarta open; Surabaya needs Tambang open)
+  unlock: 1e6, // Rp 1Jt from the World Bank, on the Dunia map (needs Yogyakarta open; Surabaya needs Tambang open)
   max: 50, grow: 1.2, // levels 1-50; values grow by the same factor every level from the Lv 1 value to the Lv 50 value; costs x1.2 per level
   shafts: [ { rate: 0.2, top: 10, open: 0, up: 1e6 }, { rate: 0.1, top: 10, open: 2e7, up: 5e6 }, { rate: 0.1, top: 10, open: 1e8, up: 2.5e7 } ], // each robot: max 10 diamonds/min at Lv 50
   lift: { rate: 0.25, top: 30, up: 1.5e6 }, // Lv 50 carries all 3 maxed Lantai
