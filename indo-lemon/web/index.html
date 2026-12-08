@@ -354,7 +354,7 @@ function update(dt) {
   if (!brew && front && front.state === "wait") { brew = { c: front, t: 0 }; sfx.pour(); }
   if (brew) {
     if (!customers.includes(brew.c) || brew.c.state === "leave") brew = null;
-    else { brew.t += dt; sellerMake = 0.25; if (brew.t >= (fever.on ? Math.min(0.12, brewTime()) : brewTime())) finishBrew(); }
+    else { brew.t += dt; sellerMake = 0.25; if (brew.t >= (fever.on || boostOn("rush") ? Math.min(0.12, brewTime()) : brewTime())) finishBrew(); // Super Cepat and Pembeli Ramai skip the pouring time }
   }
   sellerMake = Math.max(0, sellerMake - dt);
   // fever bar
