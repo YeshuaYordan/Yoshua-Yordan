@@ -269,7 +269,7 @@ const HAIR = ["#3a2416", "#1f1410", "#7a4a22", "#d0902e", "#b4471f", "#2b2b2b"];
 const SHIRT = ["#e8483f", "#2f8fd8", "#3ab36c", "#f29b26", "#8a56c8", "#ef6fa6", "#18a5a5", "#f4f4ee"];
 const pick = a => a[(Math.random() * a.length) | 0];
 
-const DIA_BUYER = 1 / 150; // about 1 in 150 buyers, every city
+const DIA_BUYER = 1 / 50; // about 1 in 50 buyers, every city
 let diaFly = [];
 function spawnCustomer() {
   if (customers.filter(c => c.state !== "leave").length >= Math.min(maxQueue(), SLOTS.length)) return;
