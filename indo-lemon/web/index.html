@@ -1064,7 +1064,7 @@ function drawGamepass() {
 }
 // ---------- Transfer Uang: send money from the city you are in to another opened city ----------
 // to a harder city (higher costs) only 0.001% arrives; to an easier or equal city all of it arrives
-const DIA_RATE = 1e12; // Tukar: Rp 1T = 1 diamond (from the current city's money)
+const DIA_RATE = 100e9; // Tukar: Rp 100M = 1 diamond (from the current city's money)
 const TRANSFER_TAX = 0.00001, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
 let tfPanel = null;
 const transferRate = to => CITY_CFG[to].cost > CC.cost ? TRANSFER_TAX : 1;
@@ -1119,7 +1119,7 @@ function drawTransfer() {
   ctx.save();
   p.close = panelFrame(x, y, w, h, IMG.icon_bank, "Transfer Uang", a);
   if (!ok(IMG.icon_bank)) drawTransferIcon(x + 92, y + 62, 0.95);
-  // Tukar: money -> diamonds (Rp 1T = 1)
+  // Tukar: money -> diamonds (Rp 100M = 1, was 1T until 2026-12-08)
   let ry = y + 126;
   p.exShake = Math.max(0, (p.exShake || 0) - 0.05);
   text("Tukar Diamond", x + 28, ry + 16, 26, "#a8784a", "left");
@@ -1127,8 +1127,8 @@ function drawTransfer() {
     const rx = x + 20, rw = w - 40, ry2 = ry + 34, di = IMG.diamond, can = Math.floor(save.money / DIA_RATE);
     ctx.fillStyle = "#dff2ff"; rr(rx, ry2, rw, 104, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#8cc8ee"; ctx.stroke();
     if (ok(di)) { const ih = 74, iw = ih * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, rx + 56 - iw / 2, ry2 + 52 - ih / 2, iw, ih); }
-    fitText("Rp 1T = 1 Diamond", rx + 112, ry2 + 34, 28, 250, INK, "left");
-    fitText(can > 0 ? "Bisa tukar " + fmt(can) : "Butuh Rp 1T", rx + 112, ry2 + 74, 24, 250, can > 0 ? "#2f8fd8" : "#a8784a", "left");
+    fitText("Rp " + fmt(DIA_RATE) + " = 1 Diamond", rx + 112, ry2 + 34, 28, 250, INK, "left");
+    fitText(can > 0 ? "Bisa tukar " + fmt(can) : "Butuh Rp " + fmt(DIA_RATE), rx + 112, ry2 + 74, 24, 250, can > 0 ? "#2f8fd8" : "#a8784a", "left");
     const sx = Math.sin(p.exShake * 40) * p.exShake * 8;
     const b1 = { x: rx + rw - 236, y: ry2 + 16, w: 104, h: 72 }, b2 = { x: rx + rw - 120, y: ry2 + 16, w: 104, h: 72 };
     p.ex1 = b1; p.exMax = b2;
