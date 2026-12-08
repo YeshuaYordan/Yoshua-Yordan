@@ -1746,6 +1746,15 @@ function drawMine() {
   ctx.fillStyle = "#8a9099"; rr(lx + 14, cy - 34, lw - 28, 76, 8); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
   ctx.fillStyle = "#3a2414"; rr(lx + 22, cy - 24, lw - 44, 56, 6); ctx.fill();
   if (ph > 0.5 && ok(di)) { const dh = 26, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, lx + lw / 2 - dw / 2, cy - 2, dw, dh); }
+  if (hasShed) { // dirt mound under the shed so it stands on the ground (also hides the cage as it passes the ground line)
+    const mx0 = -20, mx1 = lx + lw / 2 + 16 + 160, my = o + 258, mb = o + 312;
+    ctx.fillStyle = "#b65e2a"; ctx.beginPath(); ctx.moveTo(mx0, mb);
+    ctx.lineTo(mx0, my + 6); ctx.quadraticCurveTo((mx0 + mx1) / 2, my - 8, mx1, my + 6); ctx.quadraticCurveTo(mx1 + 26, (my + mb) / 2, mx1 - 6, mb);
+    ctx.quadraticCurveTo((mx0 + mx1) / 2, mb + 14, mx0, mb); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#d9813c"; ctx.beginPath(); ctx.moveTo(mx0, my + 6); ctx.quadraticCurveTo((mx0 + mx1) / 2, my - 8, mx1, my + 6); ctx.quadraticCurveTo((mx0 + mx1) / 2, my + 10, mx0, my + 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(90,40,15,.35)";
+    for (let k = 0; k < 9; k++) { ctx.beginPath(); ctx.ellipse(mx0 + 30 + k * 31, my + 30 + (k % 3) * 8, 7 + k % 2 * 3, 4, 0, 0, 7); ctx.fill(); }
+  }
   if (hasShed) { const sw = 300, sh = sw * shed.naturalHeight / shed.naturalWidth; ctx.drawImage(shed, lx + lw / 2 + 16 - sw / 2, o + 274 - sh, sw, sh); } // the user's mine shed sits over the lift; the cage hides inside it at the top
   // lift label + level button on the surface
   text("LIFT", 85, o + 22, 26, "#fff", "center", INK, 6);
