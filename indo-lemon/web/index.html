@@ -1533,13 +1533,13 @@ function drawWelcome() {
 
 // ---------- Tambang: diamond mine (placeholder art drawn in code until the user's art arrives) ----------
 // Robots dig in each Lantai, the Lift carries it up, the Gudang stores diamonds (also while away) up to its cap.
-// Production = min(total of the Lantai, Lift). Upgrades are paid with the money of the city you are in.
+// Production = min(total of the Lantai, Lift). Upgrades are paid from the World Bank (save.bank), prices /10,000 to match the 0.01% deposit tax.
 const MINE = {
   unlock: 10e9, // Rp 10M, on the Dunia map (needs Yogyakarta open; Surabaya needs Tambang open)
   max: 50, grow: 1.2, // levels 1-50; values grow by the same factor every level from the Lv 1 value to the Lv 50 value; costs x1.2 per level
-  shafts: [ { rate: 0.2, top: 10, open: 0, up: 1e10 }, { rate: 0.1, top: 10, open: 2e11, up: 5e10 }, { rate: 0.1, top: 10, open: 1e12, up: 2.5e11 } ], // each robot: max 10 diamonds/min at Lv 50
-  lift: { rate: 0.25, top: 30, up: 1.5e10 }, // Lv 50 carries all 3 maxed Lantai
-  wh: { cap: 60, top: 18000, up: 1e10 }, // Lv 50 holds 10 h of full production
+  shafts: [ { rate: 0.2, top: 10, open: 0, up: 1e6 }, { rate: 0.1, top: 10, open: 2e7, up: 5e6 }, { rate: 0.1, top: 10, open: 1e8, up: 2.5e7 } ], // each robot: max 10 diamonds/min at Lv 50
+  lift: { rate: 0.25, top: 30, up: 1.5e6 }, // Lv 50 carries all 3 maxed Lantai
+  wh: { cap: 60, top: 18000, up: 1e6 }, // Lv 50 holds 10 h of full production
 };
 if (!save.mine) save.mine = { sh: [1, 0, 0], lift: 1, wh: 1, stock: 0, at: Date.now() };
 const mineOpen = () => save.unlocked.includes("tambang");
@@ -1567,8 +1567,8 @@ function mineCost(k) { // cost of the next level (or of opening a Lantai); null 
 function mineBuy(k) {
   const c = mineCost(k);
   if (c == null) { sfx.no(); return false; }
-  if (save.money < c) { sfx.no(); if (mine && mine.pop) mine.pop.shake = 1; return false; }
-  mineTick(); save.money -= c; moneyPulse = 1;
+  if (save.bank < c) { sfx.no(); if (mine && mine.pop) mine.pop.shake = 1; return false; }
+  mineTick(); save.bank -= c;
   if (k[0] === "s") { const i = +k[2]; save.mine.sh[i]++; if (save.mine.sh[i] === 1) { sfx.big(); toast = { t: 0, text: "Lantai " + (i + 1) + " terbuka!" }; } else sfx.buy(); }
   else { save.mine[k]++; sfx.buy(); }
   writeSave(); return true;
@@ -1668,7 +1668,7 @@ function drawRobot(x, fy, s, t) {
 function drawRockAt(im, cx, bottom, h) { const w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, cx - w / 2, bottom - h, w, h); }
 function mineBtn(r, act) { mine.btns.push({ r, act }); }
 function lvButton(x, y, w, h, lv, k) { // level badge that opens the upgrade popup; green when the next level is affordable
-  const c = mineCost(k), can = c != null && save.money >= c;
+  const c = mineCost(k), can = c != null && save.bank >= c;
   drawBtnArt(c == null ? "brown" : can ? "green" : "brown", x, y, w, h);
   fitText(c == null ? "Lv " + lv + " MAX" : "Lv " + lv + "  ▲", x + w / 2, y + h / 2 - 2, 28, w - 30, "#fff", "center", INK, 6);
   mineBtn({ x, y, w, h }, () => { sfx.pop(); mine.pop = { k, t: 0, shake: 0 }; });
@@ -1833,7 +1833,7 @@ function drawMineScene(mn, m, top, t) {
       const prev = !i || m.sh[i - 1];
       text("Lantai " + (i + 1), tx + tw / 2, T0 + 44, 34, "#fff", "center", INK, 7);
       if (prev) {
-        const c = mineCost("sh" + i), ok2 = save.money >= c, b = { x: tx + tw / 2 - 150, y: T0 + 84, w: 300, h: 70 };
+        const c = mineCost("sh" + i), ok2 = save.bank >= c, b = { x: tx + tw / 2 - 150, y: T0 + 84, w: 300, h: 70 };
         drawBtnArt(ok2 ? "green" : "red", b.x, b.y, b.w, b.h);
         fitText("Buka " + rp(c), b.x + b.w / 2, b.y + b.h / 2 - 3, 30, b.w - 40, "#fff", "center", INK, 6);
         mineBtn(b, () => mineBuy("sh" + i));
@@ -2025,7 +2025,7 @@ function drawMine() {
       const prev = !i || m.sh[i - 1];
       text("Lantai " + (i + 1), tx + tw / 2, ry + 62, 34, "#fff", "center", INK, 7);
       if (prev) {
-        const c = mineCost("sh" + i), ok2 = save.money >= c, b = { x: tx + tw / 2 - 150, y: ry + 104, w: 300, h: 70 };
+        const c = mineCost("sh" + i), ok2 = save.bank >= c, b = { x: tx + tw / 2 - 150, y: ry + 104, w: 300, h: 70 };
         drawBtnArt(ok2 ? "green" : "red", b.x, b.y, b.w, b.h);
         fitText("Buka " + rp(c), b.x + b.w / 2, b.y + b.h / 2 - 3, 30, b.w - 40, "#fff", "center", INK, 6);
         mineBtn(b, () => mineBuy("sh" + i));
@@ -2044,13 +2044,13 @@ function drawMine() {
   ctx.beginPath(); ctx.moveTo(bb.x + 46, bb.y + 22); ctx.lineTo(bb.x + 28, bb.y + 38); ctx.lineTo(bb.x + 46, bb.y + 54); ctx.stroke(); ctx.lineCap = "butt";
   mineBtn(bb, () => { sfx.pop(); mine = null; });
   text("Tambang", 250, SAFE_T + 44, 42, "#fff", "center", INK, 8);
-  // money of the city you are in (pays for upgrades)
+  // World Bank balance (pays for every Tambang upgrade)
   const mx = 108, my = SAFE_T + 70, mw = 290;
   ctx.fillStyle = "#1e120a"; rr(mx, my + 4, mw, 40, 20); ctx.fill();
   ctx.fillStyle = "#fff7d6"; rr(mx, my, mw, 40, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
   let tx0 = mx + 16;
-  if (ok(IMG.money)) { const h2 = 32, w2 = h2 * IMG.money.naturalWidth / IMG.money.naturalHeight; ctx.drawImage(IMG.money, mx + 10, my + 20 - h2 / 2, w2, h2); tx0 = mx + 18 + w2; }
-  fitText(rp(save.money), tx0, my + 21, 26, mx + mw - 14 - tx0, "#2e9a49", "left");
+  if (ok(IMG.icon_bank)) { const h2 = 36, w2 = h2 * IMG.icon_bank.naturalWidth / IMG.icon_bank.naturalHeight; ctx.drawImage(IMG.icon_bank, mx + 10, my + 20 - h2 / 2, w2, h2); tx0 = mx + 18 + w2; }
+  fitText(rp(save.bank), tx0, my + 21, 26, mx + mw - 14 - tx0, "#2e9a49", "left");
   // diamonds
   const dx = 430, dy = SAFE_T + 30, dw2 = 270, dh2 = 56;
   ctx.fillStyle = "#1e120a"; rr(dx, dy + 5, dw2, dh2, 28); ctx.fill();
@@ -2082,7 +2082,7 @@ function drawMinePop() {
   text(info.stat, W / 2, y + 276, 22, "#a8784a");
   text(info.val(lv) + (c == null ? "" : "  →  " + info.val(lv + 1)), W / 2, y + 314, 30, "#2e9a49");
   const bw = 340, bh = 86, sx = Math.sin(p.t * 50) * 10 * p.shake, b = { x: W / 2 - bw / 2 + sx, y: y + 380, w: bw, h: bh };
-  drawBtnArt(c == null ? "brown" : save.money >= c ? "green" : "red", b.x, b.y, bw, bh);
+  drawBtnArt(c == null ? "brown" : save.bank >= c ? "green" : "red", b.x, b.y, bw, bh);
   fitText(c == null ? "MAX!" : rp(c), b.x + bw / 2, b.y + bh / 2 - 3, 36, bw - 50, "#fff", "center", INK, 7);
   p.btn = { x: W / 2 - bw / 2, y: b.y, w: bw, h: bh };
   ctx.restore();
