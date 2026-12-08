@@ -124,7 +124,7 @@ const isMax = k => k === "stand" ? save.stand >= STANDS.length - 1 : (UPG[k].max
 
 function fmt(n) {
   n = Math.floor(n);
-  const u = [[1e12, "T"], [1e9, "M"], [1e6, "Jt"], [1e3, "Rb"]];
+  const u = [[1e21, "Sx"], [1e18, "Qi"], [1e15, "Qa"], [1e12, "T"], [1e9, "M"], [1e6, "Jt"], [1e3, "Rb"]];
   for (const [v, s] of u) if (n >= v) {
     const x = n / v;
     return (x >= 100 ? Math.floor(x) : (Math.floor(x * 10) / 10)).toString().replace(".", ",") + s;
