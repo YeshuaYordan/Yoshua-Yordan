@@ -46,7 +46,7 @@ const SRC = {
   yog_stand4: "assets/img/yog_stand4.webp", yog_stand5: "assets/img/yog_stand5.webp", yog_stand6: "assets/img/yog_stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
-  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x10: "assets/img/diamond_x10.webp",
   icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp", icon_ad: "assets/img/icon_ad.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
@@ -646,10 +646,13 @@ function drawHud() {
   ctx.restore();
   HUD.moneyX = X(210); HUD.moneyY = Y(350);
   // diamonds: second currency (shared by every city), a dark pill hanging under the panel, below the money
-  const dy = y + h + 2, dh = 46, dw = 220, dx = x + 30, di = IMG.diamond;
-  ctx.fillStyle = "rgba(40,26,12,.82)"; rr(dx, dy, dw, dh, 23); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#5fc8ff"; ctx.stroke();
-  if (ok(di)) { const ih = 50, iw = ih * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, dx + 6, dy + dh / 2 - ih / 2, iw, ih); }
-  fitText(fmt(save.diamonds || 0), dx + 70, dy + dh / 2, 28, dw - 84, "#bdf0ff", "left", INK, 5);
+  const dy = y + h + 2, dh = 48, dw = 220, dx = x + 10, di = IMG.diamond, dp = 1 + diaPulse * 0.15;
+  diaPulse = Math.max(0, diaPulse - 0.03);
+  ctx.fillStyle = "#1e120a"; rr(dx, dy + 5, dw, dh, 24); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(dx, dy, dw, dh, 24); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  if (ok(di)) { const ih = 52 * dp, iw = ih * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, dx + 34 - iw / 2, dy + dh / 2 - ih / 2, iw, ih); }
+  fitText(fmt(save.diamonds || 0), dx + 70, dy + dh / 2, 30, dw - 84, "#2f8fd8", "left", INK, 5);
+  HUD.diaX = dx + 34; HUD.diaY = dy + dh / 2;
   // row 3: two equal pills (value + muted unit, centred)
   pillText(rp(perMin()), "/menit", X(580), Y(503), X(1000) - X(160), INK);
   pillText(rp(price()), "/gelas", X(1546), Y(503), X(1000) - X(160), "#d9720f");
@@ -843,8 +846,8 @@ let setPanel = null, setPress = 0;
 // ---------- rewarded ad bonus: every 3 min of play an offer appears (6 min of earnings) ----------
 const AD = { every: 50, mins: 10, playT: +save.adT || 0, offer: false, last: 0 };
 if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; }
-if (!save.adKind || save.adKindV !== 2) { save.adKindV = 2; save.adKind = null; } // old saves: re-roll the waiting offer
-let adPanel = null;
+if (!save.adKind || save.adKindV !== 3) { save.adKindV = 3; save.adKind = null; } // old saves: re-roll the waiting offer
+let adPanel = null, diaPulse = 0;
 const adReward = () => Math.round(perMin() * AD.mins);
 // each offer is one random reward (kept in the save so a reload shows the same one); timed boosts run 60 s
 const AD_KINDS = [
@@ -852,7 +855,7 @@ const AD_KINDS = [
   { k: "tap",   name: "Ketukan x3",    desc: "Setiap ketukan dihitung 3x", badge: "x3", col: "#2f8fd8", secs: 60, img: "boost_tap" },
   { k: "sell",  name: "Harga x2",      desc: "Harga jual per gelas x2",    badge: "x2", col: "#3ab36c", secs: 60, img: "icon_double" },
   { k: "rush",  name: "Pembeli Ramai", desc: "Pembeli datang 2x lebih cepat", badge: "x2", col: "#f29b26", secs: 60 },
-  { k: "fever", name: "Super Cepat!",  desc: "Langsung Super Cepat, 2x lebih lama", badge: "!", col: "#e8483f" },
+  { k: "dia",   name: "Diamond x10",   desc: "Dapat diamond gratis", badge: "10", col: "#2f8fd8", img: "diamond_x10", dia: 10 },
 ];
 const adKind = () => AD_KINDS.find(a => a.k === save.adKind) || AD_KINDS[0];
 function rollAdKind() { save.adKind = pick(AD_KINDS).k; writeSave(); }
@@ -897,7 +900,7 @@ function giveAd() {
   const a = adKind();
   adPanel = null; AD.offer = false; AD.playT = 0; save.adT = 0;
   if (a.k === "money") { earn(adReward(), W / 2, H / 2); sfx.welcome(); moneyPulse = 1; }
-  else if (a.k === "fever") { fever.v = FEVER.taps; feverTap(W / 2, H / 2); fever.on = fever.len = FEVER.time * 2; }
+  else if (a.dia) { save.diamonds = (save.diamonds || 0) + a.dia; diaPulse = 1; sfx.unlock(); toast = { t: 0, text: "+" + a.dia + " Diamond!" }; }
   else { save.boost[a.k] = (save.boost[a.k] || 0) + a.secs; sfx.unlock(); toast = { t: 0, text: a.name + " " + a.secs + " detik!" }; }
   writeSave();
 }
@@ -946,7 +949,7 @@ function drawAdPanel() {
     ctx.fillStyle = ak.col; ctx.beginPath(); ctx.arc(0, 0, 42, 0, 7); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
     text(ak.badge, 0, -2, 40, "#fff", "center", INK, 6); ctx.restore(); }
     fitText(ak.name, W / 2 + 40, y + 236, 42, w - 260, ak.col, "center", INK, 7);
-    text(ak.secs ? ak.secs + " detik" : (FEVER.time * 2) + " detik", W / 2 + 40, y + 280, 24, "#7d6a52", "center");
+    text(ak.secs ? ak.secs + " detik" : "+" + ak.dia + " diamond", W / 2 + 40, y + 280, 24, "#7d6a52", "center");
   }
   const b = { x: W / 2 - 150, y: y + 368, w: 300, h: 84 }; p.btn = b;
   const bob = Math.sin(time * 5) * 2;
@@ -1031,6 +1034,7 @@ function drawGamepass() {
 }
 // ---------- Transfer Uang: send money from the city you are in to another opened city ----------
 // to a harder city (higher costs) only 0.001% arrives; to an easier or equal city all of it arrives
+const DIA_RATE = 1e12; // Tukar: Rp 1T = 1 diamond (from the current city's money)
 const TRANSFER_TAX = 0.00001, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
 let tfPanel = null;
 const transferRate = to => CITY_CFG[to].cost > CC.cost ? TRANSFER_TAX : 1;
@@ -1043,6 +1047,12 @@ function openTransfer() {
 function tfTap(x, y) {
   const p = tfPanel;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); tfPanel = null; return; }
+  for (const [b, all] of [[p.ex1, false], [p.exMax, true]]) if (b && hit(b, x, y)) {
+    const n = all ? Math.floor(save.money / DIA_RATE) : (save.money >= DIA_RATE ? 1 : 0);
+    if (n <= 0) { sfx.no(); p.exShake = 1; return; }
+    save.money -= n * DIA_RATE; save.diamonds = (save.diamonds || 0) + n; moneyPulse = 1; diaPulse = 1;
+    sfx.unlock(); toast = { t: 0, text: "+" + fmt(n) + " Diamond!" }; writeSave(); return;
+  }
   for (const r of p.rows || []) if (hit(r.r, x, y)) { sfx.toggle(); p.to = r.key; return; }
   for (const c of p.chips || []) if (hit(c.r, x, y)) { sfx.toggle(); p.pct = c.i; return; }
   if (p.send && hit(p.send, x, y)) {
@@ -1073,14 +1083,29 @@ function drawTransfer() {
   const p = tfPanel; p.t += 1 / 60; p.press = Math.max(0, p.press - 0.08); p.shake = Math.max(0, p.shake - 0.05);
   const others = CITIES.filter(c => c.key !== save.city && cityOpen(c)), cur = CITIES.find(c => c.key === save.city);
   const rowH = 104, listH = others.length ? others.length * (rowH + 12) : 120;
-  const a = Math.min(1, p.t / 0.18), w = 640, h = 630 + listH, x = W / 2 - w / 2;
+  const exH = 34 + 104 + 18, a = Math.min(1, p.t / 0.18), w = 640, h = 630 + listH + exH, x = W / 2 - w / 2;
   const y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
   p.box = { x, y, w, h };
   ctx.save();
   p.close = panelFrame(x, y, w, h, IMG.icon_bank, "Transfer Uang", a);
   if (!ok(IMG.icon_bank)) drawTransferIcon(x + 92, y + 62, 0.95);
-  // from: the city you are in
+  // Tukar: money -> diamonds (Rp 1T = 1)
   let ry = y + 126;
+  p.exShake = Math.max(0, (p.exShake || 0) - 0.05);
+  text("Tukar Diamond", x + 28, ry + 16, 26, "#a8784a", "left");
+  {
+    const rx = x + 20, rw = w - 40, ry2 = ry + 34, di = IMG.diamond, can = Math.floor(save.money / DIA_RATE);
+    ctx.fillStyle = "#dff2ff"; rr(rx, ry2, rw, 104, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#8cc8ee"; ctx.stroke();
+    if (ok(di)) { const ih = 74, iw = ih * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, rx + 56 - iw / 2, ry2 + 52 - ih / 2, iw, ih); }
+    fitText("Rp 1T = 1 Diamond", rx + 112, ry2 + 34, 28, 250, INK, "left");
+    fitText(can > 0 ? "Bisa tukar " + fmt(can) : "Butuh Rp 1T", rx + 112, ry2 + 74, 24, 250, can > 0 ? "#2f8fd8" : "#a8784a", "left");
+    const sx = Math.sin(p.exShake * 40) * p.exShake * 8;
+    const b1 = { x: rx + rw - 236, y: ry2 + 16, w: 104, h: 72 }, b2 = { x: rx + rw - 120, y: ry2 + 16, w: 104, h: 72 };
+    p.ex1 = b1; p.exMax = b2;
+    for (const [b, t] of [[b1, "x1"], [b2, "MAX"]]) { drawBtnArt(can > 0 ? "green" : "red", b.x + sx, b.y, b.w, b.h); text(t, b.x + b.w / 2 + sx, b.y + b.h / 2 - 2, 28, "#fff", "center", INK, 5); }
+  }
+  ry += 34 + 104 + 18;
+  // from: the city you are in
   const row = (c, rx, ry, rw, money, sel, tag) => {
     ctx.fillStyle = sel ? "#e2f5c8" : "#f3e6bd"; rr(rx, ry, rw, rowH, 20); ctx.fill(); ctx.lineWidth = sel ? 5 : 3; ctx.strokeStyle = sel ? "#3ab36c" : "#d9c49a"; ctx.stroke();
     const ic = cityIcon(c);
