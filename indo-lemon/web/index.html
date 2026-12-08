@@ -46,7 +46,7 @@ const SRC = {
   yog_stand4: "assets/img/yog_stand4.webp", yog_stand5: "assets/img/yog_stand5.webp", yog_stand6: "assets/img/yog_stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
-  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", bg_martapura: "assets/img/bg_martapura.webp", mine_cave: "assets/img/mine_cave.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x5: "assets/img/diamond_x5.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", bg_martapura: "assets/img/bg_martapura.webp", mine_cave: "assets/img/mine_cave.webp", rock1: "assets/img/rock1.webp", rock2: "assets/img/rock2.webp", rock3: "assets/img/rock3.webp", rock4: "assets/img/rock4.webp", rock5: "assets/img/rock5.webp", rock6: "assets/img/rock6.webp", rock7: "assets/img/rock7.webp", rock8: "assets/img/rock8.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x5: "assets/img/diamond_x5.webp",
   icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp", icon_ad: "assets/img/icon_ad.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
@@ -1660,6 +1660,7 @@ function drawRobot(x, fy, s, t) {
   }
   ctx.restore();
 }
+function drawRockAt(im, cx, bottom, h) { const w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, cx - w / 2, bottom - h, w, h); }
 function mineBtn(r, act) { mine.btns.push({ r, act }); }
 function lvButton(x, y, w, h, lv, k) { // level badge that opens the upgrade popup; green when the next level is affordable
   const c = mineCost(k), can = c != null && save.money >= c;
@@ -1751,10 +1752,14 @@ function drawMine() {
       ctx.fillStyle = "#262b45"; ctx.fillRect(lx + lw, ry + 120, tx - lx - lw + 8, 88);
       ctx.save(); rr(tx, ry + 16, tw, 200, 18); ctx.clip(); ctx.drawImage(cave, tx, ry + 16, tw, 200); ctx.restore();
       rr(tx, ry + 16, tw, 200, 18); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
-      ctx.fillStyle = "#4a5378"; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W - 18, ry + 20);
-      for (let k = 0; k <= 6; k++) ctx.lineTo(W - 104 + Math.sin(k * 2.3 + i) * 14, ry + 20 + k * 29);
-      ctx.lineTo(W - 18, ry + 194); ctx.closePath(); ctx.fill(); ctx.stroke();
-      for (let k = 0; k < 5; k++) { ctx.fillStyle = "#5fc8ff"; ctx.save(); ctx.translate(W - 66 + Math.sin(k * 3.1 + i) * 20, ry + 44 + k * 30); ctx.rotate(0.78); ctx.fillRect(-6, -6, 12, 12); ctx.strokeStyle = "#1d5f8a"; ctx.lineWidth = 2; ctx.strokeRect(-6, -6, 12, 12); ctx.restore(); }
+      const wall = IMG["rock" + [4, 8, 3][i % 3]];
+      if (ok(wall)) { ctx.save(); rr(tx, ry + 16, tw, 200, 18); ctx.clip(); drawRockAt(wall, W - 62, fy + 6, 176); ctx.restore(); }
+      else {
+        ctx.fillStyle = "#4a5378"; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W - 18, ry + 20);
+        for (let k = 0; k <= 6; k++) ctx.lineTo(W - 104 + Math.sin(k * 2.3 + i) * 14, ry + 20 + k * 29);
+        ctx.lineTo(W - 18, ry + 194); ctx.closePath(); ctx.fill(); ctx.stroke();
+        for (let k = 0; k < 5; k++) { ctx.fillStyle = "#5fc8ff"; ctx.save(); ctx.translate(W - 66 + Math.sin(k * 3.1 + i) * 20, ry + 44 + k * 30); ctx.rotate(0.78); ctx.fillRect(-6, -6, 12, 12); ctx.strokeStyle = "#1d5f8a"; ctx.lineWidth = 2; ctx.strokeRect(-6, -6, 12, 12); ctx.restore(); }
+      }
     } else {
       ctx.fillStyle = "#2b190c"; rr(tx, ry + 16, tw, 200, 18); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
       ctx.fillStyle = "#3a2414"; rr(tx + 8, ry + 24, tw - 16, 184, 14); ctx.fill();
@@ -1778,8 +1783,12 @@ function drawMine() {
     if (lv) {
       // ore pile by the lift
       const f = 0.35 + 0.45 * Math.abs(Math.sin(t * 0.25 + i * 1.3));
-      ctx.fillStyle = "#5a3d28"; ctx.beginPath(); ctx.ellipse(tx + 56, fy - 10, 46, 34 * f + 8, 0, Math.PI, 0); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
-      for (let k = 0; k < 4; k++) { ctx.fillStyle = "#5fc8ff"; ctx.beginPath(); ctx.arc(tx + 30 + k * 17, fy - 14 - (k % 2) * 12 * f, 4, 0, 7); ctx.fill(); }
+      const pr = IMG["rock" + (f < 0.5 ? 1 : f < 0.65 ? 5 : 2)];
+      if (ok(pr)) drawRockAt(pr, tx + 62, fy + 4, f < 0.5 ? 50 : f < 0.65 ? 58 : 70); // pile grows: small, medium, big rock
+      else {
+        ctx.fillStyle = "#5a3d28"; ctx.beginPath(); ctx.ellipse(tx + 56, fy - 10, 46, 34 * f + 8, 0, Math.PI, 0); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+        for (let k = 0; k < 4; k++) { ctx.fillStyle = "#5fc8ff"; ctx.beginPath(); ctx.arc(tx + 30 + k * 17, fy - 14 - (k % 2) * 12 * f, 4, 0, 7); ctx.fill(); }
+      }
       drawRobot(W - 190, fy, 0.95, t + i * 0.9);
       text("Lantai " + (i + 1), tx + 24, ry + 52, 30, "#fff", "left", INK, 6);
       text(dec(shV(i, lv)) + " / menit", tx + 24, ry + 88, 22, "#ffe14d", "left", INK, 5);
