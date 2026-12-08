@@ -46,7 +46,7 @@ const SRC = {
   yog_stand4: "assets/img/yog_stand4.webp", yog_stand5: "assets/img/yog_stand5.webp", yog_stand6: "assets/img/yog_stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
-  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x5: "assets/img/diamond_x5.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", bg_martapura: "assets/img/bg_martapura.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x5: "assets/img/diamond_x5.webp",
   icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp", icon_ad: "assets/img/icon_ad.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
@@ -1580,9 +1580,9 @@ function mineCollect() {
 
 let mine = null;
 function openMine() { mineTick(); mine = { t: 0, scroll: 0, drag: null, v: 0, btns: [], pop: null }; }
-const MINE_SURF = 330, MINE_ROW = 236;
+const MINE_SURF = 330, MINE_ROW = 236, MINE_SKY = 190; // MINE_SKY: extra sky above the surface so the Martapura mountains show
 const mineTop = () => SAFE_T + 120;
-const mineMaxScroll = () => Math.max(0, MINE_SURF + MINE.shafts.length * MINE_ROW + 40 - (H - mineTop()));
+const mineMaxScroll = () => Math.max(0, MINE_SKY + MINE_SURF + MINE.shafts.length * MINE_ROW + 40 - (H - mineTop()));
 
 function mineDown(x, y) {
   const p = mine.pop;
@@ -1672,21 +1672,30 @@ function drawMine() {
   mineTick();
   if (!mn.drag && Math.abs(mn.v) > 5) { mn.scroll = Math.max(0, Math.min(mineMaxScroll(), mn.scroll - mn.v / 60)); mn.v *= 0.93; }
   mn.scroll = Math.min(mn.scroll, mineMaxScroll());
-  const top = mineTop(), o = top - mn.scroll, t = time, n = MINE.shafts.length;
+  const top = mineTop(), o = top - mn.scroll + MINE_SKY, t = time, n = MINE.shafts.length;
   const bottom = o + MINE_SURF + n * MINE_ROW;
   ctx.save(); ctx.beginPath(); ctx.rect(0, top, W, H - top); ctx.clip();
-  // sky + hills
-  const sky = ctx.createLinearGradient(0, o, 0, o + 260); sky.addColorStop(0, "#5fb8ea"); sky.addColorStop(1, "#cdeefc");
-  ctx.fillStyle = sky; ctx.fillRect(0, o - 600, W, 860);
-  ctx.fillStyle = "#fff4b0"; ctx.beginPath(); ctx.arc(600, o + 70, 34, 0, 7); ctx.fill();
-  ctx.fillStyle = "#7cbf4a"; ctx.beginPath(); ctx.ellipse(170, o + 268, 260, 90, 0, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = "#5ea83a"; ctx.beginPath(); ctx.ellipse(560, o + 268, 300, 110, 0, Math.PI, 0); ctx.fill();
-  // soil
-  const soil = ctx.createLinearGradient(0, o + 260, 0, bottom); soil.addColorStop(0, "#9a6638"); soil.addColorStop(1, "#4e2f18");
-  ctx.fillStyle = soil; ctx.fillRect(0, o + 260, W, Math.max(H, bottom - o));
-  ctx.fillStyle = "rgba(255,255,255,.07)";
-  for (let k = 0; k < 60; k++) { const sx = (k * 157) % W, sy = o + 300 + (k * 263) % (bottom - o - 300 + 60); ctx.beginPath(); ctx.ellipse(sx, sy, 10 + k % 4 * 4, 6 + k % 3 * 2, 0, 0, 7); ctx.fill(); }
-  ctx.fillStyle = "#6cc13c"; ctx.fillRect(0, o + 256, W, 18); ctx.fillStyle = "#4f9a2b"; ctx.fillRect(0, o + 272, W, 6);
+  const bgm = IMG.bg_martapura;
+  if (ok(bgm)) { // the user's Martapura art: its grass line (source y 978) sits on the mine's ground line; the soil band repeats below it
+    const k = W / bgm.naturalWidth, y0 = o + 256 - 978 * k, ih = bgm.naturalHeight * k;
+    ctx.fillStyle = "#1aa6ef"; ctx.fillRect(0, top, W, Math.max(0, y0 - top + 2));
+    ctx.drawImage(bgm, 0, y0, W, ih);
+    const s0 = 1100, sh = bgm.naturalHeight - s0, th = sh * k;
+    for (let ty = y0 + ih; ty < Math.max(H, bottom + 60); ty += th) ctx.drawImage(bgm, 0, s0, bgm.naturalWidth, sh, 0, ty, W, th + 1);
+  } else {
+    // sky + hills
+    const sky = ctx.createLinearGradient(0, o, 0, o + 260); sky.addColorStop(0, "#5fb8ea"); sky.addColorStop(1, "#cdeefc");
+    ctx.fillStyle = sky; ctx.fillRect(0, o - 600, W, 860);
+    ctx.fillStyle = "#fff4b0"; ctx.beginPath(); ctx.arc(600, o + 70, 34, 0, 7); ctx.fill();
+    ctx.fillStyle = "#7cbf4a"; ctx.beginPath(); ctx.ellipse(170, o + 268, 260, 90, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "#5ea83a"; ctx.beginPath(); ctx.ellipse(560, o + 268, 300, 110, 0, Math.PI, 0); ctx.fill();
+    // soil
+    const soil = ctx.createLinearGradient(0, o + 260, 0, bottom); soil.addColorStop(0, "#9a6638"); soil.addColorStop(1, "#4e2f18");
+    ctx.fillStyle = soil; ctx.fillRect(0, o + 260, W, Math.max(H, bottom - o));
+    ctx.fillStyle = "rgba(255,255,255,.07)";
+    for (let k = 0; k < 60; k++) { const sx = (k * 157) % W, sy = o + 300 + (k * 263) % (bottom - o - 300 + 60); ctx.beginPath(); ctx.ellipse(sx, sy, 10 + k % 4 * 4, 6 + k % 3 * 2, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = "#6cc13c"; ctx.fillRect(0, o + 256, W, 18); ctx.fillStyle = "#4f9a2b"; ctx.fillRect(0, o + 272, W, 6);
+  }
   // production line
   const rate = mineRate(), slowLift = digRate() > liftV(m.lift) + 1e-9;
   ctx.font = "26px " + FONT; const pl = "Produksi: " + dec(rate) + " Diamond / menit", pw = ctx.measureText(pl).width + 40;
