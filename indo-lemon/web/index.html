@@ -46,7 +46,7 @@ const SRC = {
   yog_stand4: "assets/img/yog_stand4.webp", yog_stand5: "assets/img/yog_stand5.webp", yog_stand6: "assets/img/yog_stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
-  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", bg_martapura: "assets/img/bg_martapura.webp", mine_cave: "assets/img/mine_cave.webp", mine_lift: "assets/img/mine_lift.webp", mine_gudang: "assets/img/mine_gudang.webp", mine_layout: "assets/img/mine_layout.webp", mine_cage2: "assets/img/mine_cage2.webp", mine_rope: "assets/img/mine_rope.webp", mine_cage: "assets/img/mine_cage.webp", rock1: "assets/img/rock1.webp", rock2: "assets/img/rock2.webp", rock3: "assets/img/rock3.webp", rock4: "assets/img/rock4.webp", rock5: "assets/img/rock5.webp", rock6: "assets/img/rock6.webp", rock7: "assets/img/rock7.webp", rock8: "assets/img/rock8.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x5: "assets/img/diamond_x5.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", bg_martapura: "assets/img/bg_martapura.webp", mine_cave: "assets/img/mine_cave.webp", mine_lift: "assets/img/mine_lift.webp", mine_gudang: "assets/img/mine_gudang.webp", mine_layout: "assets/img/mine_layout.webp", mine_cage2: "assets/img/mine_cage2.webp", mine_rope: "assets/img/mine_rope.webp", miner: "assets/img/miner.webp", mine_cage: "assets/img/mine_cage.webp", rock1: "assets/img/rock1.webp", rock2: "assets/img/rock2.webp", rock3: "assets/img/rock3.webp", rock4: "assets/img/rock4.webp", rock5: "assets/img/rock5.webp", rock6: "assets/img/rock6.webp", rock7: "assets/img/rock7.webp", rock8: "assets/img/rock8.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x5: "assets/img/diamond_x5.webp",
   icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp", icon_ad: "assets/img/icon_ad.webp",
   btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
 };
@@ -1748,6 +1748,46 @@ function liftRun(stops, k, t) { // round trip through the stops (cage top y), wa
   }
   return { y: stops[0], dir: 0, loaded: 0 };
 }
+// the user's miner robot: 8 poses packed in miner.webp ([x, y, w, h, head centre x]; feet at the bottom of each frame)
+// 1 idle, 2 pick up, 3 pick strike (with its own rock), 4 basket walk (faces left), 5 cart push, 6 rest + drink, 7 cheer with diamond, 8 map
+const MINER_FR = [[0, 0, 164, 236, 85], [168, 0, 205, 234, 107], [377, 0, 285, 234, 101], [666, 0, 217, 229, 83], [887, 0, 252, 247, 80], [1143, 0, 192, 226, 79], [1339, 0, 186, 242, 88], [1529, 0, 185, 246, 81]];
+function minerPose(n, x, feet, sc, flip, dy = 0) {
+  const f = MINER_FR[n - 1], im = IMG.miner;
+  ctx.save(); ctx.translate(x, feet + dy); if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(im, f[0], f[1], f[2], f[3], -f[4] * sc, -f[3] * sc, f[2] * sc, f[3] * sc);
+  ctx.restore();
+}
+function drawMiner(i, lv, F, t, xDig, xLift) { // one Lantai's robot: digs, cheers, hauls diamonds to the lift and back, rests now and then
+  const sc = 0.53, tt = t * (1 + 0.04 * (lv - 1)) + i * 3.7, D = xDig - xLift, wt = D / 120;
+  const seq = [["dig", 3.2], ["cheer", 1.1], ["dig", 3.2], ["haul", wt], ["drop", 0.6], ["back", wt], ["dig", 3.2], ["rest", 2.2], ["dig", 3.2], ["map", 1.8], ["dig", 3.2], ["haul2", wt], ["drop", 0.6], ["back", wt]];
+  const T = seq.reduce((a, q) => a + q[1], 0); let u = tt % T, k = 0;
+  while (u >= seq[k][1]) { u -= seq[k][1]; k++; }
+  const [st, d] = seq[k], f = u / d;
+  // soft shadow
+  const sx = st === "haul" || st === "haul2" ? xDig - D * f : st === "back" ? xLift + D * f : st === "drop" ? xLift : xDig;
+  ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(sx, F + 2, 40, 9, 0, 0, 7); ctx.fill();
+  if (st === "dig") {
+    const c = (u % 0.8) / 0.8, strike = c > 0.55;
+    minerPose(strike ? 3 : 2, xDig + (strike ? 6 : 0), F, sc, false, strike ? 1 : -Math.sin(c / 0.55 * Math.PI) * 3);
+    if (strike) { // chips fly off the rock
+      const g = (c - 0.55) / 0.45;
+      for (let q = 0; q < 5; q++) {
+        const ang = -0.3 - q * 0.45, r = 10 + g * 34;
+        ctx.globalAlpha = 1 - g; ctx.fillStyle = q % 2 ? "#7fe0ff" : "#ffe14d";
+        ctx.beginPath(); ctx.arc(xDig + 70 + Math.cos(ang) * r, F - 22 + Math.sin(ang) * r + g * g * 14, 3.5 - g * 2, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  } else if (st === "cheer") minerPose(7, xDig, F, sc, false, -Math.abs(Math.sin(f * Math.PI * 2)) * 10);
+  else if (st === "haul") minerPose(4, xDig - D * f, F, sc, false, -Math.abs(Math.sin(f * wt * 9)) * 4);
+  else if (st === "haul2") minerPose(5, xDig - D * f, F, sc, true, -Math.abs(Math.sin(f * wt * 9)) * 2);
+  else if (st === "drop") {
+    minerPose(1, xLift, F, sc, false, -Math.sin(f * Math.PI) * 6);
+    const di = IMG.diamond; if (ok(di)) { const dh = 20, dw = dh * di.naturalWidth / di.naturalHeight; ctx.globalAlpha = 1 - f; ctx.drawImage(di, xLift - 40 - f * 20 - dw / 2, F - 80 - f * 30, dw, dh); ctx.globalAlpha = 1; }
+  } else if (st === "back") minerPose(1, xLift + D * f, F, sc, false, -Math.abs(Math.sin(f * wt * 9)) * 5);
+  else if (st === "rest") minerPose(6, xDig, F, sc, false);
+  else minerPose(8, xDig, F, sc, false, Math.sin(u * 3) * 1.5);
+}
 function drawMineScene(mn, m, top, t) {
   const L = IMG.mine_layout, K = W / LAY.w, lh = LAY_H(), n = MINE.shafts.length, di = IMG.diamond;
   const y0 = lh < H - top ? H - lh : top - mn.scroll, X = v => v * K, Y = v => y0 + v * K;
@@ -1779,7 +1819,7 @@ function drawMineScene(mn, m, top, t) {
     const F = Y(LAY.floor0 + i * LAY.floorGap), T0 = F - X(LAY.tunH), lv = m.sh[i], tx = X(LAY.tunL), tw = X(LAY.tunR - LAY.tunL);
     if (T0 > H + 20 || F < top - 20) continue;
     if (lv) {
-      drawRobot(X(700), F + 4, 0.95, t + i * 0.9);
+      if (ok(IMG.miner)) drawMiner(i, lv, F + 2, t, X(640), X(250)); else drawRobot(X(700), F + 4, 0.95, t + i * 0.9);
       text("Lantai " + (i + 1), tx + 24, T0 + 44, 30, "#fff", "left", INK, 6);
       text(dec(shV(i, lv)) + " / menit", tx + 24, T0 + 78, 22, "#ffe14d", "left", INK, 5);
       lvButton(tx + 20, T0 + 100, 150, 52, lv, "sh" + i);
