@@ -1670,9 +1670,9 @@ function lvButton(x, y, w, h, lv, k) { // level badge that opens the upgrade pop
 }
 // the user's lift art: a fixed frame (winch, pillars, lanterns, base) and a cage that rides a rope down the shaft.
 // Each trip stops at every open Lantai to load diamonds, then rides back up and unloads at the top. Faster with a better Lift.
-const LIFT_W = 230, LIFT_SRC = 1124, LIFT_ROPE = [569, 234], LIFT_CAGE_TOP = 452, LIFT_ARROWS = [[889, 659], [889, 706]], LIFT_COIL = [505, 62, 685, 178];
+const LIFT_W = 230, LIFT_SRC = 1118, LIFT_CAGE_SRC = 486, LIFT_ROPE = [566, 234], LIFT_CAGE_TOP = 455, LIFT_ARROWS = [[886, 659], [886, 706]], LIFT_COIL = [502, 62, 682, 178];
 function liftPlan(m, o, k) { // stops (cage top y, relative to o) and timings for one round trip
-  const s = LIFT_W / LIFT_SRC, ch = LCG_H(), top = 282 - 970 * s + LIFT_CAGE_TOP * s, stops = [top];
+  const s = LIFT_W / LIFT_SRC, ch = LCG_H(), top = 282 - 971 * s + LIFT_CAGE_TOP * s, stops = [top];
   m.sh.forEach((lv, i) => { if (lv) stops.push(MINE_SURF + i * MINE_ROW + 196 - ch); });
   const v = 300 * k, seg = []; let T = 0;
   const path = stops.concat([top]);
@@ -1684,7 +1684,7 @@ function liftPlan(m, o, k) { // stops (cage top y, relative to o) and timings fo
   }
   return { seg, T, n: stops.length - 1 };
 }
-function LCG_H() { const c = IMG.mine_cage; return LIFT_W / LIFT_SRC * 476 * c.naturalHeight / c.naturalWidth; }
+function LCG_H() { const c = IMG.mine_cage; return LIFT_W / LIFT_SRC * LIFT_CAGE_SRC * c.naturalHeight / c.naturalWidth; }
 function drawLift(m, o, LC, deepest, t, LF, LCG) {
   const s = LIFT_W / LIFT_SRC, fh = LIFT_W * LF.naturalHeight / LF.naturalWidth, fx = LC - LIFT_ROPE[0] * s, fyTop = o + 282 - fh;
   const k = liftV(m.lift) / MINE.lift.rate, plan = liftPlan(m, o, k), tt = t % plan.T;
@@ -1696,7 +1696,7 @@ function drawLift(m, o, LC, deepest, t, LF, LCG) {
     else { dir = Math.sign(g.b - g.a); loaded = g.leg; }
     break;
   }
-  const cw = 476 * s, ch = LCG_H(), cTop = o + cyRel, ropeY = fyTop + LIFT_ROPE[1] * s;
+  const cw = LIFT_CAGE_SRC * s, ch = LCG_H(), cTop = o + cyRel, ropeY = fyTop + LIFT_ROPE[1] * s;
   // warm shaft glow inside the frame
   const gx0 = LC - 52, gl = ctx.createLinearGradient(0, ropeY, 0, o + 270);
   gl.addColorStop(0, "rgba(255,170,60,.10)"); gl.addColorStop(1, "rgba(255,150,40,.32)");
