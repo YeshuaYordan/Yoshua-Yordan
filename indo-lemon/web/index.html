@@ -1,0 +1,2127 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Indo Lemon</title>
+<link rel="icon" type="image/png" href="assets/img/icon_192.png">
+<link rel="apple-touch-icon" href="assets/img/icon_192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#2f8fd8;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#safe{position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="safe"></div>
+<canvas id="c"></canvas>
+<script>
+{
+// ---------- setup ----------
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const W = 720;
+let H = 1280, SC = 1, DPR = 1, SAFE_T = 0, SAFE_B = 0;
+const FONT = "'Lilita One', 'Arial Black', sans-serif";
+
+function resize() {
+  const vw = innerWidth, vh = innerHeight;
+  SC = vw / W; H = vh / SC;
+  DPR = Math.min(devicePixelRatio || 1, 2.5);
+  cv.width = Math.round(vw * DPR); cv.height = Math.round(vh * DPR);
+  const s = getComputedStyle(document.getElementById("safe"));
+  SAFE_T = (parseFloat(s.paddingTop) || 0) / SC;
+  SAFE_B = (parseFloat(s.paddingBottom) || 0) / SC;
+  layout();
+}
+
+// ---------- assets ----------
+const IMG = {};
+const SRC = {
+  bg: "assets/img/bg_balikpapan.webp", bg_yogyakarta: "assets/img/bg_yogyakarta.webp",
+  stand1: "assets/img/stand1.webp", stand2: "assets/img/stand2.webp", stand3: "assets/img/stand3.webp",
+  stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
+  yog_stand1: "assets/img/yog_stand1.webp", yog_stand2: "assets/img/yog_stand2.webp", yog_stand3: "assets/img/yog_stand3.webp",
+  yog_stand4: "assets/img/yog_stand4.webp", yog_stand5: "assets/img/yog_stand5.webp", yog_stand6: "assets/img/yog_stand6.webp",
+  seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
+  logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", bg_martapura: "assets/img/bg_martapura.webp", mine_cave: "assets/img/mine_cave.webp", mine_lift: "assets/img/mine_lift.webp", mine_gudang: "assets/img/mine_gudang.webp", mine_layout: "assets/img/mine_layout.webp", mine_cage2: "assets/img/mine_cage2.webp", mine_rope: "assets/img/mine_rope.webp", miner: "assets/img/miner.webp", mine_cage: "assets/img/mine_cage.webp", rock1: "assets/img/rock1.webp", rock2: "assets/img/rock2.webp", rock3: "assets/img/rock3.webp", rock4: "assets/img/rock4.webp", rock5: "assets/img/rock5.webp", rock6: "assets/img/rock6.webp", rock7: "assets/img/rock7.webp", rock8: "assets/img/rock8.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x5: "assets/img/diamond_x5.webp",
+  icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp", icon_ad: "assets/img/icon_ad.webp",
+  btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
+};
+// Buyers: before (walking in, waiting) and after (happy with a cup). The art faces left.
+const BUYERS = ["boy", "girl", "office", "hijab", "ojek", "tourist"];
+for (const b of [...BUYERS, "rich"]) for (const st of ["before", "after", "stand"]) SRC["buyer_" + b + "_" + st] = "assets/img/buyer_" + b + "_" + st + ".webp";
+let BUYER_H = 300; // follows the seller's full height (set every frame in drawStandAndSeller)
+// Standing pose (used while waiting in the queue); height in the source sheet keeps hats and helmets taller.
+const STAND_H = { boy: 563, girl: 562, office: 568, hijab: 570, ojek: 595, tourist: 603 };
+let loaded = 0; const total = Object.keys(SRC).length;
+for (const k in SRC) {
+  const im = new Image();
+  let tries = 0;
+  im.onload = () => { loaded++; };
+  im.onerror = () => { if (tries++ < 5) setTimeout(() => { im.src = SRC[k] + "?r=" + tries; }, 600 * tries); };
+  im.src = SRC[k]; IMG[k] = im;
+}
+const ok = im => im && im.complete && im.naturalWidth > 0;
+
+// Background: source 819x1920, stand base sits on the pavement at source y 1580.
+const BG = { w: 819, h: 1920, ground: 1580, pavement: 1455 }; // pavement = first row of tiles under the wall
+const PERSON = 340; // full height of the seller and every buyer, in game units
+// Stand levels: display width + seller anchors (fractions of the stand picture).
+// sx = seller centre x, aw = awning bottom, ct = counter top.
+const STANDS_BPN = [
+  { name: "Gerobak Kayu",    w: 500, sx: 0.46, aw: 0.40, ct: 0.665, cost: 0,        mult: 1 },
+  { name: "Gerobak Daun",    w: 530, sx: 0.46, aw: 0.42, ct: 0.655, cost: 500e3,    mult: 1.5 },
+  { name: "Gerobak Besar",   w: 640, sx: 0.60, aw: 0.40, ct: 0.655, cost: 5e6,      mult: 2.25 },
+  { name: "Kafe Mungil",     w: 600, sx: 0.47, aw: 0.40, ct: 0.737, cost: 50e6,     mult: 3.375 },
+  { name: "Kafe Lemon",      w: 680, sx: 0.47, aw: 0.47, ct: 0.745, cost: 500e6,    mult: 5.0625 },
+  { name: "Kafe Bunga",      w: 710, sx: 0.46, aw: 0.44, ct: 0.735, cost: 5e9,      mult: 7.59375 },
+];
+// Yogyakarta stands (the user's art, 2026-12-07); cost and price mult follow Balikpapan's, scaled by the city's cost/price
+const STANDS_YOG = [
+  { name: "Angkringan Kayu",  w: 520, sx: 0.50, aw: 0.43, ct: 0.72 },
+  { name: "Gerobak Melati",   w: 540, sx: 0.50, aw: 0.47, ct: 0.72 },
+  { name: "Gerobak Keraton",  w: 570, sx: 0.50, aw: 0.47, ct: 0.71 },
+  { name: "Kios Prambanan",   w: 600, sx: 0.50, aw: 0.43, ct: 0.73 },
+  { name: "Kios Malioboro",   w: 660, sx: 0.50, aw: 0.47, ct: 0.76 },
+  { name: "Pendopo Lemon",    w: 700, sx: 0.50, aw: 0.45, ct: 0.75 },
+].map((st, i) => Object.assign(st, { cost: STANDS_BPN[i].cost, mult: STANDS_BPN[i].mult }));
+// Each city: background, stand pictures (<stand>1..6), stand list, height/width of each stand picture,
+// cup price and cost multipliers, unlock price (paid from the money of the city you are in).
+const CITY_CFG = {
+  balikpapan: { bg: "bg", stand: "stand", stands: STANDS_BPN, asp: [638 / 526, 649 / 557, 606 / 736, 440 / 497, 529 / 779, 552 / 777], price: 1, cost: 1 },
+  yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 3, cost: 10, unlock: 10e6 } // unlock paid from the World Bank (Rp 10Jt),
+};
+const BASE_PRICE = 1000;
+const UPG = {
+  recipe: { base: 5e3,  grow: 1.6 },
+  speed:  { base: 8e3,  grow: 1.7,  max: 25 },
+  promo:  { base: 6e3,  grow: 1.65, max: 25 },
+  double: { base: 1e4,  grow: 5 }, // x2 harga jual: each level doubles the price, cost x5 per level
+};
+
+// ---------- save ----------
+const KEY = "indo-lemon-save";
+let save = { money: 0, earned: 0, served: 0, stand: 0, recipe: 0, speed: 0, promo: 0, double: 0, t: Date.now(), hint: 0, mute: 0 };
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) Object.assign(save, s); } catch (e) {}
+let noSave = false;
+if (!save.city || !CITY_CFG[save.city]) save.city = "balikpapan";
+if (!save.unlocked) save.unlocked = ["balikpapan"];
+if (!save.cities) save.cities = {}; // progress of the cities you are not in
+let CC = CITY_CFG[save.city], STANDS = CC.stands, ASP = CC.asp;
+const standImg = i => IMG[CC.stand + (i + 1)];
+function writeSave() { if (noSave) return; save.t = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+
+const price = () => Math.round(BASE_PRICE * CC.price * STANDS[save.stand].mult * (1 + 0.2 * save.recipe) * Math.pow(2, save.double));
+const brewTime = () => Math.max(0.6, 3 * Math.pow(0.9, save.speed));
+const spawnTime = () => Math.max(0.6, 5 * Math.pow(0.9, save.promo));
+const maxQueue = () => 5 + 2 * save.stand;
+const perMin = () => 60 * price() / Math.max(brewTime(), spawnTime());
+const upCost = k => { const c = k === "stand" ? (STANDS[save.stand + 1] || {}).cost : Math.round(UPG[k].base * Math.pow(UPG[k].grow, save[k])); return c == null ? c : c * CC.cost; };
+const isMax = k => k === "stand" ? save.stand >= STANDS.length - 1 : (UPG[k].max != null && save[k] >= UPG[k].max);
+
+function fmt(n) {
+  n = Math.floor(n);
+  const u = [[1e21, "Sx"], [1e18, "Qi"], [1e15, "Qa"], [1e12, "T"], [1e9, "M"], [1e6, "Jt"], [1e3, "Rb"]];
+  for (const [v, s] of u) if (n >= v) {
+    const x = n / v;
+    return (x >= 100 ? Math.floor(x) : (Math.floor(x * 10) / 10)).toString().replace(".", ",") + s;
+  }
+  return String(n);
+}
+const rp = n => "Rp " + fmt(n);
+const rpFull = n => "Rp " + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+// ---------- audio ----------
+let AC = null;
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); loadSounds(); } catch (e) {} } if (AC && AC.state === "suspended") AC.resume(); }
+// recorded sounds (assets/audio/<name>.mp3); the synth below is the fallback until they load
+const SND_NAMES = ["coin", "tap", "pop", "buy", "big", "no", "pour", "serve", "angry", "welcome", "fever", "bonus", "transfer", "unlock", "travel", "map", "toggle", ...[0, 1, 2, 3, 4, 5, 6].flatMap(i => ["vg" + i, "vb" + i])];
+const SND = {}, SND_LAST = {};
+function loadSounds() {
+  SND_NAMES.forEach(n => {
+    const go = (k) => fetch("assets/audio/" + n + ".mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then(b => new Promise((ok, bad) => AC.decodeAudioData(b, ok, bad))).then(buf => { SND[n] = buf; })
+      .catch(() => { if (k < 3) setTimeout(() => go(k + 1), 1500 * (k + 1)); });
+    go(0);
+  });
+  const gm = (k) => fetch("assets/audio/music.mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(b => new Promise((ok, bad) => AC.decodeAudioData(b, ok, bad))).then(buf => { MUSIC.buf = buf; musicSync(); })
+    .catch(() => { if (k < 3) setTimeout(() => gm(k + 1), 2000 * (k + 1)); });
+  gm(0);
+}
+// background music: one 48 s seamless loop, quieter than the sound effects; follows the Suara switch
+const MUSIC = { buf: null, src: null, gain: null, vol: 1 };
+function musicSync() {
+  if (!AC || !MUSIC.buf) return;
+  if (!MUSIC.src) {
+    MUSIC.gain = AC.createGain(); MUSIC.gain.gain.value = 0; MUSIC.gain.connect(AC.destination);
+    MUSIC.src = AC.createBufferSource(); MUSIC.src.buffer = MUSIC.buf; MUSIC.src.loop = true;
+    MUSIC.src.connect(MUSIC.gain); MUSIC.src.start();
+  }
+  MUSIC.gain.gain.setTargetAtTime(save.mute ? 0 : MUSIC.vol, AC.currentTime, 0.4);
+}
+const MASTER_VOL = 0.5; // every sound at 50%
+function play(n, vol = 1, gap = 0.04) {
+  if (!AC || save.mute || !SND[n]) return false;
+  const now = AC.currentTime;
+  if (SND_LAST[n] && now - SND_LAST[n] < gap) return true;
+  SND_LAST[n] = now;
+  const src = AC.createBufferSource(), g = AC.createGain();
+  src.buffer = SND[n]; src.playbackRate.value = 0.95 + Math.random() * 0.1; g.gain.value = vol * MASTER_VOL;
+  src.connect(g); g.connect(AC.destination); src.start();
+  return true;
+}
+function beep(freq, dur, type = "sine", vol = 0.15, slide = 0, delay = 0) {
+  if (!AC || save.mute) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
+  g.gain.setValueAtTime(vol * MASTER_VOL, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const synth = {
+  coin: () => { beep(988, 0.08, "square", 0.06); beep(1319, 0.18, "square", 0.06, 0, 0.07); },
+  tap: () => beep(520 + Math.random() * 120, 0.06, "triangle", 0.12, 1.6),
+  buy: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.14, "triangle", 0.12, 0, i * 0.07)),
+  big: () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, 0.2, "square", 0.07, 0, i * 0.08)),
+  no: () => beep(180, 0.18, "sawtooth", 0.06, 0.7),
+  pop: () => beep(300, 0.08, "sine", 0.1, 2.2),
+};
+const sfx = {};
+["coin", "tap", "pop", "buy", "big", "no"].forEach(n => { sfx[n] = () => { if (!play(n, n === "coin" ? 0.3 : 0.8)) synth[n](); }; });
+sfx.pour = () => play("pour", 0.225, 0.5);
+sfx.serve = () => play("serve", 0.7);
+sfx.angry = () => play("angry", 0.8);
+sfx.welcome = () => { if (!play("welcome", 0.9)) synth.big(); };
+// feature sounds (2026-12-07); the older sounds are the fallback until they load
+sfx.fever = () => { if (!play("fever", 0.9)) sfx.big(); };       // Super Cepat starts
+sfx.bonus = () => { if (!play("bonus", 0.8)) sfx.pop(); };       // ad bonus icon appears
+sfx.transfer = () => { if (!play("transfer", 0.9)) sfx.big(); }; // KIRIM
+sfx.unlock = () => { if (!play("unlock", 0.9)) sfx.big(); };     // new city bought
+sfx.travel = () => { if (!play("travel", 0.8)) sfx.big(); };     // switch city
+sfx.map = () => { if (!play("map", 0.8)) sfx.pop(); };           // open Dunia
+sfx.toggle = () => { if (!play("toggle", 0.9)) sfx.tap(); };     // switches and choices
+
+// ---------- layout ----------
+let L = {};
+function layout() {
+  const s = Math.max(W / BG.w, H / BG.h), bh = BG.h * s, bw = BG.w * s;
+  const barH = 150 + SAFE_B, barY = H - barH;
+  const st = STANDS[save.stand], sh = st.w * ASP[save.stand];
+  // one person size for everyone (seller and buyers), the same on every stand level
+  BUYER_H = PERSON;
+  // the crowd stands low enough that its heads stay below the counter top
+  const depth = (1 - st.ct) * sh;
+  let rowOff = Math.max(70, BUYER_H - depth + 10);
+  let ground = barY + 30 - 52 - rowOff;
+  ground = Math.max(ground, sh + SAFE_T + 242); // keep the stand's sign below the money board
+  // background: bottom of the picture on the bottom of the screen; the stand never floats above the pavement
+  const bgY = H - bh, pavement = bgY + BG.pavement * s;
+  if (ground < pavement + 8) { ground = pavement + 8; rowOff = Math.max(60, Math.min(rowOff, barY + 30 - 52 - ground)); }
+  L = { bgS: s, bgX: (W - bw) / 2, bgY, bgW: bw, bgH: bh, ground, barH, barY, rowOff };
+  L.cx = W / 2;
+  buildSlots();
+  buildButtons();
+}
+
+// queue slots in front of the stand (slot 0 = front)
+let SLOTS = [];
+function buildSlots() {
+  SLOTS = [];
+  const top = L.ground + L.rowOff, bottom = L.barY + 40;
+  const st = STANDS[save.stand], gapX = L.cx - st.w / 2 + st.w * st.sx;
+  const rows = Math.max(2, Math.min(4, Math.floor((bottom - top) / 52) + 1));
+  for (let r = 0; r < rows; r++) {
+    // no slot straight in front of the seller, so the seller stays visible
+    for (const k of [0.75, -0.75, 1.75, -1.75, 2.75, -2.75, 3.75, -3.75]) {
+      const x = gapX + k * 82 + (r % 2 ? 20 : 0);
+      if (x < 55 || x > W - 55) continue;
+      SLOTS.push({ x, y: top + r * 52 });
+    }
+  }
+}
+
+// ---------- game state ----------
+let customers = [], coins = [], floats = [], bubbles = [], stars = [];
+let brew = null; // { c: customer, t: progress seconds }
+// fever bar: ~200 quick taps fill it, then the seller serves instantly for 6 s
+const FEVER = { taps: 200, time: 6, decay: 25, idle: 0.6 };
+let fever = { v: 0, idle: 0, on: 0, flash: 0 };
+function feverTap(x, y) {
+  if (fever.on) return;
+  fever.v = Math.min(FEVER.taps, fever.v + tapMult()); fever.idle = 0;
+  if (fever.v >= FEVER.taps) {
+    fever.on = fever.len = FEVER.time; fever.flash = 1; sfx.fever(); shake = 1.2;
+    if (!ok(IMG.super_cepat)) toast = { t: 0, text: "SUPER CEPAT!" };
+    for (let i = 0; i < 24; i++) stars.push({ x: Math.random() * W, y: SAFE_T + 20, vx: (Math.random() - 0.5) * 200, vy: 80 + Math.random() * 260, t: 0, life: 1.1, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f", "#ff9f1c"]), sz: 9 + Math.random() * 8 });
+  }
+}
+let spawnT = 1, bubbleT = 2, saveT = 0;
+let moneyPulse = 0, standPop = 0, sellerMake = 0, shake = 0, hintT = 0;
+let started = false, welcome = null, toast = null;
+let time = 0;
+
+const SKIN = ["#f6c89f", "#e8b088", "#c98c62", "#a86d45", "#f2d3b3"];
+const HAIR = ["#3a2416", "#1f1410", "#7a4a22", "#d0902e", "#b4471f", "#2b2b2b"];
+const SHIRT = ["#e8483f", "#2f8fd8", "#3ab36c", "#f29b26", "#8a56c8", "#ef6fa6", "#18a5a5", "#f4f4ee"];
+const pick = a => a[(Math.random() * a.length) | 0];
+
+const DIA_BUYER = 1 / 50; // about 1 in 50 buyers, every city
+let diaFly = [];
+function spawnCustomer() {
+  if (!boostOn("rush") && customers.filter(c => c.state !== "leave").length >= Math.min(maxQueue(), SLOTS.length)) return; // Pembeli Ramai ignores the queue limit
+  const fromLeft = Math.random() < 0.5;
+  customers.push({
+    x: fromLeft ? -60 : W + 60, y: L.ground + L.rowOff + Math.random() * 100,
+    tx: 0, ty: 0, state: "walk", slot: -1, dir: fromLeft ? 1 : -1,
+    kind: null, skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), style: (Math.random() * 3) | 0,
+    s: 0.9 + Math.random() * 0.2, ph: Math.random() * 6, wait: 0, cup: false, mood: 0, speed: 210 + Math.random() * 60,
+    dia: Math.random() < DIA_BUYER, // rare buyer who pays 1 diamond instead of money (the user's "rich" art)
+  });
+  { const c = customers[customers.length - 1]; c.kind = c.dia ? "rich" : pick(BUYERS); }
+  assignSlots();
+}
+function queueList() { return customers.filter(c => c.state === "walk" || c.state === "wait"); }
+function assignSlots() {
+  const q = queueList();
+  const n = SLOTS.length;
+  q.forEach((c, i) => { // extra buyers (Pembeli Ramai) squeeze in between the slots, a little lower
+    c.slot = i; const s = SLOTS[i % n], o = Math.floor(i / n);
+    c.tx = Math.max(40, Math.min(W - 40, s.x + (o ? (o % 2 ? 38 : -38) : 0))); c.ty = s.y + o * 24;
+  });
+}
+
+function standRect() {
+  const st = STANDS[save.stand], im = standImg(save.stand);
+  const w = st.w, h = ok(im) ? w * im.naturalHeight / im.naturalWidth : w * 1.1;
+  return { x: L.cx - w / 2, y: L.ground - h, w, h };
+}
+
+function earn(n, x, y) {
+  for (let i = 0; i < 3; i++) coins.push({ x: x + (Math.random() - 0.5) * 30, y, vx: (Math.random() - 0.5) * 220, vy: -260 - Math.random() * 120, t: 0, fly: 0.45 + i * 0.08, v: i === 0 ? n : 0 });
+  floats.push({ x, y: y - 20, t: 0, text: "+" + rpFull(n) });
+}
+
+function finishBrew() {
+  const c = brew.c; brew = null;
+  c.state = "leave"; c.cup = true; c.mood = 1;
+  c.dir = Math.random() < 0.5 ? -1 : 1; c.tx = c.dir < 0 ? -80 : W + 80;
+  const r = standRect(), st = STANDS[save.stand];
+  if (c.dia) { // pays 1 diamond
+    const fx = r.x + r.w * st.sx, fy = r.y + r.h * st.ct - 10;
+    diaFly.push({ x: fx, y: fy, t: 0 }); sfx.unlock(); say(c, "PAKAI DIAMOND!");
+    for (let i = 0; i < 14; i++) stars.push({ x: fx, y: fy, vx: (Math.random() - 0.5) * 360, vy: -160 - Math.random() * 260, t: 0, life: 0.8, r: 0, vr: 6, col: pick(["#5fc8ff", "#bdf0ff", "#ffffff", "#2f8fd8"]), sz: 7 + Math.random() * 7, drop: true });
+  } else earn(price() * (boostOn("sell") ? 2 : 1), r.x + r.w * st.sx, r.y + r.h * st.ct - 10);
+  save.served++; sfx.serve();
+  if (!c.dia && !voice(c, VOX_OUT, 0.4) && Math.random() < 0.35) say(c, pick(["SEGAR!", "ENAK!", "MANTAP!", "DINGIN!", "ASAM MANIS!"]));
+  assignSlots();
+}
+
+// buyer voices: short lines, girl or boy; one voice at a time with a gap, rarer when the stand is crowded
+const VOX_TEXT = { g: ["YEY!", "BELI DONG!", "MAU SATU!", "MAKASIH!", "ENAK!", "SEGAR!", "MANTAP!"], b: ["YES!", "BELI, BANG!", "SATU YA!", "MAKASIH!", "ENAK!", "SEGER!", "MANTAP!"] };
+const VOX_IN = [1, 2], VOX_OUT = [0, 3, 4, 5, 6];
+let voxFree = 0;
+function voxOf(c) { if (!c.vox) c.vox = c.kind === "girl" || c.kind === "hijab" ? "g" : "b"; return c.vox; }
+function voice(c, lines, chance) {
+  if (!AC || save.mute) return false;
+  const crowd = customers.filter(k => k.state !== "leave").length;
+  if (AC.currentTime < voxFree || Math.random() > chance / Math.max(1, crowd / 3)) return false;
+  const v = voxOf(c), i = pick(lines), n = "v" + v + i;
+  if (!SND[n] || !play(n, 0.8, 0)) return false;
+  voxFree = AC.currentTime + SND[n].duration + 0.7 + Math.random() * 0.8;
+  say(c, VOX_TEXT[v][i]);
+  return true;
+}
+
+function say(c, text) {
+  bubbles.push({ c, text, t: 0, rot: (Math.random() - 0.5) * 0.35, side: Math.random() < 0.5 ? -1 : 1 });
+}
+
+// ---------- update ----------
+function update(dt) {
+  time += dt;
+  mineTick(); // the mine runs on real time, also while away (capped by the Gudang)
+  if (!started || welcome) return;
+  updateAd(dt);
+  // other opened cities keep selling while the game is open (not offline: only the last city played earns offline)
+  for (const k in save.cities) { const d = save.cities[k], v = perMinFor(k, d) / 60 * dt * BG_RATE; d.money = (d.money || 0) + v; d.earned = (d.earned || 0) + v; }
+  updateBoosts(dt);
+  spawnT -= dt * (boostOn("rush") ? 2 : 1);
+  if (spawnT <= 0) { spawnT = spawnTime() * (0.7 + Math.random() * 0.6); spawnCustomer(); }
+
+  for (const c of customers) {
+    c.ph += dt * 9;
+    const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy);
+    if (c.state === "walk" || c.state === "wait") {
+      if (d > 4) { const sp = Math.min(d, c.speed * dt); c.x += dx / d * sp; c.y += dy / d * sp; c.state = "walk"; if (Math.abs(dx) > 2) c.dir = dx > 0 ? 1 : -1; }
+      else { c.state = "wait"; c.wait += dt; c.dir = c.x < L.cx ? 1 : -1; if (!c.hi) { c.hi = 1; if (!c.dia) voice(c, VOX_IN, 0.3); } }
+      if (c.wait > 30 && c !== (brew && brew.c)) { c.state = "leave"; c.mood = -1; c.tx = c.x < L.cx ? -80 : W + 80; c.dir = c.tx < 0 ? -1 : 1; say(c, "LAMA!"); sfx.angry(); assignSlots(); }
+    } else if (c.state === "leave") {
+      const sp = c.speed * 1.1 * dt; c.x += Math.sign(c.tx - c.x) * sp;
+    }
+  }
+  customers = customers.filter(c => !(c.state === "leave" && (c.x < -70 || c.x > W + 70)));
+
+  // seller
+  const front = queueList()[0];
+  if (!brew && front && front.state === "wait") { brew = { c: front, t: 0 }; sfx.pour(); }
+  if (brew) {
+    if (!customers.includes(brew.c) || brew.c.state === "leave") brew = null;
+    else { brew.t += dt; sellerMake = 0.25; if (brew.t >= (fever.on || boostOn("rush") ? Math.min(0.12, brewTime()) : brewTime())) finishBrew(); } // Super Cepat and Pembeli Ramai skip the pouring time
+  }
+  sellerMake = Math.max(0, sellerMake - dt);
+  // fever bar
+  fever.flash = Math.max(0, fever.flash - dt * 1.5);
+  if (fever.on) { fever.on -= dt; if (fever.on <= 0) { fever.on = 0; fever.v = 0; } }
+  else { fever.idle += dt; if (fever.idle > FEVER.idle) fever.v = Math.max(0, fever.v - FEVER.decay * dt); }
+
+  // comic shouts from the crowd
+  bubbleT -= dt;
+  const q = queueList();
+  if (bubbleT <= 0 && q.length > 1) {
+    bubbleT = 1.6 + Math.random() * 2.2;
+    say(pick(q), pick(["ES LEMON!", "HAUS...", "MAU DUA!", "ANTRI YA!", "CEPETAN!", "SEGER!", "LEMON!", "PANAS NIH!"]));
+  }
+
+  for (const k of coins) {
+    k.t += dt;
+    if (k.t < k.fly) { k.vy += 900 * dt; k.x += k.vx * dt; k.y += k.vy * dt; }
+    else {
+      if (!k.sx) { k.sx = k.x; k.sy = k.y; k.ft = 0; }
+      k.ft += dt / 0.45;
+      const e = k.ft * k.ft, tx = HUD.moneyX, ty = HUD.moneyY;
+      k.x = k.sx + (tx - k.sx) * e; k.y = k.sy + (ty - k.sy) * e - Math.sin(k.ft * Math.PI) * 80;
+      if (k.ft >= 1) { k.done = true; if (k.v) { save.money += k.v; save.earned += k.v; } moneyPulse = 1; sfx.coin(); }
+    }
+  }
+  coins = coins.filter(k => !k.done);
+  for (const f of floats) f.t += dt; floats = floats.filter(f => f.t < 1.3);
+  for (const b of bubbles) b.t += dt; bubbles = bubbles.filter(b => b.t < 1.7);
+  for (const s of stars) { s.t += dt; s.vy += 500 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.r += s.vr * dt; }
+  stars = stars.filter(s => s.t < s.life);
+  moneyPulse = Math.max(0, moneyPulse - dt * 3);
+  standPop = Math.max(0, standPop - dt * 2);
+  shake = Math.max(0, shake - dt * 4);
+  if (toast) { toast.t += dt; if (toast.t > 1.8) toast = null; }
+
+  saveT += dt; if (saveT > 5) { saveT = 0; writeSave(); }
+}
+
+// ---------- input ----------
+let BTN = [];
+function buildButtons() {
+  const n = 4, gap = 10, pad = 14, bw = (W - pad * 2 - gap * (n - 1)) / n, bh = 124, y = L.barY + 14;
+  const keys = ["upgrade", "world", "transfer", "gamepass"];
+  BTN = keys.map((k, i) => ({ k, x: pad + i * (bw + gap), y, w: bw, h: bh, press: 0 }));
+  L.mute = { x: W - 100, y: SAFE_T + 42, w: 90, h: 80 }; // settings button (L.mute kept as its name)
+}
+function hit(r, x, y) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
+
+cv.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  audio();
+  const x = e.clientX / SC, y = e.clientY / SC;
+  if (!started) { if (loaded >= total) start(); return; }
+  if (welcome) { if (hit(welcome.btn, x, y)) collectWelcome(); return; }
+  if (adPanel) { adTap(x, y); return; }
+  if (mine) { mineDown(x, y); return; }
+  if (AD.offer && !shop && !setPanel && !world && !gpPanel && !tfPanel && hit(adIconBox(), x, y)) { sfx.pop(); adPanel = { t: 0 }; return; }
+  if (setPanel) { settingsTap(x, y); return; }
+  if (shop) { shopTap(x, y); return; }
+  if (gpPanel) { gpTap(x, y); return; }
+  if (tfPanel) { tfTap(x, y); return; }
+  if (hit(L.mute, x, y)) { setPress = 1; sfx.pop(); setPanel = { t: 0 }; return; }
+  if (world) { worldDown(x, y); return; }
+  for (const b of BTN) if (hit(b, x, y)) { b.press = 1; if (b.k === "upgrade") openShop(); else if (b.k === "world") openWorld(); else if (b.k === "gamepass") { sfx.pop(); gpPanel = { t: 0 }; } else if (b.k === "transfer") openTransfer(); else { sfx.no(); toast = { t: 0, text: "Segera hadir!" }; } return; }
+  if (y < L.barY) tapBrew(x, y);
+});
+
+function tapBrew(x, y) {
+  feverTap(x, y);
+  if (!brew) { // no one to serve: tapping calls the next buyer sooner (about 3 taps = 1 buyer)
+    spawnT -= spawnTime() * 0.35 * tapMult(); sfx.tap(); shake = 0.3;
+    for (let i = 0; i < 4; i++) stars.push({ x, y, vx: (Math.random() - 0.5) * 260, vy: -120 - Math.random() * 200, t: 0, life: 0.5, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f"]), sz: 6 + Math.random() * 5, drop: true });
+    return;
+  }
+  brew.t += brewTime() * 0.1 * tapMult();
+  sfx.tap(); shake = 0.6;
+  for (let i = 0; i < 5; i++) stars.push({ x, y, vx: (Math.random() - 0.5) * 300, vy: -150 - Math.random() * 250, t: 0, life: 0.6, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f"]), sz: 7 + Math.random() * 6, drop: true });
+  if (!save.hint) { save.hint = 1; writeSave(); }
+}
+
+function buy(k) {
+  if (isMax(k)) { sfx.no(); return false; }
+  const cost = upCost(k);
+  if (save.money < cost) { sfx.no(); return false; }
+  save.money -= cost;
+  if (k === "stand") {
+    save.stand++; standPop = 1; sfx.big(); shake = 1;
+    const r = standRect();
+    for (let i = 0; i < 40; i++) stars.push({ x: r.x + Math.random() * r.w, y: r.y + Math.random() * r.h * 0.7, vx: (Math.random() - 0.5) * 500, vy: -200 - Math.random() * 400, t: 0, life: 1.2, r: 0, vr: (Math.random() - 0.5) * 10, col: pick(["#ffe14d", "#ffffff", "#8fd14f", "#ff9a3c"]), sz: 8 + Math.random() * 10 });
+    toast = { t: 0, text: STANDS[save.stand].name + "!" };
+    layout(); assignSlots();
+  } else { save[k]++; sfx.buy(); }
+  writeSave();
+  return true;
+}
+
+function start() {
+  started = true;
+  checkAway();
+}
+// offline earnings: 40% of the normal rate, at most 1 day away
+const OFFLINE_RATE = 0.4, OFFLINE_MAX = 24 * 3600;
+function checkAway() {
+  const away = Math.min(OFFLINE_MAX, (Date.now() - save.t) / 1000);
+  if (save.earned > 0 && away > 60)
+    welcome = { amount: Math.round(perMin() / 60 * away * OFFLINE_RATE), mins: Math.round(away / 60), btn: { x: W / 2 - 150, y: H / 2 + 70, w: 300, h: 84 } };
+}
+function awayText(m) { const h = Math.floor(m / 60); return h ? h + " jam" + (m % 60 ? " " + (m % 60) + " menit" : "") : m + " menit"; }
+function collectWelcome() {
+  save.money += welcome.amount; save.earned += welcome.amount; moneyPulse = 1; sfx.welcome();
+  welcome = null; writeSave();
+}
+
+addEventListener("visibilitychange", () => { if (AC) { if (document.hidden) AC.suspend(); else AC.resume(); } if (document.hidden) writeSave(); else if (started && !welcome) {
+  checkAway();
+} });
+addEventListener("pagehide", writeSave);
+addEventListener("resize", resize);
+
+// ---------- drawing helpers ----------
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function text(s, x, y, size, fill, align = "center", stroke = "#3b2412", sw = 0) {
+  ctx.font = size + "px " + FONT; ctx.textAlign = align; ctx.textBaseline = "middle";
+  if (sw) { ctx.lineJoin = "round"; ctx.lineWidth = sw; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = fill; ctx.fillText(s, x, y);
+}
+const INK = "#3b2412";
+// art button background (green = can buy, red = not enough money, brown = max), 3-slice so the round ends keep their shape
+function drawBtnArt(kind, x, y, w, h) {
+  const im = IMG["btn_" + kind];
+  if (!ok(im)) { ctx.fillStyle = kind === "green" ? "#7cc62a" : kind === "red" ? "#f2483a" : "#7a4420"; rr(x, y, w, h, h / 2); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); return; }
+  const iw = im.naturalWidth, ih = im.naturalHeight, cap = iw * 0.2, k = h / ih, cw = Math.min(cap * k, w / 2);
+  ctx.drawImage(im, 0, 0, cap, ih, x, y, cw, h);
+  ctx.drawImage(im, cap, 0, iw - cap * 2, ih, x + cw, y, w - cw * 2, h);
+  ctx.drawImage(im, iw - cap, 0, cap, ih, x + w - cw, y, cw, h);
+}
+// text that shrinks to fit maxW
+function fitText(s, x, y, size, maxW, fill, align, stroke, sw) {
+  ctx.font = size + "px " + FONT; const tw = ctx.measureText(s).width;
+  text(s, x, y, tw > maxW ? Math.floor(size * maxW / tw) : size, fill, align, stroke, sw);
+}
+// value + small muted unit, centred together inside a pill
+function pillText(val, unit, cx, cy, maxW, fill) {
+  let a = 26, b = 19;
+  ctx.font = a + "px " + FONT; let w1 = ctx.measureText(val).width;
+  ctx.font = b + "px " + FONT; let w2 = ctx.measureText(unit).width;
+  const gap = 6, tw = w1 + gap + w2, f = tw > maxW ? maxW / tw : 1;
+  a = Math.floor(a * f); b = Math.floor(b * f); w1 *= f; w2 *= f;
+  const x0 = cx - (w1 + gap * f + w2) / 2;
+  text(val, x0, cy, a, fill, "left");
+  text(unit, x0 + w1 + gap * f, cy + 2, b, "#a8784a", "left");
+}
+
+function drawCoin(x, y, r) {
+  if (ok(IMG.coin)) { ctx.drawImage(IMG.coin, x - r * 1.04, y - r * 1.04, r * 2.08, r * 2.08); return; }
+  ctx.fillStyle = "#c98a12"; ctx.beginPath(); ctx.arc(x, y + r * 0.12, r, 0, 7); ctx.fill();
+  ctx.fillStyle = "#ffc928"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.lineWidth = Math.max(2, r * 0.16); ctx.strokeStyle = INK; ctx.stroke();
+  ctx.strokeStyle = "#e09a10"; ctx.lineWidth = r * 0.14; ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, 7); ctx.stroke();
+  ctx.fillStyle = "#fff2a8"; ctx.beginPath(); ctx.ellipse(x - r * 0.35, y - r * 0.38, r * 0.22, r * 0.12, -0.7, 0, 7); ctx.fill();
+}
+
+function drawLemon(x, y, r) {
+  ctx.fillStyle = "#ffd523"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = "#fff4b0"; ctx.beginPath(); ctx.arc(x, y, r * 0.72, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#f3c21a"; ctx.lineWidth = 3;
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7); ctx.stroke(); }
+}
+
+// Buyer picture. dir 1 = facing right (mirror the left-facing art), -1 = facing left.
+function drawBuyer(c) {
+  const walking = c.state !== "wait";
+  const standIm = IMG["buyer_" + c.kind + "_stand"], standing = !walking && !c.cup && ok(standIm);
+  const im = standing ? standIm : IMG["buyer_" + c.kind + "_" + (c.cup ? "after" : "before")];
+  if (!ok(im)) return drawKid(c);
+  // rich (diamond) buyer: all 3 pictures share one scale (walking body = 300 px), so size follows the picture height
+  const h = (c.kind === "rich" ? BUYER_H * im.naturalHeight / 300 : standing ? BUYER_H * 1.02 * (STAND_H[c.kind] || 565) / 565 : BUYER_H) * c.s, w = h * im.naturalWidth / im.naturalHeight;
+  const bob = walking ? Math.abs(Math.sin(c.ph)) * 7 : 0;
+  const tilt = walking ? Math.sin(c.ph) * 0.045 : 0;
+  const breathe = walking ? 1 : 1 + Math.sin(time * 3 + c.ph) * 0.012;
+  ctx.fillStyle = "rgba(60,40,20,.25)"; ctx.beginPath(); ctx.ellipse(c.x, c.y, w * 0.32, 9 * c.s, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(c.x, c.y - bob); ctx.rotate(tilt * c.dir); ctx.scale(c.dir > 0 ? -1 : 1, breathe);
+  ctx.drawImage(im, -w / 2, -h, w, h);
+  ctx.restore();
+  if (c.dia && !c.cup) { // twinkles around the diamond buyer
+    for (let i = 0; i < 3; i++) { const a = time * 2 + i * 2.1 + c.ph, k = 0.5 + 0.5 * Math.sin(time * 7 + i * 2); ctx.fillStyle = "rgba(255,255,255," + k + ")"; const sx = c.x + Math.cos(a) * w * 0.45, sy = c.y - bob - h * 0.55 + Math.sin(a * 1.3) * h * 0.35; ctx.beginPath(); ctx.moveTo(sx, sy - 9); ctx.lineTo(sx + 3, sy); ctx.lineTo(sx, sy + 9); ctx.lineTo(sx - 3, sy); ctx.closePath(); ctx.fill(); }
+  }
+}
+
+// Placeholder customer, drawn in code (used only while a buyer picture is not loaded).
+function drawKid(c) {
+  const s = 1.25 * c.s, walking = c.state !== "wait";
+  const bob = walking ? Math.abs(Math.sin(c.ph)) * 5 : Math.sin(time * 3 + c.ph) * 1.5;
+  const x = c.x, y = c.y - bob;
+  ctx.save(); ctx.translate(x, y); ctx.scale(c.dir * s, s);
+  ctx.lineWidth = 3.2; ctx.strokeStyle = INK; ctx.lineJoin = "round";
+  // shadow
+  ctx.fillStyle = "rgba(60,40,20,.25)"; ctx.beginPath(); ctx.ellipse(0, bob / s, 26, 7, 0, 0, 7); ctx.fill();
+  // legs
+  const sw = walking ? Math.sin(c.ph) * 8 : 0;
+  ctx.fillStyle = "#3d4a6b";
+  rr(-14 + sw * 0.5, -30, 11, 28, 4); ctx.fill(); ctx.stroke();
+  rr(3 - sw * 0.5, -30, 11, 28, 4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#5a3a22"; rr(-17 + sw * 0.5, -6, 15, 8, 3); ctx.fill(); ctx.stroke(); rr(2 - sw * 0.5, -6, 15, 8, 3); ctx.fill(); ctx.stroke();
+  // body
+  ctx.fillStyle = c.shirt; rr(-20, -66, 40, 40, 12); ctx.fill(); ctx.stroke();
+  // arms
+  ctx.fillStyle = c.skin;
+  if (c.cup) {
+    rr(10, -58, 22, 10, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff8d6"; ctx.beginPath(); ctx.moveTo(24, -76); ctx.lineTo(40, -76); ctx.lineTo(37, -50); ctx.lineTo(27, -50); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ffd523"; ctx.fillRect(26, -70, 12, 15);
+    ctx.strokeStyle = "#e8483f"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(34, -76); ctx.lineTo(38, -88); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 3.2;
+  } else if (c.state === "wait") {
+    const up = Math.sin(time * 4 + c.ph) > 0.6 ? -18 : 0;
+    rr(14, -62 + up, 9, 24, 4); ctx.fill(); ctx.stroke();
+  } else { rr(12, -60, 9, 22, 4); ctx.fill(); ctx.stroke(); }
+  rr(-23, -60, 9, 22, 4); ctx.fill(); ctx.stroke();
+  // head
+  ctx.fillStyle = c.skin; ctx.beginPath(); ctx.arc(0, -90, 24, 0, 7); ctx.fill(); ctx.stroke();
+  // hair
+  ctx.fillStyle = c.hair; ctx.beginPath();
+  if (c.style === 0) { ctx.arc(0, -96, 25, Math.PI * 0.95, Math.PI * 2.05); ctx.closePath(); }
+  else if (c.style === 1) { for (const [hx, hy, hr] of [[-16, -100, 11], [-4, -110, 12], [10, -108, 12], [20, -96, 10], [-20, -88, 8]]) { ctx.moveTo(hx + hr, hy); ctx.arc(hx, hy, hr, 0, 7); } }
+  else { ctx.arc(0, -96, 25, Math.PI * 0.9, Math.PI * 2.1); ctx.lineTo(-22, -70); ctx.closePath(); }
+  ctx.fill(); ctx.stroke();
+  // face
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(7, -90, 5, 6.5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(8.5, -89, 3, 0, 7); ctx.fill();
+  ctx.lineWidth = 2.5; ctx.beginPath();
+  if (c.mood > 0) { ctx.arc(9, -80, 6, 0.1, Math.PI - 0.1); } else if (c.mood < 0) { ctx.arc(9, -74, 5, Math.PI + 0.3, -0.3); } else { ctx.moveTo(5, -78); ctx.lineTo(13, -78); }
+  ctx.stroke();
+  ctx.fillStyle = "rgba(240,110,90,.45)"; ctx.beginPath(); ctx.arc(-2, -82, 4, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+function drawBubble(b) {
+  const c = b.c, k = Math.min(1, b.t / 0.15) * (b.t > 1.4 ? Math.max(0, 1 - (b.t - 1.4) / 0.3) : 1);
+  if (k <= 0) return;
+  const x = c.x + b.side * 30, y = c.y - BUYER_H * 1.08 * c.s - 14;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(b.rot); ctx.scale(k, k);
+  ctx.font = "30px " + FONT; const w = ctx.measureText(b.text).width + 34, h = 52;
+  ctx.fillStyle = "#fff"; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+  ctx.beginPath();
+  const n = 18;
+  for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, j = i % 2 ? 1 : 1.12; ctx.lineTo(Math.cos(a) * w / 2 * j, Math.sin(a) * h / 2 * j); }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-b.side * 6, h / 2 - 2); ctx.lineTo(-b.side * 20, h / 2 + 22); ctx.lineTo(-b.side * 18, h / 2 - 4); ctx.fill(); ctx.stroke();
+  text(b.text, 0, 2, 30, INK);
+  ctx.restore();
+}
+
+const HUD = { moneyX: 120, moneyY: 120 };
+// "Super Cepat!" logo (the user's art) under the HUD while fever is on: pops in, bobs, fades out at the end
+function drawFeverLogo() {
+  const im = IMG.super_cepat;
+  if (!fever.on || !ok(im)) return;
+  const el = (fever.len || FEVER.time) - fever.on, pop = el < 0.35 ? 1 + 0.25 * Math.sin(el / 0.35 * Math.PI) * (1 - el / 0.35) : 1;
+  const s = Math.min(1, el / 0.15) * pop, h = 230 * s, w = h * im.naturalWidth / im.naturalHeight;
+  const t = performance.now() / 1000, cy = SAFE_T + 250 + 115 + Math.sin(t * 6) * 6;
+  ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, fever.on / 0.4));
+  ctx.translate(W / 2, cy); ctx.rotate(Math.sin(t * 4) * 0.04);
+  ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+}
+function drawFever() {
+  const x = 8, y = SAFE_T + 6, w = W - 16, h = 28, on = fever.on > 0;
+  const k = on ? fever.on / (fever.len || FEVER.time) : fever.v / FEVER.taps;
+  ctx.save();
+  if (on) { ctx.shadowColor = "#ffd523"; ctx.shadowBlur = 18 + Math.sin(time * 14) * 8; }
+  ctx.fillStyle = "#2b1a0c"; rr(x, y, w, h, h / 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  if (k > 0) {
+    const fw = Math.max(h, (w - 8) * k);
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    if (on) { g.addColorStop(0, "#ff7a1c"); g.addColorStop(0.5, "#ffd523"); g.addColorStop(1, "#fff6a8"); }
+    else { g.addColorStop(0, "#5fbf3a"); g.addColorStop(1, "#ffe14d"); }
+    ctx.save(); rr(x + 4, y + 4, w - 8, h - 8, (h - 8) / 2); ctx.clip();
+    ctx.fillStyle = g; rr(x + 4, y + 4, fw, h - 8, (h - 8) / 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(x + 4, y + 5, fw, 5);
+    if (on) { ctx.fillStyle = "rgba(255,255,255,.4)"; for (let i = 0; i < 8; i++) { const sx = x + ((time * 260 + i * 110) % (w + 60)) - 30; ctx.beginPath(); ctx.moveTo(sx, y + h); ctx.lineTo(sx + 16, y); ctx.lineTo(sx + 30, y); ctx.lineTo(sx + 14, y + h); ctx.fill(); } }
+    ctx.restore();
+  }
+  const label = on ? "SUPER CEPAT! " + fever.on.toFixed(1) + "s" : fever.v > 0 ? "TAP TAP! " + Math.floor(fever.v) + "/" + FEVER.taps : "TAP TERUS UNTUK SUPER CEPAT!";
+  text(label, W / 2, y + h / 2 + 1, on ? 21 + Math.sin(time * 12) * 1.5 : 19, "#fff", "center", INK, 5);
+  if (fever.flash > 0) { ctx.globalAlpha = fever.flash * 0.35; ctx.fillStyle = "#fff6a8"; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
+function drawHud() {
+  if (!ok(IMG.hud)) return;
+  // hud.webp = the wide art panel (2091 x 643 px in its source); positions below are source px
+  const x = 12, y = SAFE_T + 40, w = Math.min(624, L.mute.x - 10 - x);
+  const k = w / 2091, h = 643 * k, X = v => x + v * k, Y = v => y + v * k;
+  ctx.drawImage(IMG.hud, x, y, w, h);
+  // row 1: city logo + name
+  const cc = CITIES.find(c => c.key === save.city), cl = ok(IMG[cc.logo]) ? IMG[cc.logo] : IMG[cc.icon];
+  if (ok(cl)) { const ch = 205 * k, cw = ch * cl.naturalWidth / cl.naturalHeight; ctx.drawImage(cl, X(215) - cw / 2, Y(150) - ch / 2, cw, ch); }
+  fitText(cc.name, X(365), Y(158), 38, X(1960) - X(365), "#fff", "left", INK, 7);
+  // row 2: money logo + money
+  const p = 1 + moneyPulse * 0.18, mi = IMG.money;
+  if (ok(mi)) { const mh = 185 * k * (1 + moneyPulse * 0.12), mw = mh * mi.naturalWidth / mi.naturalHeight; ctx.drawImage(mi, X(210) - mw / 2, Y(350) - mh / 2, mw, mh); }
+  ctx.save(); ctx.translate(X(365), Y(358)); ctx.scale(p, p);
+  fitText(rp(save.money), 0, 0, 50, X(1960) - X(365), moneyPulse > 0.05 ? "#ffcf1f" : "#4fc25a", "left", INK, 8);
+  ctx.restore();
+  HUD.moneyX = X(210); HUD.moneyY = Y(350);
+  // diamonds: second currency (shared by every city), a dark pill hanging under the panel, below the money
+  const dy = y + h + 2, dh = 48, dw = 220, dx = x + 10, di = IMG.diamond, dp = 1 + diaPulse * 0.15;
+  diaPulse = Math.max(0, diaPulse - 0.03);
+  ctx.fillStyle = "#1e120a"; rr(dx, dy + 5, dw, dh, 24); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(dx, dy, dw, dh, 24); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  if (ok(di)) { const ih = 52 * dp, iw = ih * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, dx + 34 - iw / 2, dy + dh / 2 - ih / 2, iw, ih); }
+  fitText(fmt(save.diamonds || 0), dx + 70, dy + dh / 2, 30, dw - 84, "#2f8fd8", "left", INK, 5);
+  HUD.diaX = dx + 34; HUD.diaY = dy + dh / 2;
+  // row 3: two equal pills (value + muted unit, centred)
+  pillText(rp(perMin()), "/menit", X(580), Y(503), X(1000) - X(160), INK);
+  pillText(rp(price()), "/gelas", X(1546), Y(503), X(1000) - X(160), "#d9720f");
+  // settings button (the user's gear art)
+  const m = L.mute, gi = IMG.icon_settings;
+  setPress = Math.max(0, setPress - 0.08);
+  if (ok(gi)) {
+    const sc = 1 - setPress * 0.12, gw = m.w * sc, gh = gw * gi.naturalHeight / gi.naturalWidth;
+    ctx.drawImage(gi, m.x + m.w / 2 - gw / 2, m.y + m.h / 2 - gh / 2, gw, gh);
+  }
+}
+
+// ---------- Dunia: scrollable vertical map of cities ----------
+// Cities from the bottom (first) to the top. Later: each city keeps its own stand/upgrades/money,
+// all cities earn at once and money can be moved between them (save.city = the one being played).
+const CITIES = [
+  { key: "balikpapan", name: "Balikpapan", island: "Kalimantan", logo: "city_balikpapan", icon: "map_balikpapan", open: true },
+  { key: "yogyakarta", name: "Yogyakarta", island: "Jawa", icon: "map_yogyakarta", open: true },
+  { key: "tambang", name: "Tambang", island: "Martapura", mine: true, unlockMoney: 1e6 },
+  { key: "surabaya", name: "Surabaya", island: "Jawa", icon: "map_surabaya", unlockDia: 400 }, { key: "c4", name: "???" }, { key: "c5", name: "???" },
+];
+const cityOpen = c => save.unlocked.includes(c.key);
+// unlock rules: a city can only be bought once the city before it is open; price in money (CITY_CFG.unlock) or diamonds (unlockDia)
+const prevOpen = c => { const i = CITIES.indexOf(c); return i <= 0 || cityOpen(CITIES[i - 1]); };
+const playable = c => !!(c.mine || (c.open && CITY_CFG[c.key]));
+const cityCost = c => c.unlockMoney ? { money: c.unlockMoney } : c.unlockDia ? { dia: c.unlockDia } : CITY_CFG[c.key] && CITY_CFG[c.key].unlock ? { money: CITY_CFG[c.key].unlock } : null;
+const costText = k => k.dia ? fmt(k.dia) + " Diamond" : rp(k.money) + " Bank"; // money prices are paid from the World Bank
+// money per minute of any city from its saved progress (same formula as perMin)
+function perMinFor(key, d) {
+  const cfg = CITY_CFG[key]; if (!cfg) return 0;
+  const pr = BASE_PRICE * cfg.price * cfg.stands[d.stand || 0].mult * (1 + 0.2 * (d.recipe || 0)) * Math.pow(2, d.double || 0);
+  return 60 * pr / Math.max(Math.max(0.6, 3 * Math.pow(0.9, d.speed || 0)), Math.max(0.6, 5 * Math.pow(0.9, d.promo || 0)));
+}
+const BG_RATE = 0.8; // cities you are not in earn 80% of their rate while the game is open
+const CITY_FIELDS = ["money", "earned", "served", "stand", "recipe", "speed", "promo", "double"];
+// switch the city being played: park the current city's progress in save.cities, load the other one
+function switchCity(key) {
+  const park = {};
+  for (const f of CITY_FIELDS) park[f] = save[f];
+  save.cities[save.city] = park;
+  const d = save.cities[key] || {};
+  for (const f of CITY_FIELDS) save[f] = d[f] || 0;
+  delete save.cities[key];
+  save.city = key; CC = CITY_CFG[key]; STANDS = CC.stands; ASP = CC.asp;
+  customers = []; brew = null; coins = []; floats = []; bubbles = []; spawnT = 0;
+  layout(); standPop = 1;
+  toast = { t: 0, text: CITIES.find(c => c.key === key).name + "!" };
+  writeSave();
+}
+let world = null;
+const NODE_GAP = 300;
+function openWorld() { sfx.map(); world = { t: 0, scroll: 0, drag: null, v: 0, msg: null }; }
+function worldBox() { const x = 24, y = SAFE_T + 70, w = W - 48, h = L.barY - 16 - y; return { x, y, w, h, map: { x: x + 14, y: y + 124, w: w - 28, h: h - 138 } }; }
+function mapH() { return 260 + (CITIES.length - 1) * NODE_GAP + 200; }
+function nodePos(i, m, scroll) { // i = 0 at the bottom
+  const xs = [0.32, 0.68, 0.30, 0.70, 0.36];
+  return { x: m.x + m.w * xs[i % xs.length], y: m.y + m.h + scroll - 230 - i * NODE_GAP };
+}
+function maxScroll(m) { return Math.max(0, mapH() - m.h); }
+function worldDown(x, y) {
+  const b = worldBox();
+  if (hit(world.close || { x: -1, y: -1, w: 0, h: 0 }, x, y) || !hit(b, x, y)) { sfx.pop(); world = null; return; }
+  if (hit(b.map, x, y)) world.drag = { x, y, s0: world.scroll, moved: 0, lastY: y, t: performance.now() };
+}
+cv.addEventListener("pointermove", e => {
+  if (!world || !world.drag) return;
+  const y = e.clientY / SC, d = world.drag, m = worldBox().map;
+  d.moved = Math.max(d.moved, Math.abs(y - d.y));
+  const now = performance.now(); world.v = (y - d.lastY) / Math.max(1, now - d.t) * 1000; d.lastY = y; d.t = now;
+  world.scroll = Math.max(0, Math.min(maxScroll(m), d.s0 + (y - d.y)));
+});
+cv.addEventListener("pointerup", e => {
+  if (!world || !world.drag) return;
+  const d = world.drag; world.drag = null;
+  if (d.moved > 12) return;
+  world.v = 0;
+  const m = worldBox().map, x = e.clientX / SC, y = e.clientY / SC;
+  const sc = world.scroll;
+  CITIES.forEach((c, i) => {
+    const p = nodePos(i, m, sc);
+    if (world && Math.hypot(x - p.x, y - p.y) < 90) {
+      if (c.key === save.city) { sfx.pop(); world.msg = { t: 0, text: "Kamu sedang di " + c.name + "!" }; }
+      else if (cityOpen(c)) { sfx.travel(); world = null; if (c.mine) openMine(); else switchCity(c.key); }
+      else if (c.name !== "???" && !prevOpen(c)) { sfx.no(); world.msg = { t: 0, text: "Buka " + CITIES[CITIES.indexOf(c) - 1].name + " dulu!" }; }
+      else if (!playable(c) && cityCost(c)) { sfx.no(); world.msg = { t: 0, text: c.name + " segera hadir! (Buka: " + costText(cityCost(c)) + ")" }; }
+      else if (playable(c) && cityCost(c)) {
+        const k = cityCost(c), have = k.dia ? (save.diamonds || 0) >= k.dia : save.bank >= k.money;
+        if (!have) { sfx.no(); world.msg = { t: 0, text: "Butuh " + costText(k) + " untuk buka!" }; }
+        else if (world.ask === c.key) { // second tap: buy it
+          if (k.dia) { save.diamonds -= k.dia; diaPulse = 1; } else save.bank -= k.money;
+          save.unlocked.push(c.key); sfx.unlock(); world = null; if (c.mine) { save.mine.at = Date.now(); openMine(); writeSave(); } else switchCity(c.key);
+          toast = { t: 0, text: c.name + " terbuka!" };
+        } else { sfx.pop(); world.ask = c.key; world.msg = { t: 0, text: "Ketuk lagi untuk buka (" + costText(k) + ")" }; }
+      }
+      else { sfx.no(); world.msg = { t: 0, text: c.name === "???" ? "Kota rahasia, segera hadir!" : c.name + " segera hadir!" }; }
+    }
+  });
+});
+cv.addEventListener("wheel", e => { if (!world) return; const m = worldBox().map; world.scroll = Math.max(0, Math.min(maxScroll(m), world.scroll - e.deltaY)); }, { passive: true });
+function island(cx, cy, r, seed) { // wobbly island blob
+  ctx.beginPath();
+  for (let i = 0; i <= 24; i++) {
+    const a = i / 24 * Math.PI * 2, k = 1 + 0.13 * Math.sin(a * 3 + seed) + 0.08 * Math.sin(a * 5 + seed * 2);
+    const px = cx + Math.cos(a) * r * 1.35 * k, py = cy + Math.sin(a) * r * 0.8 * k;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+}
+function drawWorld() {
+  const wd = world; wd.t += 1 / 60;
+  const b = worldBox(), m = b.map;
+  if (!wd.drag && Math.abs(wd.v) > 5) { wd.scroll = Math.max(0, Math.min(maxScroll(m), wd.scroll + wd.v / 60)); wd.v *= 0.93; }
+  const a = Math.min(1, wd.t / 0.18);
+  ctx.save();
+  wd.close = panelFrame(b.x, b.y, b.w, b.h, IMG.icon_world, "Dunia", a);
+  { // World Bank balance beside the title
+    ctx.font = "50px " + FONT; const px = b.x + 186 + ctx.measureText("Dunia").width + 22, pr = b.x + b.w - 34, pw = pr - px, py = b.y + 36, ph = 54, bi = IMG.icon_bank;
+    ctx.fillStyle = "#1e120a"; rr(px, py + 5, pw, ph, 27); ctx.fill();
+    ctx.fillStyle = "#fff7d6"; rr(px, py, pw, ph, 27); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    let tx = px + 18;
+    if (ok(bi)) { const ih = 56, iw = ih * bi.naturalWidth / bi.naturalHeight; ctx.drawImage(bi, px + 4, py + ph / 2 - ih / 2 - 2, iw, ih); tx = px + 10 + iw; }
+    fitText(rp(save.bank), tx, py + ph / 2 + 1, 28, pr - 14 - tx, "#2e9a49", "left");
+  }
+  // map
+  ctx.save(); rr(m.x, m.y, m.w, m.h, 22); ctx.clip();
+  const sea = ctx.createLinearGradient(0, m.y, 0, m.y + m.h); sea.addColorStop(0, "#3aa8e8"); sea.addColorStop(1, "#7fd3f5");
+  ctx.fillStyle = sea; ctx.fillRect(m.x, m.y, m.w, m.h);
+  // waves
+  ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+  for (let k = 0; k < 40; k++) {
+    const wx = m.x + ((k * 137) % m.w), wy = m.y + m.h + wd.scroll - ((k * 211) % mapH()) + Math.sin(time * 1.5 + k) * 3;
+    if (wy < m.y - 10 || wy > m.y + m.h + 10) continue;
+    ctx.beginPath(); ctx.arc(wx, wy, 9, Math.PI * 1.1, Math.PI * 1.9); ctx.arc(wx + 17, wy, 9, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  }
+  // path between cities
+  ctx.setLineDash([4, 18]); ctx.lineWidth = 9; ctx.strokeStyle = "#fff7d6";
+  ctx.beginPath();
+  CITIES.forEach((c, i) => {
+    const p = nodePos(i, m, wd.scroll);
+    if (!i) ctx.moveTo(p.x, p.y); else { const q = nodePos(i - 1, m, wd.scroll); ctx.bezierCurveTo(q.x, q.y - NODE_GAP * 0.5, p.x, p.y + NODE_GAP * 0.5, p.x, p.y); }
+  });
+  ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = "butt";
+  // islands + city pins
+  CITIES.forEach((c, i) => {
+    const p = nodePos(i, m, wd.scroll);
+    if (p.y < m.y - 200 || p.y > m.y + m.h + 200) return;
+    const known = c.name !== "???", cur = c.key === save.city;
+    ctx.fillStyle = "#f6dc9a"; island(p.x, p.y + 30, 112, i * 1.7); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = known ? "#8fd14f" : "#a9b48f"; island(p.x, p.y + 26, 92, i * 1.7); ctx.fill();
+    // medallion
+    const bob = cur ? Math.sin(time * 3) * 4 : 0, r = 66;
+    ctx.fillStyle = "rgba(40,25,10,.3)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + 50, 62, 16, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = cur ? "#ffd523" : cityOpen(c) ? "#fff7d6" : "#d8cfbd"; ctx.beginPath(); ctx.arc(p.x, p.y - 20 + bob, r, 0, 7); ctx.fill();
+    ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+    const lg = IMG[c.icon] || IMG[c.logo];
+    const art = ok(lg) || c.mine;
+    if (c.mine && !ok(lg)) drawMineIcon(p.x, p.y - 22 + bob, r * 0.95);
+    if (ok(lg)) { const f = Math.min(r * 1.75 / lg.naturalWidth, r * 2.05 / lg.naturalHeight), lw = lg.naturalWidth * f, lh = lg.naturalHeight * f; ctx.drawImage(lg, p.x - lw / 2, p.y - 26 + bob - lh / 2, lw, lh); }
+    if (known && !cityOpen(c) && art) { // locked city with art: small padlock badge
+      const lx = p.x + 50, ly = p.y + 18 + bob;
+      ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(lx, ly - 7, 11, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = "#ffd523"; rr(lx - 17, ly - 7, 34, 27, 6); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(lx, ly + 5, 4, 0, 7); ctx.fill();
+    } else if (art) {}
+    else if (known) { // locked city: padlock
+      const lx = p.x, ly = p.y - 18 + bob;
+      ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(lx, ly - 10, 17, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = "#ffd523"; rr(lx - 27, ly - 10, 54, 42, 9); ctx.fill(); ctx.lineWidth = 5; ctx.stroke();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(lx, ly + 8, 6, 0, 7); ctx.fill();
+    } else text("?", p.x, p.y - 18 + bob, 70, "#a08f72", "center", INK, 0);
+    // opened city: its current money on a pill at the top of the medallion, on the island's outer side
+    if (cityOpen(c)) {
+      const mv = cur ? save.money : (save.cities[c.key] || {}).money || 0, label = c.mine ? fmt(save.mine.stock) + " / " + fmt(mineCap()) : rp(mv);
+      ctx.font = "22px " + FONT; const pw = ctx.measureText(label).width + 56, right = p.x > m.x + m.w / 2, px = right ? Math.min(m.x + m.w - 6 - pw, p.x + 52 - pw / 2) : Math.max(m.x + 6, p.x - 52 - pw / 2), py = p.y - 104 + bob;
+      ctx.fillStyle = "#1e120a"; rr(px, py + 4, pw, 38, 19); ctx.fill();
+      ctx.fillStyle = "#fff7d6"; rr(px, py, pw, 38, 19); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+      const pim = c.mine ? IMG.diamond : IMG.money;
+      if (ok(pim)) { const mh = 30, mw = mh * pim.naturalWidth / pim.naturalHeight; ctx.drawImage(pim, px + 22 - mw / 2, py + 19 - mh / 2, mw, mh); }
+      text(label, px + 40 + (pw - 56) / 2, py + 20, 22, c.mine ? "#2f8fd8" : "#2e9a49", "center", INK, 0);
+    }
+    // name plate
+    ctx.font = "30px " + FONT; const nw = Math.max(170, ctx.measureText(c.name).width + 50);
+    ctx.fillStyle = "#1e120a"; rr(p.x - nw / 2, p.y + 52, nw, 50, 25); ctx.fill();
+    ctx.fillStyle = cur ? "#3ab36c" : "#8a5a2e"; rr(p.x - nw / 2, p.y + 47, nw, 50, 25); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    text(c.name, p.x, p.y + 72, 30, "#fff", "center", INK, 6);
+    const un = cityCost(c);
+    const tag = cur ? "Sedang main" : cityOpen(c) ? (c.mine ? "Ketuk untuk masuk" : "Ketuk untuk main") : !known ? "Rahasia" : !prevOpen(c) ? "Terkunci" : un ? (playable(c) ? "" : "Segera · ") + "Buka: " + costText(un) : "Segera hadir";
+    ctx.font = "20px " + FONT; const tw = ctx.measureText(tag).width + 28;
+    ctx.fillStyle = cur ? "#ffd523" : "#fff7d6"; rr(p.x - tw / 2, p.y + 104, tw, 32, 16); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+    text(tag, p.x, p.y + 121, 20, cur ? INK : "#7d6a52");
+    if (c.island && known) text(c.island, p.x + (p.x < m.x + m.w / 2 ? 150 : -150), p.y - 20, 22, "rgba(255,255,255,.85)", "center", "rgba(30,60,90,.6)", 5);
+  });
+  // edge fades so it reads as scrollable
+  const ft = ctx.createLinearGradient(0, m.y, 0, m.y + 40); ft.addColorStop(0, "rgba(255,247,214,.9)"); ft.addColorStop(1, "rgba(255,247,214,0)");
+  ctx.fillStyle = ft; ctx.fillRect(m.x, m.y, m.w, 40);
+  ctx.restore();
+  ctx.lineWidth = 5; ctx.strokeStyle = INK; rr(m.x, m.y, m.w, m.h, 22); ctx.stroke();
+  // scroll hint arrow at the top while more map is above
+  if (wd.scroll < maxScroll(m) - 20) { const ay = m.y + 26 + Math.sin(time * 4) * 4; ctx.fillStyle = "#fff"; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(m.x + m.w / 2 - 22, ay + 12); ctx.lineTo(m.x + m.w / 2, ay - 10); ctx.lineTo(m.x + m.w / 2 + 22, ay + 12); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  // message
+  if (wd.msg) {
+    wd.msg.t += 1 / 60; const ma = Math.min(1, wd.msg.t / 0.12, (2 - wd.msg.t) / 0.3);
+    if (ma <= 0) wd.msg = null;
+    else { ctx.globalAlpha = ma; ctx.font = "28px " + FONT; const mw = ctx.measureText(wd.msg.text).width + 50; ctx.fillStyle = "#3b2412"; rr(W / 2 - mw / 2, m.y + m.h - 80, mw, 56, 28); ctx.fill(); text(wd.msg.text, W / 2, m.y + m.h - 52, 28, "#fff"); ctx.globalAlpha = 1; }
+  }
+  ctx.restore();
+}
+
+// ---------- Settings panel ----------
+let setPanel = null, setPress = 0;
+// ---------- rewarded ad bonus: every 3 min of play an offer appears (6 min of earnings) ----------
+const AD = { every: 50, mins: 10, playT: +save.adT || 0, offer: false, last: 0 };
+if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; }
+if (!save.adKind || save.adKindV !== 3) { save.adKindV = 3; save.adKind = null; } // old saves: re-roll the waiting offer
+let adPanel = null, diaPulse = 0;
+const adReward = () => Math.round(perMin() * AD.mins);
+// each offer is one random reward (kept in the save so a reload shows the same one); timed boosts run 60 s
+const AD_KINDS = [
+  { k: "money", name: "Uang Instan",   desc: "Tonton iklan singkat dan dapat" },
+  { k: "tap",   name: "Ketukan x3",    desc: "Setiap ketukan dihitung 3x", badge: "x3", col: "#2f8fd8", secs: 60, img: "boost_tap" },
+  { k: "sell",  name: "Harga x2",      desc: "Harga jual per gelas x2",    badge: "x2", col: "#3ab36c", secs: 60, img: "icon_double" },
+  { k: "rush",  name: "Pembeli Ramai", desc: "Pembeli datang 2x lebih cepat", badge: "x2", col: "#f29b26", secs: 60 },
+  { k: "dia",   name: "Diamond x5",    desc: "Dapat diamond gratis", badge: "5", col: "#2f8fd8", img: "diamond_x5", dia: 5 },
+];
+const adKind = () => AD_KINDS.find(a => a.k === save.adKind) || AD_KINDS[0];
+function rollAdKind() { save.adKind = pick(AD_KINDS).k; writeSave(); }
+if (!save.adKind) rollAdKind();
+if (!save.boost) save.boost = {};
+const boostOn = k => (save.boost[k] || 0) > 0;
+const tapMult = () => boostOn("tap") ? 3 : 1;
+function updateBoosts(dt) { for (const k in save.boost) { save.boost[k] -= dt; if (save.boost[k] <= 0) delete save.boost[k]; } }
+function drawDiaFly() { // a paid diamond arcs into the HUD diamond pill
+  const di = IMG.diamond;
+  diaFly = diaFly.filter(f => {
+    f.t += 1 / 60; const k = Math.max(0, Math.min(1, f.t / 0.8)), e = k * k * (3 - 2 * k);
+    const tx = HUD.diaX || 60, ty = HUD.diaY || 300, x = f.x + (tx - f.x) * e, y = f.y + (ty - f.y) * e - Math.sin(k * Math.PI) * 160;
+    if (ok(di)) { const dh = 64 - 20 * k, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, x - dw / 2, y - dh / 2, dw, dh); }
+    if (k >= 1) { save.diamonds = (save.diamonds || 0) + (f.v ?? 1); diaPulse = 1; sfx.coin(); writeSave(); return false; }
+    return true;
+  });
+}
+function drawBoosts() {
+  let i = 0;
+  for (const a of AD_KINDS) {
+    const left = save.boost[a.k]; if (!(left > 0)) continue;
+    const w = 210, h = 46, x = W - w - 12, y = SAFE_T + 362 + i * 54; i++;
+    const blink = left < 5 ? 0.5 + 0.5 * Math.abs(Math.sin(time * 8)) : 1;
+    ctx.save(); ctx.globalAlpha = blink;
+    ctx.fillStyle = "rgba(40,26,12,.78)"; rr(x, y, w, h, 23); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = a.col; ctx.stroke();
+    const bi = a.img && IMG[a.img];
+    if (ok(bi)) { const bh = 40, bw = bh * bi.naturalWidth / bi.naturalHeight; ctx.drawImage(bi, x + 23 - bw / 2, y + 23 - bh / 2, bw, bh); }
+    else { ctx.fillStyle = a.col; ctx.beginPath(); ctx.arc(x + 23, y + 23, 19, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.stroke();
+    text(a.badge, x + 23, y + 22, 20, "#fff", "center", INK, 4); }
+    fitText(a.name, x + 48, y + 22, 20, 112, "#fff", "left", INK, 4);
+    text(Math.ceil(left) + "s", x + w - 14, y + 22, 20, "#ffe14d", "right", INK, 4);
+    ctx.restore();
+  }
+}
+function adIconBox() { return { x: W - 116, y: SAFE_T + 246, w: 104, h: 104 }; }
+function updateAd(dt) {
+  if (adPanel && adPanel.play != null) {
+    adPanel.play -= dt;
+    if (adPanel.play <= 0) giveAd();
+    return;
+  }
+  // count real time (not the capped frame dt, so slow phones are not slower), skip gaps over 1 s (app in background)
+  const now = performance.now(), real = AD.last ? Math.min(1, (now - AD.last) / 1000) : 0; AD.last = now;
+  if (!AD.offer && !adPanel) { AD.playT += real; save.adT = AD.playT; if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; save.adT = AD.every; rollAdKind(); sfx.bonus(); } }
+}
+function showRewardedAd(done) { // real ad SDK hook later; web: short placeholder screen
+  if (window.nativeShowRewardedAd) { window.nativeShowRewardedAd().then(ok => ok ? giveAd() : closeAd()); adPanel.play = 9999; return; }
+  adPanel.play = 3;
+}
+function giveAd() {
+  const a = adKind();
+  adPanel = null; AD.offer = false; AD.playT = 0; save.adT = 0;
+  if (a.k === "money") { earn(adReward(), W / 2, H / 2); sfx.welcome(); moneyPulse = 1; }
+  else if (a.dia) { save.diamonds = (save.diamonds || 0) + a.dia; diaPulse = 1; sfx.unlock(); toast = { t: 0, text: "+" + a.dia + " Diamond!" }; }
+  else { save.boost[a.k] = (save.boost[a.k] || 0) + a.secs; sfx.unlock(); toast = { t: 0, text: a.name + " " + a.secs + " detik!" }; }
+  writeSave();
+}
+function closeAd() { adPanel = null; AD.offer = false; AD.playT = 0; save.adT = 0; writeSave(); }
+function adTap(x, y) {
+  const p = adPanel;
+  if (p.play != null) return;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); closeAd(); return; }
+  if (hit(p.btn, x, y)) { sfx.pop(); if (save.noAds) giveAd(); else showRewardedAd(); }
+}
+function drawAdIcon() {
+  if (!AD.offer || adPanel) return;
+  const b = adIconBox(), im = IMG.icon_ad, bob = Math.sin(time * 4) * 5, pul = 1 + Math.sin(time * 6) * 0.05;
+  ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2 + bob); ctx.scale(pul, pul);
+  ctx.fillStyle = "rgba(255,230,90," + (0.35 + Math.sin(time * 6) * 0.15) + ")"; ctx.beginPath(); ctx.arc(0, 0, 60, 0, 7); ctx.fill();
+  if (ok(im)) { const f = Math.min(100 / im.naturalWidth, 100 / im.naturalHeight); ctx.drawImage(im, -im.naturalWidth * f / 2, -im.naturalHeight * f / 2 - 6, im.naturalWidth * f, im.naturalHeight * f); }
+  ctx.fillStyle = "#e8483f"; rr(-50, 34, 100, 30, 15); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  text("BONUS", 0, 50, 20, "#fff", "center", INK, 4);
+  ctx.restore();
+}
+function drawAdPanel() {
+  const p = adPanel; p.t += 1 / 60;
+  if (p.play != null) { // placeholder ad screen
+    ctx.fillStyle = "rgba(10,8,6,.92)"; ctx.fillRect(0, 0, W, H);
+    text("IKLAN", W / 2, H / 2 - 40, 60, "#fff", "center", INK, 8);
+    text(p.play > 100 ? "Memuat..." : Math.ceil(p.play) + "", W / 2, H / 2 + 40, 44, "#ffe14d", "center", INK, 7);
+    return;
+  }
+  const a = Math.min(1, p.t / 0.18), w = 600, h = 470, x = W / 2 - w / 2, y = H / 2 - h / 2 - 60;
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.icon_ad, "Bonus!", a);
+  const ak = adKind();
+  fitText(ak.desc, W / 2, y + 160, 26, w - 80, "#7d6a52", "center");
+  ctx.fillStyle = "#f3e6bd"; rr(x + 40, y + 196, w - 80, 110, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+  if (ak.k === "money") {
+    const im = IMG.money;
+    if (ok(im)) { const ih = 80, iw = ih * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, x + 64, y + 211, iw, ih); }
+    fitText(rp(adReward()), W / 2 + 40, y + 252, 50, w - 260, "#3ab36c", "center", INK, 8);
+  } else {
+    const pul = 1 + Math.sin(time * 5) * 0.06;
+    ctx.save(); ctx.translate(x + 104, y + 251); ctx.scale(pul, pul);
+    const bi = ak.img && IMG[ak.img];
+    if (ok(bi)) { const bh = 110, bw = bh * bi.naturalWidth / bi.naturalHeight; ctx.drawImage(bi, -bw / 2, -bh / 2, bw, bh); ctx.restore(); }
+    else {
+    ctx.fillStyle = ak.col; ctx.beginPath(); ctx.arc(0, 0, 42, 0, 7); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+    text(ak.badge, 0, -2, 40, "#fff", "center", INK, 6); ctx.restore(); }
+    fitText(ak.name, W / 2 + 40, y + 236, 42, w - 260, ak.col, "center", INK, 7);
+    text(ak.secs ? ak.secs + " detik" : "+" + ak.dia + " diamond", W / 2 + 40, y + 280, 24, "#7d6a52", "center");
+  }
+  const b = { x: W / 2 - 150, y: y + 368, w: 300, h: 84 }; p.btn = b;
+  const bob = Math.sin(time * 5) * 2;
+  drawBtnArt("green", b.x, b.y + bob, b.w, b.h);
+  text(save.noAds ? "AMBIL" : "TONTON", b.x + b.w / 2, b.y + b.h / 2 - 2 + bob, 34, "#fff", "center", INK, 6);
+  ctx.restore();
+}
+// ---------- Gamepass panel: No Ads banner on top, top-up page comes later ----------
+let gpPanel = null;
+const NOADS_PRICE = "Rp 15.000";
+// top-up packs: instant money = mins x current money per minute
+const TOPUP = [
+  { id: "topup_1", name: "Tumpukan Uang", mins: 15,  price: "Rp 5.000" },
+  { id: "topup_2", name: "Brangkas Uang", mins: 25,  price: "Rp 7.000",  tag: "POPULER" },
+  { id: "topup_3", name: "Peti Uang",     mins: 50,  price: "Rp 10.000" },
+  { id: "topup_4", name: "Truck Uang",     mins: 100, price: "Rp 15.000", tag: "TERBAIK" },
+];
+const topupAmount = t => Math.round(perMin() * t.mins);
+const FREE_IAP = true; // TEST ONLY: purchases are free while no store is connected. Set false before release.
+function buyTopup(t) { // store payment not connected yet
+  if (window.nativePurchase) { window.nativePurchase(t.id).then(ok => { if (ok) { earn(topupAmount(t), W / 2, H / 2); sfx.welcome(); writeSave(); } }); return; }
+  if (FREE_IAP) { earn(topupAmount(t), W / 2, H / 2); sfx.welcome(); writeSave(); toast = { t: 0, text: "TES: Top Up gratis!" }; return; }
+  sfx.no(); toast = { t: 0, text: "Pembayaran segera hadir!" };
+}
+function buyNoAds() { // store payment not connected yet; when it is, a successful purchase sets save.noAds = 1
+  if (window.nativePurchase) { window.nativePurchase("no_ads").then(ok => { if (ok) { save.noAds = 1; writeSave(); sfx.big(); toast = { t: 0, text: "Tanpa Iklan aktif!" }; } }); return; }
+  if (FREE_IAP) { save.noAds = 1; writeSave(); sfx.big(); toast = { t: 0, text: "TES: Tanpa Iklan aktif!" }; return; }
+  sfx.no(); toast = { t: 0, text: "Pembayaran segera hadir!" };
+}
+function gpTap(x, y) {
+  const p = gpPanel;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); gpPanel = null; return; }
+  if (save.noAds) return;
+  if (hit(p.banner, x, y)) { p.press = 1; buyNoAds(); return; }
+  for (const tl of p.tiles || []) if (hit(tl.r, x, y)) { tl.t.press = 1; sfx.pop(); buyTopup(tl.t); return; }
+}
+function drawGamepass() {
+  const p = gpPanel; p.t += 1 / 60; p.press = Math.max(0, (p.press || 0) - 0.08);
+  const a = Math.min(1, p.t / 0.18), w = 650, bw = w - 40, bh = bw * 327 / 1000;
+  const tileH = 300, h = 126 + bh + 70 + tileH * 2 + 16 + 20, x = W / 2 - w / 2, y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.icon_gamepass, "Gamepass", a);
+  // No Ads banner stretched across the panel
+  const by = y + 124, bob = Math.sin(time * 3) * 2, sq = 1 - p.press * 0.03;
+  p.banner = { x: x + 20, y: by, w: bw, h: bh };
+  const im = IMG.banner_noads;
+  if (ok(im)) { ctx.save(); ctx.translate(W / 2, by + bh / 2 + bob); ctx.scale(sq, sq); ctx.drawImage(im, -bw / 2, -bh / 2, bw, bh); ctx.restore(); }
+  // price badge on the banner's top-right corner (green "DIMILIKI" once owned)
+  { const lab = save.noAds ? "DIMILIKI" : NOADS_PRICE, sc = save.noAds ? 1 : 1 + Math.sin(time * 5) * 0.05;
+    ctx.save(); ctx.translate(x + w - 100, by + 16 + bob); ctx.rotate(0.1); ctx.scale(sc, sc);
+    ctx.font = "26px " + FONT; const tw = ctx.measureText(lab).width + 34;
+    ctx.fillStyle = "#1e120a"; rr(-tw / 2, -21, tw, 46, 23); ctx.fill();
+    ctx.fillStyle = save.noAds ? "#3ab36c" : "#e8483f"; rr(-tw / 2, -24, tw, 46, 23); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.3)"; rr(-tw / 2 + 8, -20, tw - 16, 10, 5); ctx.fill();
+    text(lab, 0, -1, 26, "#fff", "center", INK, 5);
+    ctx.restore(); }
+  // top-up packs, 2x2 grid
+  const ty = by + bh + 12;
+  text("Top Up", W / 2, ty + 28, 34, INK);
+  const tw = (w - 40 - 16) / 2; p.tiles = [];
+  TOPUP.forEach((t, i) => {
+    t.press = Math.max(0, (t.press || 0) - 0.08);
+    const tx = x + 20 + (i % 2) * (tw + 16), tyy = ty + 58 + Math.floor(i / 2) * (tileH + 16), r = { x: tx, y: tyy, w: tw, h: tileH };
+    p.tiles.push({ t, r });
+    const best = t.tag === "TERBAIK", pop = t.tag === "POPULER";
+    ctx.save(); const sq = 1 - t.press * 0.04; ctx.translate(tx + tw / 2, tyy + tileH / 2); ctx.scale(sq, sq); ctx.translate(-(tx + tw / 2), -(tyy + tileH / 2));
+    ctx.fillStyle = best ? "#ffe9a8" : pop ? "#ffe0d6" : "#f3e6bd"; rr(tx, tyy, tw, tileH, 22); ctx.fill();
+    ctx.lineWidth = best || pop ? 5 : 3; ctx.strokeStyle = best ? "#f0a500" : pop ? "#e8483f" : "#d9c49a"; ctx.stroke();
+    const im = IMG[t.id];
+    if (ok(im)) { const f = Math.min(130 / im.naturalWidth, 130 / im.naturalHeight), iw = im.naturalWidth * f, ih = im.naturalHeight * f, bb = Math.sin(time * 3 + i) * 3; ctx.drawImage(im, tx + tw / 2 - iw / 2, tyy + 18 + bb, iw, ih); }
+    text(t.name, tx + tw / 2, tyy + 164, 26, INK);
+    fitText("+" + rp(topupAmount(t)), tx + tw / 2, tyy + 207, 30, tw - 24, "#3ab36c", "center", INK, 6);
+    drawBtnArt("green", tx + 18, tyy + tileH - 78, tw - 36, 64);
+    fitText(t.price, tx + tw / 2, tyy + tileH - 48, 27, tw - 80, "#fff", "center", INK, 6);
+    if (t.tag) { // corner ribbon
+      ctx.save(); ctx.translate(tx + tw - 18, tyy + 14); ctx.rotate(0.12);
+      ctx.font = "20px " + FONT; const lw = ctx.measureText(t.tag).width + 24;
+      ctx.fillStyle = best ? "#f0a500" : "#e8483f"; rr(-lw + 12, -16, lw, 34, 17); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+      text(t.tag, 12 - lw / 2, 1, 20, "#fff", "center", INK, 4); ctx.restore();
+    }
+    ctx.restore();
+  });
+  ctx.restore();
+}
+// ---------- Transfer Uang via the World Bank ----------
+// SETOR: city -> World Bank, only 0.01% arrives (tax). AMBIL: World Bank -> the city you are in, 100%.
+const DIA_RATE = 500e9; // Tukar: Rp 500M = 1 diamond (from the current city's money)
+const TRANSFER_TAX = 0.0001, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
+let tfPanel = null;
+if (save.bank == null) save.bank = 0;
+const cityIcon = c => ok(IMG[c.logo]) ? IMG[c.logo] : IMG[c.icon];
+function openTransfer() { sfx.pop(); tfPanel = { t: 0, mode: "in", pct: 3, press: 0, shake: 0 }; }
+const tfAmount = p => Math.floor((p.mode === "in" ? save.money : save.bank) * TRANSFER_PCTS[p.pct]);
+const tfGot = (p, amt) => p.mode === "in" ? Math.floor(amt * TRANSFER_TAX) : amt;
+function tfTap(x, y) {
+  const p = tfPanel;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); tfPanel = null; return; }
+  for (const [b, all] of [[p.ex1, false], [p.exMax, true]]) if (b && hit(b, x, y)) {
+    const n = all ? Math.floor(save.money / DIA_RATE) : (save.money >= DIA_RATE ? 1 : 0);
+    if (n <= 0) { sfx.no(); p.exShake = 1; return; }
+    save.money -= n * DIA_RATE; save.diamonds = (save.diamonds || 0) + n; moneyPulse = 1; diaPulse = 1;
+    sfx.unlock(); toast = { t: 0, text: "+" + fmt(n) + " Diamond!" }; writeSave(); return;
+  }
+  for (const m of p.modes || []) if (hit(m.r, x, y)) { if (p.mode !== m.k) { sfx.toggle(); p.mode = m.k; } return; }
+  for (const c of p.chips || []) if (hit(c.r, x, y)) { sfx.toggle(); p.pct = c.i; return; }
+  if (p.send && hit(p.send, x, y)) {
+    const amt = tfAmount(p), got = tfGot(p, amt);
+    if (amt <= 0 || got <= 0) { sfx.no(); p.shake = 1; return; }
+    if (p.mode === "in") { save.money -= amt; save.bank += got; toast = { t: 0, text: "Masuk World Bank +" + rp(got) + "!" }; }
+    else { save.bank -= amt; save.money += got; toast = { t: 0, text: "Diambil +" + rp(got) + "!" }; }
+    moneyPulse = 1; sfx.transfer(); p.press = 1; writeSave();
+  }
+}
+// code-drawn icon until there is art: money bundle with a curved arrow
+function drawTransferIcon(cx, cy, s) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+  const mi = IMG.money;
+  if (ok(mi)) { const h = 80, w = h * mi.naturalWidth / mi.naturalHeight; ctx.drawImage(mi, -w / 2 - 12, -h / 2 + 12, w, h); }
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const [lw, col] of [[22, INK], [12, "#3ab36c"]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.arc(8, 20, 52, Math.PI * 1.15, Math.PI * 1.75); ctx.stroke();
+    const ax = 8 + Math.cos(Math.PI * 1.75) * 52, ay = 20 + Math.sin(Math.PI * 1.75) * 52;
+    ctx.beginPath(); ctx.moveTo(ax - 24, ay - 6); ctx.lineTo(ax + 6, ay + 4); ctx.lineTo(ax + 2, ay + 32); ctx.stroke();
+  }
+  ctx.lineCap = "butt"; ctx.lineJoin = "miter";
+  ctx.restore();
+}
+function drawTransfer() {
+  const p = tfPanel; p.t += 1 / 60; p.press = Math.max(0, p.press - 0.08); p.shake = Math.max(0, p.shake - 0.05);
+  const cur = CITIES.find(c => c.key === save.city), rowH = 104;
+  const a = Math.min(1, p.t / 0.18), w = 640, h = 935, x = W / 2 - w / 2;
+  const y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.icon_bank, "Transfer Uang", a);
+  if (!ok(IMG.icon_bank)) drawTransferIcon(x + 92, y + 62, 0.95);
+  // Tukar: money -> diamonds
+  let ry = y + 126;
+  p.exShake = Math.max(0, (p.exShake || 0) - 0.05);
+  text("Tukar Diamond", x + 28, ry + 16, 26, "#a8784a", "left");
+  {
+    const rx = x + 20, rw = w - 40, ry2 = ry + 34, di = IMG.diamond, can = Math.floor(save.money / DIA_RATE);
+    ctx.fillStyle = "#dff2ff"; rr(rx, ry2, rw, 104, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#8cc8ee"; ctx.stroke();
+    if (ok(di)) { const ih = 74, iw = ih * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, rx + 56 - iw / 2, ry2 + 52 - ih / 2, iw, ih); }
+    fitText("Rp " + fmt(DIA_RATE) + " = 1 Diamond", rx + 112, ry2 + 34, 28, 250, INK, "left");
+    fitText(can > 0 ? "Bisa tukar " + fmt(can) : "Butuh Rp " + fmt(DIA_RATE), rx + 112, ry2 + 74, 24, 250, can > 0 ? "#2f8fd8" : "#a8784a", "left");
+    const sx = Math.sin(p.exShake * 40) * p.exShake * 8;
+    const b1 = { x: rx + rw - 236, y: ry2 + 16, w: 104, h: 72 }, b2 = { x: rx + rw - 120, y: ry2 + 16, w: 104, h: 72 };
+    p.ex1 = b1; p.exMax = b2;
+    for (const [b, t] of [[b1, "x1"], [b2, "MAX"]]) { drawBtnArt(can > 0 ? "green" : "red", b.x + sx, b.y, b.w, b.h); text(t, b.x + b.w / 2 + sx, b.y + b.h / 2 - 2, 28, "#fff", "center", INK, 5); }
+  }
+  ry += 34 + 104 + 18;
+  const row = (ic, name, rx, ry, rw, money, tag, bg, edge) => {
+    ctx.fillStyle = bg; rr(rx, ry, rw, rowH, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = edge; ctx.stroke();
+    if (ok(ic)) { const f = Math.min(80 / ic.naturalWidth, 84 / ic.naturalHeight), iw = ic.naturalWidth * f, ih = ic.naturalHeight * f; ctx.drawImage(ic, rx + 56 - iw / 2, ry + rowH / 2 - ih / 2, iw, ih); }
+    fitText(name, rx + 112, ry + 34, 30, rw - 290, INK, "left");
+    fitText(rp(money), rx + 112, ry + 74, 28, rw - 290, "#2e9a49", "left");
+    if (tag) {
+      ctx.font = "22px " + FONT; const tw = ctx.measureText(tag[0]).width + 28;
+      ctx.fillStyle = tag[1]; rr(rx + rw - tw - 16, ry + rowH / 2 - 20, tw, 40, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+      text(tag[0], rx + rw - tw / 2 - 16, ry + rowH / 2, 22, "#fff", "center", INK, 5);
+    }
+  };
+  const taxTxt = "Sampai " + String(+(TRANSFER_TAX * 100).toFixed(4)).replace(".", ",") + "%";
+  text("Kota kamu", x + 28, ry + 16, 26, "#a8784a", "left");
+  row(cityIcon(cur), cur.name, x + 20, ry + 34, w - 40, save.money, null, "#f3e6bd", "#d9c49a");
+  ry += 34 + rowH + 12;
+  row(IMG.icon_bank, "World Bank", x + 20, ry, w - 40, save.bank, p.mode === "in" ? [taxTxt, "#e8483f"] : ["Sampai 100%", "#3ab36c"], "#e2f0ff", "#8cc8ee");
+  ry += rowH + 18;
+  // mode: SETOR (city -> bank, taxed) / AMBIL (bank -> city, free)
+  p.modes = [];
+  const mw = (w - 40 - 12) / 2;
+  [["in", "SETOR ke Bank"], ["out", "AMBIL dari Bank"]].forEach(([k, t], i) => {
+    const r = { x: x + 20 + i * (mw + 12), y: ry, w: mw, h: 66 }, sel = p.mode === k;
+    p.modes.push({ k, r });
+    ctx.fillStyle = "#1e120a"; rr(r.x, r.y + 5, r.w, r.h, 18); ctx.fill();
+    ctx.fillStyle = sel ? (k === "in" ? "#f29b26" : "#3ab36c") : "#fff7d6"; rr(r.x, r.y, r.w, r.h, 18); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    fitText(t, r.x + r.w / 2, r.y + 34, 28, r.w - 24, sel ? "#fff" : "#a8784a", "center", sel ? INK : null, sel ? 5 : 0);
+  });
+  ry += 84;
+  // how much: chips (share of the city's money when depositing, of the bank when taking)
+  p.chips = [];
+  const cw = (w - 40 - 3 * 12) / 4;
+  TRANSFER_PCTS.forEach((v, i) => {
+    const r = { x: x + 20 + i * (cw + 12), y: ry, w: cw, h: 66 }, sel = p.pct === i;
+    p.chips.push({ i, r });
+    ctx.fillStyle = "#1e120a"; rr(r.x, r.y + 5, r.w, r.h, 18); ctx.fill();
+    ctx.fillStyle = sel ? "#ffd523" : "#fff7d6"; rr(r.x, r.y, r.w, r.h, 18); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    text(v === 1 ? "SEMUA" : Math.round(v * 100) + "%", r.x + r.w / 2, r.y + 34, 28, sel ? INK : "#a8784a");
+  });
+  ry += 90;
+  // summary
+  const amt = tfAmount(p), got = tfGot(p, amt);
+  ctx.fillStyle = "#f3e6bd"; rr(x + 20, ry, w - 40, 92, 20); ctx.fill();
+  text(p.mode === "in" ? "Dari kota" : "Dari bank", x + 44, ry + 28, 24, "#a8784a", "left"); fitText(rp(amt), x + 44, ry + 64, 32, w / 2 - 90, "#e8483f", "left", INK, 0);
+  ctx.fillStyle = "#ffd523"; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath();
+  ctx.moveTo(W / 2 - 22, ry + 38); ctx.lineTo(W / 2, ry + 38); ctx.lineTo(W / 2, ry + 26); ctx.lineTo(W / 2 + 24, ry + 46); ctx.lineTo(W / 2, ry + 66); ctx.lineTo(W / 2, ry + 54); ctx.lineTo(W / 2 - 22, ry + 54); ctx.closePath(); ctx.fill(); ctx.stroke();
+  text("Sampai", x + w - 44, ry + 28, 24, "#a8784a", "right"); fitText(rp(got), x + w - 44, ry + 64, 32, w / 2 - 90, "#2e9a49", "right", INK, 0);
+  ry += 110;
+  // button
+  const can = amt > 0 && got > 0, sq = 1 - p.press * 0.05, sx = Math.sin(p.shake * 40) * p.shake * 8;
+  const b = { x: W / 2 - 160, y: ry, w: 320, h: 84 }; p.send = b;
+  ctx.save(); ctx.translate(W / 2 + sx, ry + 42); ctx.scale(sq, sq); ctx.translate(-W / 2, -(ry + 42));
+  drawBtnArt(can ? "green" : "red", b.x, b.y, b.w, b.h);
+  text(p.mode === "in" ? "SETOR" : "AMBIL", W / 2, ry + 40, 38, "#fff", "center", INK, 8);
+  ctx.restore();
+  ctx.restore();
+}
+function panelFrame(x, y, w, h, icon, title, a) {
+  const pop = 0.85 + 0.15 * (1 - Math.pow(1 - a, 3));
+  ctx.fillStyle = "rgba(20,15,10," + 0.6 * a + ")"; ctx.fillRect(0, 0, W, H);
+  ctx.translate(W / 2, y + h / 2); ctx.scale(pop, pop); ctx.translate(-W / 2, -(y + h / 2));
+  ctx.fillStyle = "#1e120a"; rr(x, y + 8, w, h, 32); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 32); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = "#ffd523"; rr(x + 14, y + 14, w - 28, 96, 22); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+  if (ok(icon)) { const ih = 112, iw = ih * icon.naturalWidth / icon.naturalHeight; ctx.drawImage(icon, x + 30, y + 6, iw, ih); }
+  text(title, x + 186, y + 62, 50, "#fff", "left", INK, 9);
+  const c = { x: x + w - 58, y: y - 18, w: 64, h: 64 };
+  ctx.fillStyle = "#1e120a"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 36, 30, 0, 7); ctx.fill();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 32, 30, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.beginPath();
+  ctx.moveTo(c.x + 21, c.y + 21); ctx.lineTo(c.x + 43, c.y + 43); ctx.moveTo(c.x + 43, c.y + 21); ctx.lineTo(c.x + 21, c.y + 43); ctx.stroke(); ctx.lineCap = "butt";
+  return c;
+}
+function settingsTap(x, y) {
+  const p = setPanel;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); setPanel = null; return; }
+  if (hit(p.sound, x, y)) { save.mute = save.mute ? 0 : 1; writeSave(); sfx.toggle(); musicSync(); }
+  if (hit(p.reset, x, y)) {
+    if (p.ask > 0) { // second tap: wipe progress (keep the sound setting) and restart
+      const mute = save.mute; noSave = true;
+      try { localStorage.setItem(KEY, JSON.stringify({ mute })); } catch (e) {}
+      location.reload();
+    } else { p.ask = 3; sfx.no(); }
+  }
+}
+function drawSettings() {
+  const p = setPanel; p.t += 1 / 60;
+  if (p.ask > 0) p.ask -= 1 / 60;
+  const a = Math.min(1, p.t / 0.18), w = 600, h = 424, x = W / 2 - w / 2, y = H / 2 - h / 2 - 60;
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.icon_settings, "Pengaturan", a);
+  // sound row
+  const rx = x + 20, ry = y + 128, rw = w - 40, rh = 124;
+  ctx.fillStyle = "#f3e6bd"; rr(rx, ry, rw, rh, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+  // speaker icon
+  const sx = rx + 62, sy = ry + 62;
+  ctx.fillStyle = "#fff7d6"; rr(rx + 12, ry + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+  const vi = IMG.icon_volume;
+  if (ok(vi)) {
+    const f = Math.min(84 / vi.naturalWidth, 84 / vi.naturalHeight), vw = vi.naturalWidth * f, vh = vi.naturalHeight * f;
+    ctx.globalAlpha = save.mute ? 0.45 : 1; ctx.drawImage(vi, sx - vw / 2, sy - vh / 2, vw, vh); ctx.globalAlpha = 1;
+    if (save.mute) { ctx.lineCap = "round"; ctx.strokeStyle = INK; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(sx - 30, sy - 30); ctx.lineTo(sx + 30, sy + 30); ctx.stroke(); ctx.strokeStyle = "#e8483f"; ctx.lineWidth = 7; ctx.stroke(); ctx.lineCap = "butt"; }
+  } else {
+  ctx.fillStyle = "#ffd523"; ctx.beginPath(); ctx.moveTo(sx - 26, sy - 12); ctx.lineTo(sx - 12, sy - 12); ctx.lineTo(sx + 6, sy - 28); ctx.lineTo(sx + 6, sy + 28); ctx.lineTo(sx - 12, sy + 12); ctx.lineTo(sx - 26, sy + 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 4.5; ctx.beginPath();
+  if (save.mute) { ctx.strokeStyle = "#e8483f"; ctx.moveTo(sx + 14, sy - 12); ctx.lineTo(sx + 32, sy + 12); ctx.moveTo(sx + 32, sy - 12); ctx.lineTo(sx + 14, sy + 12); }
+  else { ctx.arc(sx + 6, sy, 14, -0.8, 0.8); ctx.moveTo(sx + 6 + 24 * Math.cos(-0.8), sy + 24 * Math.sin(-0.8)); ctx.arc(sx + 6, sy, 24, -0.8, 0.8); }
+  ctx.stroke();
+  }
+  text("Suara", rx + 128, ry + 42, 34, INK, "left");
+  text(save.mute ? "Semua suara mati" : "Musik & suara menyala", rx + 128, ry + 84, 21, "#7d6a52", "left");
+  const b = { x: rx + rw - 196, y: ry + 22, w: 184, h: 80 }; p.sound = b;
+  drawBtnArt(save.mute ? "red" : "green", b.x, b.y, b.w, b.h);
+  text(save.mute ? "MATI" : "NYALA", b.x + b.w / 2, b.y + b.h / 2 - 2, 32, "#fff", "center", INK, 6);
+  // reset progress row (two taps: RESET, then YAKIN? within 3 s)
+  const qy = ry + rh + 20, ask = p.ask > 0;
+  ctx.fillStyle = "#f3e6bd"; rr(rx, qy, rw, rh, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+  ctx.fillStyle = "#fff7d6"; rr(rx + 12, qy + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+  const cx = rx + 62, cy = qy + 62; // circular arrow icon
+  ctx.lineWidth = 9; ctx.strokeStyle = "#e8483f"; ctx.beginPath(); ctx.arc(cx, cy, 26, -0.5, Math.PI * 1.5); ctx.stroke();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.moveTo(cx + 8, cy - 40); ctx.lineTo(cx + 30, cy - 24); ctx.lineTo(cx + 6, cy - 12); ctx.closePath(); ctx.fill();
+  text("Ulang Dari Awal", rx + 128, qy + 42, 30, INK, "left");
+  text(ask ? "Ketuk lagi untuk hapus!" : "Hapus semua progres", rx + 128, qy + 84, 21, ask ? "#e8483f" : "#7d6a52", "left");
+  const rb = { x: rx + rw - 196, y: qy + 22, w: 184, h: 80 }; p.reset = rb;
+  const sh = ask ? Math.sin(p.t * 40) * 3 * Math.min(1, p.ask) : 0;
+  drawBtnArt("red", rb.x + sh, rb.y, rb.w, rb.h);
+  text(ask ? "YAKIN?" : "RESET", rb.x + rb.w / 2 + sh, rb.y + rb.h / 2 - 2, 32, "#fff", "center", INK, 6);
+  ctx.restore();
+}
+
+function drawIcon(k, x, y) {
+  if (k === "double" && !ok(IMG.icon_double)) { // fallback "x2" price tag until the art loads
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.12);
+    ctx.fillStyle = "#3ab36c"; rr(-40, -30, 80, 60, 14); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = "#fff7d6"; ctx.beginPath(); ctx.arc(-28, -18, 5, 0, 7); ctx.fill(); ctx.stroke();
+    text("x2", 4, 2, 40, "#ffe14d", "center", INK, 7);
+    ctx.restore(); return;
+  }
+  const art = IMG["icon_" + k];
+  if (ok(art)) { const f = Math.min(92 / art.naturalWidth, 92 / art.naturalHeight); ctx.drawImage(art, x - art.naturalWidth * f / 2, y - art.naturalHeight * f / 2, art.naturalWidth * f, art.naturalHeight * f); return; }
+  ctx.lineWidth = 3.5; ctx.strokeStyle = INK;
+  if (k === "stand") {
+    const im = IMG.icon_toko;
+    if (ok(im)) { const h = 62, w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, x - w / 2, y - h / 2, w, h); }
+  } else if (k === "recipe") drawLemon(x, y, 22);
+  else if (k === "speed") {
+    ctx.fillStyle = "#ffd523"; ctx.beginPath(); ctx.moveTo(x + 6, y - 28); ctx.lineTo(x - 16, y + 4); ctx.lineTo(x - 1, y + 4); ctx.lineTo(x - 8, y + 28); ctx.lineTo(x + 16, y - 6); ctx.lineTo(x + 1, y - 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else {
+    ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.moveTo(x - 20, y - 8); ctx.lineTo(x + 14, y - 24); ctx.lineTo(x + 14, y + 20); ctx.lineTo(x - 20, y + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff7d6"; rr(x - 26, y - 10, 10, 18, 3); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 20, y - 10); ctx.lineTo(x + 27, y - 14); ctx.moveTo(x + 21, y); ctx.lineTo(x + 29, y); ctx.moveTo(x + 20, y + 10); ctx.lineTo(x + 27, y + 14); ctx.stroke();
+  }
+}
+
+const UP_KEYS = ["stand", "recipe", "speed", "promo", "double"];
+const anyBuyable = () => UP_KEYS.some(k => !isMax(k) && save.money >= upCost(k));
+function drawBar() {
+  ctx.fillStyle = "#3b2412"; ctx.fillRect(0, L.barY, W, L.barH);
+  ctx.fillStyle = "#8fd14f"; ctx.fillRect(0, L.barY, W, 6);
+  for (const b of BTN) {
+    b.press = Math.max(0, b.press - 0.08);
+    const up = b.k === "upgrade" || b.k === "world" || b.k === "gamepass" || b.k === "transfer", dy = b.press * 4;
+    ctx.fillStyle = "#1e120a"; rr(b.x, b.y + 6, b.w, b.h, 18); ctx.fill();
+    ctx.fillStyle = up ? "#ffd523" : "#6b4a2c"; rr(b.x, b.y + dy, b.w, b.h, 18); ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    if (up) {
+      ctx.fillStyle = "rgba(255,255,255,.3)"; rr(b.x + 6, b.y + dy + 6, b.w - 12, 14, 7); ctx.fill();
+      const im = b.k === "world" ? IMG.icon_world : b.k === "gamepass" ? IMG.icon_gamepass : b.k === "transfer" ? IMG.icon_bank : IMG.icon_toko;
+      if (b.k === "transfer" && !ok(im)) drawTransferIcon(b.x + b.w / 2, b.y + dy + 48, 0.62);
+      else if (ok(im)) { const h = 70, w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, b.x + b.w / 2 - w / 2, b.y + dy + 12, w, h); }
+      text(b.k === "world" ? "Dunia" : b.k === "gamepass" ? "Gamepass" : b.k === "transfer" ? "Transfer" : "Upgrade", b.x + b.w / 2, b.y + dy + 102, 24, "#fff", "center", INK, 6);
+      if (b.k === "upgrade" && anyBuyable()) { // "!" badge when something can be bought
+        const bx = b.x + b.w - 10, by = b.y + dy + 8, sc = 1 + 0.12 * Math.sin(time * 6);
+        ctx.save(); ctx.translate(bx, by); ctx.scale(sc, sc);
+        ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.lineWidth = 3.5; ctx.stroke();
+        text("!", 0, 1, 24, "#fff"); ctx.restore();
+      }
+    } else {
+      text("?", b.x + b.w / 2, b.y + dy + 56, 48, "#a8845e");
+      text("Segera", b.x + b.w / 2, b.y + dy + 102, 22, "#c9a77e");
+    }
+  }
+}
+
+function drawStandAndSeller() {
+  const r = standRect(), st = STANDS[save.stand], im = standImg(save.stand);
+  const pop = 1 + Math.sin(standPop * Math.PI) * 0.08 * standPop;
+  const sh = shake > 0 ? Math.sin(time * 70) * shake * 3 : 0;
+  ctx.save();
+  ctx.translate(L.cx + sh, L.ground); ctx.scale(pop, 2 - pop); ctx.translate(-L.cx, -L.ground);
+  ctx.fillStyle = "rgba(60,40,20,.28)"; ctx.beginPath(); ctx.ellipse(L.cx, L.ground - 4, r.w * 0.46, 16, 0, 0, 7); ctx.fill();
+  if (ok(im)) ctx.drawImage(im, r.x, r.y, r.w, r.h);
+  // seller stands in the opening, clipped at the counter top
+  const sim = sellerMake > 0 ? IMG.seller_make : IMG.seller_idle;
+  if (ok(sim)) {
+    const aw = r.y + r.h * st.aw, ct = r.y + r.h * st.ct;
+    const sh2 = PERSON, top = ct - sh2 * 0.45, sw2 = sh2 * sim.naturalWidth / sim.naturalHeight;
+    const sx = r.x + r.w * st.sx, breathe = sellerMake > 0 ? Math.sin(time * 18) * 1.5 : Math.sin(time * 2.2) * 1.2;
+    ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, ct - r.y + 2); ctx.clip();
+    ctx.drawImage(sim, sx - sw2 / 2, top + breathe, sw2, sh2);
+    ctx.restore();
+    // brew progress: cup filling above the seller
+    if (brew) {
+      const p = Math.min(1, brew.t / brewTime()), cx = sx + sw2 * 0.55, cy = top - 6;
+      ctx.lineWidth = 4; ctx.strokeStyle = INK;
+      ctx.fillStyle = "#fffdf0"; ctx.beginPath(); ctx.moveTo(cx - 22, cy - 26); ctx.lineTo(cx + 22, cy - 26); ctx.lineTo(cx + 16, cy + 26); ctx.lineTo(cx - 16, cy + 26); ctx.closePath(); ctx.fill();
+      ctx.save(); ctx.clip(); ctx.fillStyle = "#ffd523"; ctx.fillRect(cx - 30, cy + 26 - 52 * p, 60, 52 * p); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(cx - 22, cy - 26); ctx.lineTo(cx + 22, cy - 26); ctx.lineTo(cx + 16, cy + 26); ctx.lineTo(cx - 16, cy + 26); ctx.closePath(); ctx.stroke();
+    }
+    L.sellerX = sx; L.sellerTop = top;
+  }
+  ctx.restore();
+}
+
+function drawHint() {
+  if (save.hint || !brew) return;
+  const x = L.sellerX || L.cx, y = (L.sellerTop || L.ground - 300) + 40 + Math.sin(time * 8) * 8;
+  text("KETUK!", x - 110, y - 40, 34, "#fff", "center", INK, 8);
+  ctx.save(); ctx.translate(x - 110, y + 10); ctx.rotate(-0.3);
+  ctx.fillStyle = "#fff7d6"; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+  rr(-12, -30, 24, 46, 12); ctx.fill(); ctx.stroke(); rr(-24, 6, 48, 40, 14); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0);
+  ctx.fillStyle = "#2f8fd8"; ctx.fillRect(0, 0, W, H);
+  if (ok(IMG[CC.bg])) ctx.drawImage(IMG[CC.bg], L.bgX, L.bgY, L.bgW, L.bgH);
+
+  if (!started) return drawTitle();
+  if (mine) {
+    drawMine(); drawDiaFly();
+    if (mine && mine.pop) drawMinePop();
+    drawToast();
+    if (welcome) drawWelcome();
+    return;
+  }
+
+  drawStandAndSeller();
+  const people = customers.slice().sort((a, b) => a.y - b.y);
+  for (const c of people) drawBuyer(c);
+  for (const b of bubbles) drawBubble(b);
+  drawHint();
+  for (const s of stars) {
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.r); ctx.globalAlpha = Math.max(0, 1 - s.t / s.life);
+    ctx.fillStyle = s.col;
+    if (s.drop) { ctx.beginPath(); ctx.arc(0, 0, s.sz / 2, 0, 7); ctx.fill(); }
+    else { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, rr2 = i % 2 ? s.sz * 0.45 : s.sz; ctx.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  for (const f of floats) {
+    ctx.globalAlpha = Math.max(0, 1 - f.t / 1.3);
+    text(f.text, f.x, f.y - f.t * 70, 30, "#ffe14d", "center", INK, 7);
+    ctx.globalAlpha = 1;
+  }
+  for (const k of coins) drawCoin(k.x, k.y, 14);
+  drawHud();
+  drawFever();
+  drawAdIcon();
+  drawBoosts();
+  drawDiaFly();
+  drawFeverLogo();
+  drawBar();
+  if (shop) drawShop();
+  if (setPanel) drawSettings();
+  if (world) drawWorld();
+  if (gpPanel) drawGamepass();
+  if (tfPanel) drawTransfer();
+  if (adPanel) drawAdPanel();
+  drawToast();
+  if (welcome) drawWelcome();
+}
+function drawToast() {
+  if (!toast) return;
+  const a = Math.min(1, toast.t / 0.15, (1.8 - toast.t) / 0.3), y = mine ? H / 2 : L.ground - 440;
+  ctx.globalAlpha = Math.max(0, a); text(toast.text, W / 2, y, 46, "#fff", "center", INK, 10); ctx.globalAlpha = 1;
+}
+
+// ---------- Upgrade panel (stand, recipe, speed, promo) ----------
+let shop = null;
+const UP_INFO = {
+  stand: { name: "Toko", desc: () => isMax("stand") ? "Toko terbaik!" : "Jadi " + STANDS[save.stand + 1].name + " (harga x1,5)" },
+  recipe: { name: "Resep", desc: () => "Harga per gelas +20%" },
+  speed: { name: "Kecepatan", desc: () => "Bikin lemonade 10% lebih cepat" },
+  promo: { name: "Promosi", desc: () => "Pembeli datang 10% lebih sering" },
+  double: { name: "x2 Harga Jual", desc: () => "Harga per gelas x2" },
+};
+function openShop() { sfx.pop(); shop = { t: 0, rows: [], shake: {} }; }
+function shopTap(x, y) {
+  const s = shop;
+  if (hit(s.close, x, y) || !hit(s.box, x, y)) { sfx.pop(); shop = null; return; }
+  for (const r of s.rows) if (hit(r.btn, x, y)) {
+    if (isMax(r.k)) return;
+    if (buy(r.k)) { r.flash = 1; if (r.k === "stand") shop = null; }
+    else s.shake[r.k] = 0.4;
+    return;
+  }
+}
+function drawShop() {
+  const s = shop; s.t += 1 / 60;
+  for (const k in s.shake) s.shake[k] = Math.max(0, s.shake[k] - 1 / 60);
+  const a = Math.min(1, s.t / 0.18), pop = 0.85 + 0.15 * (1 - Math.pow(1 - a, 3));
+  ctx.fillStyle = "rgba(20,15,10," + 0.6 * a + ")"; ctx.fillRect(0, 0, W, H);
+  const rowH = 124, w = 650, h = 132 + UP_KEYS.length * (rowH + 12) + 12, x = W / 2 - w / 2;
+  const y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
+  s.box = { x, y, w, h };
+  ctx.save(); ctx.translate(W / 2, y + h / 2); ctx.scale(pop, pop); ctx.translate(-W / 2, -(y + h / 2));
+  ctx.fillStyle = "#1e120a"; rr(x, y + 8, w, h, 32); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 32); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  // header
+  ctx.fillStyle = "#ffd523"; rr(x + 14, y + 14, w - 28, 96, 22); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+  const ic = IMG.icon_toko;
+  if (ok(ic)) { const ih = 118, iw = ih * ic.naturalWidth / ic.naturalHeight; ctx.drawImage(ic, x + 28, y + 2, iw, ih); }
+  text("Upgrade", x + 186, y + 62, 50, "#fff", "left", INK, 9);
+  // close
+  const c = { x: x + w - 58, y: y - 18, w: 64, h: 64 }; s.close = c;
+  ctx.fillStyle = "#1e120a"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 36, 30, 0, 7); ctx.fill();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 32, 30, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.beginPath();
+  ctx.moveTo(c.x + 21, c.y + 21); ctx.lineTo(c.x + 43, c.y + 43); ctx.moveTo(c.x + 43, c.y + 21); ctx.lineTo(c.x + 21, c.y + 43); ctx.stroke(); ctx.lineCap = "butt";
+  // rows
+  s.rows = s.rows.length ? s.rows : UP_KEYS.map(k => ({ k, flash: 0 }));
+  s.rows.forEach((r, i) => {
+    const ry = y + 126 + i * (rowH + 12), rx = x + 20, rw = w - 40;
+    r.flash = Math.max(0, r.flash - 1 / 30);
+    const max = isMax(r.k), cost = upCost(r.k), can = !max && save.money >= cost;
+    ctx.fillStyle = r.flash > 0 ? "#fff3a0" : "#f3e6bd"; rr(rx, ry, rw, rowH, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+    // icon tile
+    ctx.fillStyle = "#fff7d6"; rr(rx + 12, ry + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+    if (r.k === "stand") {
+      const im = standImg(Math.min(STANDS.length - 1, save.stand + (max ? 0 : 1)));
+      if (ok(im)) { const f = Math.min(84 / im.naturalWidth, 84 / im.naturalHeight); ctx.drawImage(im, rx + 62 - im.naturalWidth * f / 2, ry + 62 - im.naturalHeight * f / 2, im.naturalWidth * f, im.naturalHeight * f); }
+    } else drawIcon(r.k, rx + 62, ry + 62);
+    // name, level, effect
+    const lv = r.k === "stand" ? save.stand + 1 : save[r.k];
+    text(UP_INFO[r.k].name, rx + 128, ry + 36, 32, INK, "left");
+    ctx.font = "32px " + FONT; const nw = ctx.measureText(UP_INFO[r.k].name).width;
+    ctx.fillStyle = "#3ab36c"; rr(rx + 138 + nw, ry + 20, 70, 32, 16); ctx.fill();
+    text("Lv " + lv, rx + 173 + nw, ry + 37, 20, "#fff");
+    fitText(UP_INFO[r.k].desc(), rx + 128, ry + 84, 21, rw - 128 - 212, "#7d6a52", "left");
+    // buy button
+    const sh = s.shake[r.k] > 0 ? Math.sin(s.shake[r.k] * 60) * 6 : 0;
+    const bob = can ? Math.sin(time * 5 + i) * 1.5 : 0;
+    const b = { x: rx + rw - 196 + sh, y: ry + 22 + bob, w: 184, h: 80 }; r.btn = b;
+    drawBtnArt(max ? "brown" : can ? "green" : "red", b.x, b.y, b.w, b.h);
+    if (max) text("MAX!", b.x + b.w / 2, b.y + b.h / 2 - 2, 32, "#ffe9c2", "center", INK, 6);
+    else fitText(rp(cost), b.x + b.w / 2, b.y + b.h / 2 - 2, 30, b.w - 40, "#fff", "center", INK, 6);
+  });
+  ctx.restore();
+}
+
+function drawTitle() {
+  ctx.fillStyle = "rgba(20,50,90,.35)"; ctx.fillRect(0, 0, W, H);
+  const y = H * 0.36, b = Math.sin(time * 2.5) * 6;
+  if (ok(IMG.logo)) {
+    const lw = Math.min(620, W - 60), lh = lw * IMG.logo.naturalHeight / IMG.logo.naturalWidth, sc = 1 + Math.sin(time * 2.5) * 0.015;
+    ctx.save(); ctx.translate(W / 2, y + 20 + b); ctx.scale(sc, sc); ctx.drawImage(IMG.logo, -lw / 2, -lh / 2, lw, lh); ctx.restore();
+  } else {
+    drawLemon(W / 2, y - 120 + b, 64);
+    text("INDO", W / 2, y + b, 96, "#fff", "center", INK, 16);
+    text("LEMON", W / 2, y + 96 + b, 120, "#ffd523", "center", INK, 18);
+  }
+  if (loaded < total) {
+    const w = 360, p = loaded / total;
+    ctx.fillStyle = "#fff7d6"; rr(W / 2 - w / 2, H * 0.68, w, 34, 17); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = "#3ab36c"; rr(W / 2 - w / 2 + 5, H * 0.68 + 5, (w - 10) * p, 24, 12); ctx.fill();
+  } else {
+    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 4);
+    text("Ketuk untuk mulai", W / 2, H * 0.7, 44, "#fff", "center", INK, 10);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawWelcome() {
+  ctx.fillStyle = "rgba(20,15,10,.6)"; ctx.fillRect(0, 0, W, H);
+  const w = 560, h = 380, x = W / 2 - w / 2, y = H / 2 - 220;
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 30); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  text("Selamat datang!", W / 2, y + 60, 48, "#ffd523", "center", INK, 10);
+  text("Tokomu jualan " + awayText(welcome.mins), W / 2, y + 130, 30, INK);
+  text("waktu kamu pergi.", W / 2, y + 168, 30, INK);
+  if (ok(IMG.money)) ctx.drawImage(IMG.money, W / 2 - 230, y + 196, 112, 88); else drawCoin(W / 2 - 170, y + 240, 26);
+  text(rp(welcome.amount), W / 2 + 40, y + 240, 54, "#3ab36c", "center", INK, 9);
+  const b = welcome.btn;
+  drawBtnArt("green", b.x, b.y, b.w, b.h);
+  text("Ambil", W / 2, b.y + b.h / 2 - 3, 44, "#fff", "center", INK, 8);
+}
+
+// ---------- Tambang: diamond mine (placeholder art drawn in code until the user's art arrives) ----------
+// Robots dig in each Lantai, the Lift carries it up, the Gudang stores diamonds (also while away) up to its cap.
+// Production = min(total of the Lantai, Lift). Upgrades are paid from the World Bank (save.bank), prices /10,000 to match the 0.01% deposit tax.
+const MINE = {
+  unlock: 1e6, // Rp 1Jt from the World Bank, on the Dunia map (needs Yogyakarta open; Surabaya needs Tambang open)
+  max: 50, grow: 1.1, // levels 1-50; values grow by the same factor every level from the Lv 1 value to the Lv 50 value; costs x1.1 per level
+  shafts: [ { rate: 0.2, top: 10, open: 0, up: 1e5 }, { rate: 0.1, top: 10, open: 2e6, up: 1e5 }, { rate: 0.1, top: 10, open: 1e7, up: 1e5 } ], // each robot: max 10 diamonds/min at Lv 50
+  lift: { rate: 0.25, top: 30, up: 1.5e5 }, // Lv 50 carries all 3 maxed Lantai
+  wh: { cap: 60, top: 18000, up: 1e5 }, // Lv 50 holds 10 h of full production
+};
+if (!save.mine) save.mine = { sh: [1, 0, 0], lift: 1, wh: 1, stock: 0, at: Date.now() };
+const mineOpen = () => save.unlocked.includes("tambang");
+const mineCurve = (a, b, lv) => a * Math.pow(b / a, (Math.min(lv, MINE.max) - 1) / (MINE.max - 1));
+const shV = (i, lv) => lv ? mineCurve(MINE.shafts[i].rate, MINE.shafts[i].top, lv) : 0;
+const liftV = lv => mineCurve(MINE.lift.rate, MINE.lift.top, lv);
+const whV = lv => Math.round(mineCurve(MINE.wh.cap, MINE.wh.top, lv));
+const liftAnimK = () => Math.min(3, liftV(save.mine.lift) / MINE.lift.rate); // animation speed only (the real rate can be x120)
+const digRate = () => save.mine.sh.reduce((s, lv, i) => s + shV(i, lv), 0);
+const mineRate = () => Math.min(digRate(), liftV(save.mine.lift)); // diamonds per minute
+const mineCap = () => whV(save.mine.wh);
+const dec = (v, n = 2) => v.toFixed(n).replace(".", ",");
+// wall-clock accrual: the same formula covers play time and time away (capped by the Gudang)
+function mineTick() {
+  const m = save.mine, now = Date.now();
+  if (!mineOpen()) { m.at = now; return; }
+  const mins = Math.max(0, (now - (m.at || now)) / 60000); m.at = now;
+  if (m.stock < mineCap()) m.stock = Math.min(mineCap(), m.stock + mineRate() * mins);
+}
+function mineCost(k) { // cost of the next level (or of opening a Lantai); null at max
+  const m = save.mine;
+  if (k[0] === "s") { const i = +k[2], lv = m.sh[i]; if (!lv) return MINE.shafts[i].open; return lv >= MINE.max ? null : Math.round(MINE.shafts[i].up * Math.pow(MINE.grow, lv - 1)); }
+  return m[k] >= MINE.max ? null : Math.round(MINE[k].up * Math.pow(MINE.grow, m[k] - 1));
+}
+function mineBuy(k) {
+  const c = mineCost(k);
+  if (c == null) { sfx.no(); return false; }
+  if (save.bank < c) { sfx.no(); if (mine && mine.pop) mine.pop.shake = 1; return false; }
+  mineTick(); save.bank -= c;
+  if (k[0] === "s") { const i = +k[2]; save.mine.sh[i]++; if (save.mine.sh[i] === 1) { sfx.big(); toast = { t: 0, text: "Lantai " + (i + 1) + " terbuka!" }; } else sfx.buy(); }
+  else { save.mine[k]++; sfx.buy(); }
+  writeSave(); return true;
+}
+function mineCollect() {
+  mineTick();
+  const n = Math.floor(save.mine.stock);
+  if (n < 1) { sfx.no(); toast = { t: 0, text: "Gudang masih kosong" }; return; }
+  save.mine.stock -= n;
+  const k = Math.min(n, 10), g = mine.gudang;
+  for (let i = 0; i < k; i++) diaFly.push({ x: g.x + Math.random() * g.w, y: g.y + Math.random() * g.h, t: -i * 0.07, v: Math.floor(n / k) + (i < n % k ? 1 : 0) });
+  sfx.unlock(); toast = { t: 0, text: "+" + fmt(n) + " Diamond!" };
+}
+
+let mine = null;
+function openMine() { mineTick(); mine = { t: 0, scroll: 0, drag: null, v: 0, btns: [], pop: null }; }
+const MINE_SURF = 330, MINE_ROW = 236, MINE_SKY = 190; // MINE_SKY: extra sky above the surface so the Martapura mountains show
+const mineTop = () => SAFE_T + 120;
+const mineMaxScroll = () => ok(IMG.mine_layout) ? Math.max(0, LAY_H() - (H - mineTop())) : Math.max(0, MINE_SKY + MINE_SURF + MINE.shafts.length * MINE_ROW + 40 - (H - mineTop()));
+
+function mineDown(x, y) {
+  const p = mine.pop;
+  if (p) {
+    if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); mine.pop = null; return; }
+    if (p.btn && hit(p.btn, x, y)) mineBuy(p.k);
+    return;
+  }
+  mine.drag = { y, s0: mine.scroll, moved: 0, lastY: y, t: performance.now() };
+}
+cv.addEventListener("pointermove", e => {
+  if (!mine || !mine.drag) return;
+  const y = e.clientY / SC, d = mine.drag;
+  d.moved = Math.max(d.moved, Math.abs(y - d.y));
+  const now = performance.now(); mine.v = (y - d.lastY) / Math.max(1, now - d.t) * 1000; d.lastY = y; d.t = now;
+  mine.scroll = Math.max(0, Math.min(mineMaxScroll(), d.s0 - (y - d.y)));
+});
+cv.addEventListener("pointerup", e => {
+  if (!mine || !mine.drag) return;
+  const d = mine.drag; mine.drag = null;
+  if (d.moved > 12) return;
+  mine.v = 0;
+  const x = e.clientX / SC, y = e.clientY / SC;
+  for (const b of mine.btns) if (hit(b.r, x, y)) { b.act(); return; }
+});
+cv.addEventListener("wheel", e => { if (!mine || mine.pop) return; mine.scroll = Math.max(0, Math.min(mineMaxScroll(), mine.scroll + e.deltaY)); }, { passive: true });
+
+// placeholder map icon: crossed pickaxe + diamond
+function drawMineIcon(x, y, r) {
+  ctx.save(); ctx.translate(x, y); ctx.lineCap = "round";
+  for (const s of [-1, 1]) {
+    ctx.save(); ctx.rotate(s * 0.7);
+    ctx.strokeStyle = INK; ctx.lineWidth = r * 0.2; ctx.beginPath(); ctx.moveTo(0, r * 0.75); ctx.lineTo(0, -r * 0.55); ctx.stroke();
+    ctx.strokeStyle = "#a0622d"; ctx.lineWidth = r * 0.12; ctx.stroke();
+    ctx.fillStyle = "#b9c3cc"; ctx.strokeStyle = INK; ctx.lineWidth = r * 0.06;
+    ctx.beginPath(); ctx.moveTo(-r * 0.5, -r * 0.42); ctx.quadraticCurveTo(0, -r * 0.82, r * 0.5, -r * 0.42); ctx.quadraticCurveTo(0, -r * 0.6, -r * 0.5, -r * 0.42); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  const di = IMG.diamond;
+  if (ok(di)) { const dh = r * 0.95, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, -dw / 2, -dh * 0.35, dw, dh); }
+  ctx.restore();
+}
+// placeholder robot miner, facing right with a drill arm
+function drawRobot(x, fy, s, t) {
+  const dig = Math.max(0, Math.sin(t * 5)), hop = Math.abs(Math.sin(t * 10)) * 1.5;
+  ctx.save(); ctx.translate(x, fy); ctx.scale(s, s); ctx.lineWidth = 4; ctx.strokeStyle = INK;
+  ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(0, 0, 54, 9, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#3b3b44"; rr(-46, -28, 92, 26, 13); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#8a8f99"; for (const wx of [-30, 0, 30]) { ctx.beginPath(); ctx.arc(wx, -15, 8, 0, 7); ctx.fill(); }
+  ctx.translate(0, -hop);
+  // drill arm
+  const ext = dig * 16, spin = (t * 60) % 12;
+  ctx.fillStyle = "#9aa3ad"; rr(26, -76, 30 + ext, 16, 8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#c7ced6"; ctx.beginPath(); ctx.moveTo(54 + ext, -90); ctx.lineTo(54 + ext, -46); ctx.lineTo(100 + ext, -68); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = "#6f7782"; ctx.lineWidth = 3;
+  for (let k = 0; k < 4; k++) { const dx = 58 + ext + ((k * 12 + spin) % 40), hh = 22 * (1 - (dx - 54 - ext) / 46); ctx.beginPath(); ctx.moveTo(dx, -68 - hh); ctx.lineTo(dx + 6, -68 + hh); ctx.stroke(); }
+  ctx.strokeStyle = INK; ctx.lineWidth = 4;
+  // body
+  ctx.fillStyle = "#f2b632"; rr(-40, -100, 80, 74, 16); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#d8961a"; rr(-28, -84, 36, 32, 7); ctx.fill();
+  ctx.fillStyle = Math.sin(t * 4) > 0 ? "#5fe0ff" : "#2f8fd8"; ctx.beginPath(); ctx.arc(22, -68, 7, 0, 7); ctx.fill(); ctx.lineWidth = 3; ctx.stroke(); ctx.lineWidth = 4;
+  // head
+  ctx.fillStyle = "#f2b632"; rr(-30, -148, 62, 46, 14); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#2c2c38"; rr(-20, -138, 46, 24, 10); ctx.fill();
+  ctx.fillStyle = "#5fe0ff"; for (const ex of [-6, 14]) { ctx.beginPath(); ctx.arc(ex, -126, 5, 0, 7); ctx.fill(); }
+  ctx.beginPath(); ctx.moveTo(-4, -148); ctx.lineTo(-4, -164); ctx.stroke();
+  ctx.fillStyle = Math.sin(t * 3) > 0 ? "#ff4d3d" : "#9b2a20"; ctx.beginPath(); ctx.arc(-4, -168, 6, 0, 7); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+  // head lamp beam
+  ctx.fillStyle = "rgba(255,240,160,.22)"; ctx.beginPath(); ctx.moveTo(32, -132); ctx.lineTo(120, -160); ctx.lineTo(120, -96); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#fff3a0"; ctx.beginPath(); ctx.arc(32, -130, 6, 0, 7); ctx.fill(); ctx.stroke();
+  // rock chips while drilling
+  if (dig > 0.6) for (let k = 0; k < 4; k++) {
+    const a = t * 9 + k * 1.7, d = 10 + ((t * 80 + k * 13) % 26);
+    ctx.fillStyle = k % 2 ? "#5fc8ff" : "#a07650"; ctx.beginPath(); ctx.arc(104 + ext - Math.abs(Math.cos(a)) * d, -68 + Math.sin(a) * d, 4, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawRockAt(im, cx, bottom, h) { const w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, cx - w / 2, bottom - h, w, h); }
+function mineBtn(r, act) { mine.btns.push({ r, act }); }
+function lvButton(x, y, w, h, lv, k) { // level badge that opens the upgrade popup; green when the next level is affordable
+  const c = mineCost(k), can = c != null && save.bank >= c;
+  drawBtnArt(c == null ? "brown" : can ? "green" : "brown", x, y, w, h);
+  fitText(c == null ? "Lv " + lv + " MAX" : "Lv " + lv + "  ▲", x + w / 2, y + h / 2 - 2, 28, w - 30, "#fff", "center", INK, 6);
+  mineBtn({ x, y, w, h }, () => { sfx.pop(); mine.pop = { k, t: 0, shake: 0 }; });
+}
+// the user's lift art: a fixed frame (winch, pillars, lanterns, base) and a cage that rides a rope down the shaft.
+// Each trip stops at every open Lantai to load diamonds, then rides back up and unloads at the top. Faster with a better Lift.
+const LIFT_W = 230, LIFT_SRC = 1118, LIFT_CAGE_SRC = 486, LIFT_ROPE = [566, 234], LIFT_CAGE_TOP = 455, LIFT_ARROWS = [[886, 659], [886, 706]], LIFT_COIL = [502, 62, 682, 178];
+function liftPlan(m, o, k) { // stops (cage top y, relative to o) and timings for one round trip
+  const s = LIFT_W / LIFT_SRC, ch = LCG_H(), top = 282 - 971 * s + LIFT_CAGE_TOP * s, stops = [top];
+  m.sh.forEach((lv, i) => { if (lv) stops.push(MINE_SURF + i * MINE_ROW + 196 - ch); });
+  const v = 300 * k, seg = []; let T = 0;
+  const path = stops.concat([top]);
+  for (let i = 0; i < path.length - 1; i++) {
+    const wait = i === 0 ? 1.1 / Math.sqrt(k) : 0.8 / Math.sqrt(k);
+    seg.push({ a: path[i], b: path[i], t0: T, t1: T + wait, stop: i }); T += wait;
+    const d = Math.abs(path[i + 1] - path[i]), mv = Math.max(0.5, d / v);
+    seg.push({ a: path[i], b: path[i + 1], t0: T, t1: T + mv, stop: -1, leg: i }); T += mv;
+  }
+  return { seg, T, n: stops.length - 1 };
+}
+function LCG_H() { const c = IMG.mine_cage; return LIFT_W / LIFT_SRC * LIFT_CAGE_SRC * c.naturalHeight / c.naturalWidth; }
+function drawLift(m, o, LC, deepest, t, LF, LCG) {
+  const s = LIFT_W / LIFT_SRC, fh = LIFT_W * LF.naturalHeight / LF.naturalWidth, fx = LC - LIFT_ROPE[0] * s, fyTop = o + 282 - fh;
+  const k = liftAnimK(), plan = liftPlan(m, o, k), tt = t % plan.T;
+  let cyRel = plan.seg[0].a, dir = 0, loaded = 0;
+  for (const g of plan.seg) if (tt >= g.t0 && tt < g.t1) {
+    const f = (tt - g.t0) / (g.t1 - g.t0), e = 0.5 - 0.5 * Math.cos(f * Math.PI);
+    cyRel = g.a + (g.b - g.a) * e;
+    if (g.stop >= 0) loaded = g.stop === 0 ? 0 : g.stop; // unloads at the top, picks up one load per Lantai
+    else { dir = Math.sign(g.b - g.a); loaded = g.leg; }
+    break;
+  }
+  const cw = LIFT_CAGE_SRC * s, ch = LCG_H(), cTop = o + cyRel, ropeY = fyTop + LIFT_ROPE[1] * s;
+  // warm shaft glow inside the frame
+  const gx0 = LC - 52, gl = ctx.createLinearGradient(0, ropeY, 0, o + 270);
+  gl.addColorStop(0, "rgba(255,170,60,.10)"); gl.addColorStop(1, "rgba(255,150,40,.32)");
+  ctx.fillStyle = gl; ctx.fillRect(gx0, ropeY, 104, o + 270 - ropeY);
+  // rope
+  ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(LC, ropeY); ctx.lineTo(LC, cTop + 12); ctx.stroke();
+  ctx.strokeStyle = "#7d7a8c"; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.save(); ctx.setLineDash([4, 5]); ctx.lineDashOffset = -cyRel; ctx.strokeStyle = "#c9c6d6"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+  // cage (behind the frame's base stones, so it sinks into the ground)
+  ctx.drawImage(LCG, LC - cw / 2, cTop, cw, ch);
+  if (loaded > 0 && ok(IMG.diamond)) {
+    const di = IMG.diamond, dh = 18, dw = dh * di.naturalWidth / di.naturalHeight;
+    for (let q = 0; q < Math.min(loaded, 3); q++) ctx.drawImage(di, LC - dw / 2 + (q - (Math.min(loaded, 3) - 1) / 2) * 20, cTop + ch - 26 - dh + Math.sin(t * 3 + q) * 1, dw, dh);
+  }
+  ctx.drawImage(LF, fx, fyTop, LIFT_W, fh);
+  // winch drum: rope bands slide while the cage moves
+  const [c0, c1, c2, c3] = LIFT_COIL.map(v => v * s);
+  ctx.save(); ctx.beginPath(); ctx.rect(fx + c0, fyTop + c1, c2 - c0, c3 - c1); ctx.clip();
+  ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = 3;
+  const off = (cyRel * 0.35) % 9;
+  for (let x = fx + c0 - 9 + ((off + 9) % 9); x < fx + c2; x += 9) { ctx.beginPath(); ctx.moveTo(x, fyTop + c1); ctx.lineTo(x + 4, fyTop + c3); ctx.stroke(); }
+  ctx.restore();
+  // up / down lights on the right pillar
+  const lit = dir < 0 ? 0 : dir > 0 ? 1 : -1;
+  if (lit >= 0) {
+    const [ax, ay] = LIFT_ARROWS[lit], pulse = 0.55 + 0.45 * Math.sin(t * 10);
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = pulse;
+    const rg = ctx.createRadialGradient(fx + ax * s, fyTop + ay * s, 0, fx + ax * s, fyTop + ay * s, 13);
+    rg.addColorStop(0, lit ? "rgba(255,80,60,.95)" : "rgba(90,255,90,.95)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rg; ctx.fillRect(fx + ax * s - 14, fyTop + ay * s - 14, 28, 28); ctx.restore();
+  }
+}
+// Tambang scene from the user's full layout picture (src-art/mine_layout.png, 956x1645): sky, lift frame, Gudang, shaft and 3 Lantai
+// are all painted; the cage, rope, robots and the UI are drawn on top at the picture's positions (LAY_* in source px).
+const LAY = { w: 956, h: 1645, ground: 588, pin: [110, 410], shaft: 110, floor0: 899, floorGap: 302, tunL: 180, tunR: 940, tunH: 222, gud: [575, 410, 930, 588] };
+const LAY_H = () => LAY.h * W / LAY.w;
+function liftRun(stops, k, t) { // round trip through the stops (cage top y), waits at each; returns {y, dir, loaded}
+  const v = 300 * k, path = stops.concat([stops[0]]); let T = 0; const seg = [];
+  for (let i = 0; i < path.length - 1; i++) {
+    const wait = (i === 0 ? 1.1 : 0.8) / Math.sqrt(k);
+    seg.push({ a: path[i], b: path[i], t0: T, t1: T + wait, stop: i }); T += wait;
+    const mv = Math.max(0.5, Math.abs(path[i + 1] - path[i]) / v);
+    seg.push({ a: path[i], b: path[i + 1], t0: T, t1: T + mv, leg: i }); T += mv;
+  }
+  const tt = t % T;
+  for (const g of seg) if (tt >= g.t0 && tt < g.t1) {
+    const f = (tt - g.t0) / (g.t1 - g.t0), e = 0.5 - 0.5 * Math.cos(f * Math.PI);
+    return { y: g.a + (g.b - g.a) * e, dir: g.stop >= 0 ? 0 : Math.sign(g.b - g.a), loaded: g.stop >= 0 ? g.stop : g.leg };
+  }
+  return { y: stops[0], dir: 0, loaded: 0 };
+}
+// the user's miner robot: 8 poses packed in miner.webp ([x, y, w, h, head centre x]; feet at the bottom of each frame)
+// 1 idle, 2 pick up, 3 pick strike (with its own rock), 4 basket walk (faces left), 5 cart push, 6 rest + drink, 7 cheer with diamond, 8 map
+const MINER_FR = [[0, 0, 164, 236, 85], [168, 0, 205, 234, 107], [377, 0, 285, 234, 101], [666, 0, 217, 229, 83], [887, 0, 252, 247, 80], [1143, 0, 192, 226, 79], [1339, 0, 186, 242, 88], [1529, 0, 185, 246, 81]];
+function minerPose(n, x, feet, sc, flip, dy = 0) {
+  const f = MINER_FR[n - 1], im = IMG.miner;
+  ctx.save(); ctx.translate(x, feet + dy); if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(im, f[0], f[1], f[2], f[3], -f[4] * sc, -f[3] * sc, f[2] * sc, f[3] * sc);
+  ctx.restore();
+}
+function drawMiner(i, lv, F, t, xDig, xLift) { // one Lantai's robot: digs, cheers, hauls diamonds to the lift and back, rests now and then
+  const sc = 0.53, tt = t * (1 + 0.02 * (lv - 1)) + i * 3.7, D = xDig - xLift, wt = D / 120;
+  const seq = [["dig", 3.2], ["cheer", 1.1], ["dig", 3.2], ["haul", wt], ["drop", 0.6], ["back", wt], ["dig", 3.2], ["rest", 2.2], ["dig", 3.2], ["map", 1.8], ["dig", 3.2], ["haul2", wt], ["drop", 0.6], ["back", wt]];
+  const T = seq.reduce((a, q) => a + q[1], 0); let u = tt % T, k = 0;
+  while (u >= seq[k][1]) { u -= seq[k][1]; k++; }
+  const [st, d] = seq[k], f = u / d;
+  // soft shadow
+  const sx = st === "haul" || st === "haul2" ? xDig - D * f : st === "back" ? xLift + D * f : st === "drop" ? xLift : xDig;
+  ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(sx, F + 2, 40, 9, 0, 0, 7); ctx.fill();
+  if (st === "dig") {
+    const c = (u % 0.8) / 0.8, strike = c > 0.55;
+    minerPose(strike ? 3 : 2, xDig + (strike ? 6 : 0), F, sc, false, strike ? 1 : -Math.sin(c / 0.55 * Math.PI) * 3);
+    if (strike) { // chips fly off the rock
+      const g = (c - 0.55) / 0.45;
+      for (let q = 0; q < 5; q++) {
+        const ang = -0.3 - q * 0.45, r = 10 + g * 34;
+        ctx.globalAlpha = 1 - g; ctx.fillStyle = q % 2 ? "#7fe0ff" : "#ffe14d";
+        ctx.beginPath(); ctx.arc(xDig + 70 + Math.cos(ang) * r, F - 22 + Math.sin(ang) * r + g * g * 14, 3.5 - g * 2, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  } else if (st === "cheer") minerPose(7, xDig, F, sc, false, -Math.abs(Math.sin(f * Math.PI * 2)) * 10);
+  else if (st === "haul") minerPose(4, xDig - D * f, F, sc, false, -Math.abs(Math.sin(f * wt * 9)) * 4);
+  else if (st === "haul2") minerPose(5, xDig - D * f, F, sc, true, -Math.abs(Math.sin(f * wt * 9)) * 2);
+  else if (st === "drop") {
+    minerPose(1, xLift, F, sc, false, -Math.sin(f * Math.PI) * 6);
+    const di = IMG.diamond; if (ok(di)) { const dh = 20, dw = dh * di.naturalWidth / di.naturalHeight; ctx.globalAlpha = 1 - f; ctx.drawImage(di, xLift - 40 - f * 20 - dw / 2, F - 80 - f * 30, dw, dh); ctx.globalAlpha = 1; }
+  } else if (st === "back") minerPose(1, xLift + D * f, F, sc, false, -Math.abs(Math.sin(f * wt * 9)) * 5);
+  else if (st === "rest") minerPose(6, xDig, F, sc, false);
+  else minerPose(8, xDig, F, sc, false, Math.sin(u * 3) * 1.5);
+}
+function drawMineScene(mn, m, top, t) {
+  const L = IMG.mine_layout, K = W / LAY.w, lh = LAY_H(), n = MINE.shafts.length, di = IMG.diamond;
+  const y0 = lh < H - top ? H - lh : top - mn.scroll, X = v => v * K, Y = v => y0 + v * K;
+  if (y0 > top) { ctx.fillStyle = "#11a0fd"; ctx.fillRect(0, top, W, y0 - top + 1); }
+  ctx.drawImage(L, 0, y0, W, lh);
+  // production line (in the sky)
+  const rate = mineRate(), slowLift = digRate() > liftV(m.lift) + 1e-9;
+  ctx.font = "26px " + FONT; const pl = "Produksi: " + dec(rate) + " Diamond / menit", pw = ctx.measureText(pl).width + 40;
+  ctx.fillStyle = "rgba(30,18,10,.55)"; rr(W / 2 - pw / 2, y0 + 70, pw, 42, 21); ctx.fill();
+  text(pl, W / 2, y0 + 92, 26, "#fff", "center", INK, 5);
+  if (slowLift) text("Lift terlalu lambat!", W / 2, y0 + 130, 24, "#ffe14d", "center", INK, 5);
+  // Gudang (painted) + its level and label
+  const [g0, g1, g2, g3] = LAY.gud;
+  mn.gudang = { x: X(g0) + 20, y: Y(g1) + 10, w: X(g2 - g0) - 40, h: X(g3 - g1) - 30 };
+  text("GUDANG", X((g0 + g2) / 2), Y(g1) + 2, 26, "#fff", "center", INK, 6);
+  lvButton(W - 150, Y(g1) - 82, 140, 50, m.wh, "wh");
+  // stock pill + AMBIL between the lift and the Gudang
+  const full = m.stock >= mineCap() - 1e-6, PX = 210, PW = 210, py = Y(LAY.ground) - 156;
+  ctx.fillStyle = "#1e120a"; rr(PX, py + 4, PW, 50, 25); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(PX, py, PW, 50, 25); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  if (ok(di)) { const dh = 40, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, PX + 22 - dw / 2, py + 25 - dh / 2, dw, dh); }
+  fitText(fmt(m.stock) + " / " + fmt(mineCap()), PX + 24 + PW / 2, py + 26, 28, PW - 56, full && Math.sin(t * 8) > 0 ? "#e8483f" : "#2f8fd8", "center");
+  if (full) text("PENUH!", PX + PW / 2, py - 14, 22, "#e8483f", "center", "#fff", 5);
+  const ab = { x: PX + 4, y: py + 64, w: PW - 8, h: 66 };
+  drawBtnArt(m.stock >= 1 ? "green" : "brown", ab.x, ab.y, ab.w, ab.h); text("AMBIL", ab.x + ab.w / 2, ab.y + ab.h / 2 - 3, 34, "#fff", "center", INK, 7);
+  mineBtn(ab, mineCollect);
+  // Lantai: robots, labels, levels; closed ones are darkened with a Buka button
+  for (let i = 0; i < n; i++) {
+    const F = Y(LAY.floor0 + i * LAY.floorGap), T0 = F - X(LAY.tunH), lv = m.sh[i], tx = X(LAY.tunL), tw = X(LAY.tunR - LAY.tunL);
+    if (T0 > H + 20 || F < top - 20) continue;
+    if (lv) {
+      if (ok(IMG.miner)) drawMiner(i, lv, F + 2, t, X(640), X(250)); else drawRobot(X(700), F + 4, 0.95, t + i * 0.9);
+      text("Lantai " + (i + 1), tx + 24, T0 + 44, 30, "#fff", "left", INK, 6);
+      text(dec(shV(i, lv)) + " / menit", tx + 24, T0 + 78, 22, "#ffe14d", "left", INK, 5);
+      lvButton(tx + 20, T0 + 100, 150, 52, lv, "sh" + i);
+    } else {
+      ctx.fillStyle = "rgba(10,6,3,.6)"; rr(tx + 4, T0 - 4, tw - 10, F - T0 + 20, 18); ctx.fill();
+      const prev = !i || m.sh[i - 1];
+      text("Lantai " + (i + 1), tx + tw / 2, T0 + 44, 34, "#fff", "center", INK, 7);
+      if (prev) {
+        const c = mineCost("sh" + i), ok2 = save.bank >= c, b = { x: tx + tw / 2 - 150, y: T0 + 84, w: 300, h: 70 };
+        drawBtnArt(ok2 ? "green" : "red", b.x, b.y, b.w, b.h);
+        fitText("Buka " + rp(c), b.x + b.w / 2, b.y + b.h / 2 - 3, 30, b.w - 40, "#fff", "center", INK, 6);
+        mineBtn(b, () => mineBuy("sh" + i));
+      } else text("Buka Lantai " + i + " dulu", tx + tw / 2, T0 + 112, 26, "#d8cfbd", "center", INK, 5);
+    }
+  }
+  // cage on its steel rope: rides down to every open Lantai and back up (faster with a better Lift)
+  const CG = IMG.mine_cage2, RP = IMG.mine_rope;
+  if (ok(CG)) {
+    const cw = 84, ch = cw * CG.naturalHeight / CG.naturalWidth, cx = X(LAY.shaft), pinY = Y(LAY.pin[1]);
+    const stops = [X(LAY.ground) - ch]; m.sh.forEach((lv, i) => { if (lv) stops.push(X(LAY.floor0 + i * LAY.floorGap) - ch); });
+    const run = liftRun(stops, liftAnimK(), t), cTop = y0 + run.y;
+    // rope: the user's twisted steel strip repeated from the cage up to the frame pin, so it moves with the cage
+    const s = cw / 513, rw = 46 * s, rh = 66 * s, ropeTop = pinY, ropeBot = cTop + 2;
+    if (ok(RP) && ropeBot > ropeTop) {
+      ctx.save(); ctx.beginPath(); ctx.rect(cx - rw, ropeTop, rw * 2, ropeBot - ropeTop); ctx.clip();
+      for (let yy = ropeBot - rh; yy > ropeTop - rh; yy -= rh) ctx.drawImage(RP, cx - rw / 2, yy, rw, rh + 0.5);
+      ctx.restore();
+    } else { ctx.strokeStyle = "#8a8796"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx, ropeTop); ctx.lineTo(cx, ropeBot); ctx.stroke(); }
+    ctx.drawImage(CG, cx - cw / 2, cTop, cw, ch);
+    if (run.loaded > 0 && ok(di)) {
+      const k2 = Math.min(run.loaded, 3), dh = 16, dw = dh * di.naturalWidth / di.naturalHeight;
+      for (let q = 0; q < k2; q++) ctx.drawImage(di, cx - dw / 2 + (q - (k2 - 1) / 2) * 17, cTop + ch - 14 - dh, dw, dh);
+    }
+  }
+  // lift label + level
+  text("LIFT", X(LAY.shaft), Y(LAY.pin[1]) - 108, 26, "#fff", "center", INK, 6);
+  lvButton(X(LAY.shaft) - 75, Y(LAY.pin[1]) - 94, 150, 50, m.lift, "lift");
+}
+function drawMine() {
+  const mn = mine, m = save.mine; mn.t += 1 / 60; mn.btns = [];
+  mineTick();
+  if (!mn.drag && Math.abs(mn.v) > 5) { mn.scroll = Math.max(0, Math.min(mineMaxScroll(), mn.scroll - mn.v / 60)); mn.v *= 0.93; }
+  mn.scroll = Math.min(mn.scroll, mineMaxScroll());
+  const top = mineTop(), o = top - mn.scroll + MINE_SKY, t = time, n = MINE.shafts.length;
+  const bottom = o + MINE_SURF + n * MINE_ROW;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, top, W, H - top); ctx.clip();
+  if (ok(IMG.mine_layout)) drawMineScene(mn, m, top, t);
+  else {
+  const bgm = IMG.bg_martapura;
+  if (ok(bgm)) { // the user's Martapura art: its grass line (source y 978) sits on the mine's ground line; the soil band repeats below it
+    const k = W / bgm.naturalWidth, y0 = o + 256 - 978 * k, ih = bgm.naturalHeight * k;
+    ctx.fillStyle = "#1aa6ef"; ctx.fillRect(0, top, W, Math.max(0, y0 - top + 2));
+    ctx.drawImage(bgm, 0, y0, W, ih);
+    const s0 = 1100, sh = bgm.naturalHeight - s0, th = sh * k;
+    for (let ty = y0 + ih; ty < Math.max(H, bottom + 60); ty += th) ctx.drawImage(bgm, 0, s0, bgm.naturalWidth, sh, 0, ty, W, th + 1);
+  } else {
+    // sky + hills
+    const sky = ctx.createLinearGradient(0, o, 0, o + 260); sky.addColorStop(0, "#5fb8ea"); sky.addColorStop(1, "#cdeefc");
+    ctx.fillStyle = sky; ctx.fillRect(0, o - 600, W, 860);
+    ctx.fillStyle = "#fff4b0"; ctx.beginPath(); ctx.arc(600, o + 70, 34, 0, 7); ctx.fill();
+    ctx.fillStyle = "#7cbf4a"; ctx.beginPath(); ctx.ellipse(170, o + 268, 260, 90, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "#5ea83a"; ctx.beginPath(); ctx.ellipse(560, o + 268, 300, 110, 0, Math.PI, 0); ctx.fill();
+    // soil
+    const soil = ctx.createLinearGradient(0, o + 260, 0, bottom); soil.addColorStop(0, "#9a6638"); soil.addColorStop(1, "#4e2f18");
+    ctx.fillStyle = soil; ctx.fillRect(0, o + 260, W, Math.max(H, bottom - o));
+    ctx.fillStyle = "rgba(255,255,255,.07)";
+    for (let k = 0; k < 60; k++) { const sx = (k * 157) % W, sy = o + 300 + (k * 263) % (bottom - o - 300 + 60); ctx.beginPath(); ctx.ellipse(sx, sy, 10 + k % 4 * 4, 6 + k % 3 * 2, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = "#6cc13c"; ctx.fillRect(0, o + 256, W, 18); ctx.fillStyle = "#4f9a2b"; ctx.fillRect(0, o + 272, W, 6);
+  }
+  // production line
+  const rate = mineRate(), slowLift = digRate() > liftV(m.lift) + 1e-9;
+  ctx.font = "26px " + FONT; const pl = "Produksi: " + dec(rate) + " Diamond / menit", pw = ctx.measureText(pl).width + 40;
+  ctx.fillStyle = "rgba(30,18,10,.55)"; rr(W / 2 - pw / 2 + 40, o + 14, pw, 42, 21); ctx.fill();
+  text(pl, W / 2 + 40, o + 36, 26, "#fff", "center", INK, 5);
+  if (slowLift) text("Lift terlalu lambat!", W / 2 + 10, o + 72, 22, "#ffe14d", "center", INK, 5);
+  // gudang (warehouse)
+  const wide = ok(IMG.mine_shed) || ok(IMG.mine_lift), gx = wide ? 438 : 400, gy = o + 116, gw = wide ? 256 : 290, gh = 146; mn.gudang = { x: gx + 40, y: gy + 30, w: gw - 80, h: gh - 60 };
+  const fill = Math.min(1, m.stock / mineCap()), di = IMG.diamond, GA = IMG.mine_gudang;
+  if (ok(GA)) { // the user's warehouse art (crop of src-art/mine_gudang.png: 1399 px wide, origin at source 200,136)
+    const aw = 284, ah = aw * GA.naturalHeight / GA.naturalWidth, ax = W - aw - 2, ay = o + 268 - ah, q = aw / 1399;
+    mn.gudang = { x: ax + 20, y: ay + 20, w: aw - 40, h: ah - 40 };
+    ctx.drawImage(GA, ax, ay, aw, ah);
+    // stock fills up as diamonds on the crate and barrel tops
+    const spots = [[790, 603], [830, 603], [745, 603], [935, 588], [810, 585], [960, 586], [770, 585], [948, 570]];
+    for (let k = 0; k < Math.ceil(fill * spots.length); k++) if (ok(di)) { const dh = 20, dw = dh * di.naturalWidth / di.naturalHeight, [sx, sy] = spots[k]; ctx.drawImage(di, ax + (sx - 200) * q - dw / 2, ay + (sy - 136) * q - dh + 2, dw, dh); }
+    text("GUDANG", ax + aw * 0.5, ay + 28, 26, "#fff", "center", INK, 6);
+    lvButton(W - 150, ay - 56, 140, 50, m.wh, "wh");
+  } else {
+  ctx.lineWidth = 5; ctx.strokeStyle = INK;
+  ctx.fillStyle = "#fff0c8"; rr(gx, gy, gw, gh, 10); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.moveTo(gx - 16, gy + 6); ctx.lineTo(gx + gw / 2, gy - 44); ctx.lineTo(gx + gw + 16, gy + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#5a3a1e"; rr(gx + 92, gy + 56, 106, 90, 8); ctx.fill(); ctx.stroke();
+  for (let k = 0; k < Math.ceil(fill * 9); k++) if (ok(di)) { const dh = 26, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, gx + 100 + (k % 3) * 30, gy + 112 - Math.floor(k / 3) * 22, dw, dh); }
+  text("GUDANG", gx + gw / 2, gy + 26, 26, "#8a5a2e");
+  lvButton(gx + gw - 128, gy - 58, 132, 50, m.wh, "wh");
+  }
+  // stock pill + AMBIL
+  const full = m.stock >= mineCap() - 1e-6, shed = IMG.mine_shed, hasShed = ok(shed) || ok(IMG.mine_lift);
+  const PX = hasShed ? 256 : 170, PW = hasShed ? 172 : 214; // the shed over the lift takes the left side
+  ctx.fillStyle = "#1e120a"; rr(PX, o + 120, PW, 50, 25); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(PX, o + 116, PW, 50, 25); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  if (ok(di)) { const dh = 40, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, PX + 22 - dw / 2, o + 141 - dh / 2, dw, dh); }
+  fitText(fmt(m.stock) + " / " + fmt(mineCap()), PX + 24 + PW / 2, o + 142, 28, PW - 56, full && Math.sin(t * 8) > 0 ? "#e8483f" : "#2f8fd8", "center");
+  if (full) text("PENUH!", PX + PW / 2, o + 104, 22, "#e8483f", "center", "#fff", 5);
+  const can = m.stock >= 1, ab = { x: PX + 4, y: o + 182, w: PW - 8, h: 66 };
+  drawBtnArt(can ? "green" : "brown", ab.x, ab.y, ab.w, ab.h); text("AMBIL", ab.x + ab.w / 2, ab.y + ab.h / 2 - 3, 34, "#fff", "center", INK, 7);
+  mineBtn(ab, mineCollect);
+  // lift column
+  const deepest = m.sh.reduce((d, lv, i) => lv ? i : d, 0), lx = 28, lw = 112, LC = lx + lw / 2;
+  const LF = IMG.mine_lift, LCG = IMG.mine_cage, hasLift = ok(LF) && ok(LCG);
+  const colTop = hasLift ? o + 262 : hasShed ? o + 230 : o + 150;
+  ctx.fillStyle = "#2a1a0e"; ctx.fillRect(lx, colTop, lw, bottom - colTop - 20);
+  ctx.strokeStyle = "#7a5a3a"; ctx.lineWidth = 5; for (const rx of [lx + 12, lx + lw - 12]) { ctx.beginPath(); ctx.moveTo(rx, colTop); ctx.lineTo(rx, bottom - 20); ctx.stroke(); }
+  if (hasLift) drawLift(m, o, LC, deepest, t, LF, LCG);
+  else {
+  // tower + wheel (code-drawn; the user's lift art replaces it)
+  const wy = ok(shed) ? o + 200 : o + 124;
+  if (!ok(shed)) {
+  ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(lx + 4, o + 262); ctx.lineTo(lx + lw / 2, o + 120); ctx.lineTo(lx + lw - 4, o + 262); ctx.stroke();
+  ctx.strokeStyle = "#8a5a2e"; ctx.lineWidth = 4; ctx.stroke();
+  ctx.save(); ctx.translate(lx + lw / 2, wy); ctx.rotate(t * 2);
+  ctx.fillStyle = "#c7ced6"; ctx.beginPath(); ctx.arc(0, 0, 24, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+  for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(22, 0); ctx.stroke(); }
+  ctx.restore();
+  }
+  // cage: travels between the surface and the deepest open Lantai (faster with a better lift)
+  const yTop = o + 196, yBot = o + MINE_SURF + deepest * MINE_ROW + 120, per = 9 / liftAnimK();
+  const ph = (t % per) / per, tri = ph < 0.5 ? ph * 2 : 2 - ph * 2, cy = yTop + (yBot - yTop) * (0.5 - 0.5 * Math.cos(tri * Math.PI));
+  ctx.strokeStyle = "#ddd"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(lx + lw / 2, wy); ctx.lineTo(lx + lw / 2, cy - 34); ctx.stroke();
+  ctx.fillStyle = "#8a9099"; rr(lx + 14, cy - 34, lw - 28, 76, 8); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = "#3a2414"; rr(lx + 22, cy - 24, lw - 44, 56, 6); ctx.fill();
+  if (ph > 0.5 && ok(di)) { const dh = 26, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, lx + lw / 2 - dw / 2, cy - 2, dw, dh); }
+  if (ok(shed)) { // dirt mound under the shed so it stands on the ground (also hides the cage as it passes the ground line)
+    const mx0 = -20, mx1 = lx + lw / 2 + 16 + 160, my = o + 258, mb = o + 312;
+    ctx.fillStyle = "#b65e2a"; ctx.beginPath(); ctx.moveTo(mx0, mb);
+    ctx.lineTo(mx0, my + 6); ctx.quadraticCurveTo((mx0 + mx1) / 2, my - 8, mx1, my + 6); ctx.quadraticCurveTo(mx1 + 26, (my + mb) / 2, mx1 - 6, mb);
+    ctx.quadraticCurveTo((mx0 + mx1) / 2, mb + 14, mx0, mb); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#d9813c"; ctx.beginPath(); ctx.moveTo(mx0, my + 6); ctx.quadraticCurveTo((mx0 + mx1) / 2, my - 8, mx1, my + 6); ctx.quadraticCurveTo((mx0 + mx1) / 2, my + 10, mx0, my + 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(90,40,15,.35)";
+    for (let k = 0; k < 9; k++) { ctx.beginPath(); ctx.ellipse(mx0 + 30 + k * 31, my + 30 + (k % 3) * 8, 7 + k % 2 * 3, 4, 0, 0, 7); ctx.fill(); }
+  }
+  if (ok(shed)) { const sw = 300, sh = sw * shed.naturalHeight / shed.naturalWidth; ctx.drawImage(shed, lx + lw / 2 + 16 - sw / 2, o + 274 - sh, sw, sh); }
+  }
+  // lift label + level button on the surface
+  text("LIFT", 85, o + 8, 26, "#fff", "center", INK, 6);
+  // Lantai rows
+  for (let i = 0; i < n; i++) {
+    const ry = o + MINE_SURF + i * MINE_ROW, lv = m.sh[i], tx = 160, tw = W - tx - 16;
+    if (ry > H + 20 || ry + MINE_ROW < top - 20) continue;
+    const cave = IMG.mine_cave, fy = ok(cave) ? ry + 190 : ry + 200; // fy = floor line under the robot
+    if (ok(cave)) { // the user's cave art, cropped to the tunnel (its lanterns and beams replace the code-drawn ones)
+      ctx.fillStyle = "#262b45"; ctx.fillRect(lx + lw, ry + 120, tx - lx - lw + 8, 88);
+      ctx.save(); rr(tx, ry + 16, tw, 200, 18); ctx.clip(); ctx.drawImage(cave, tx, ry + 16, tw, 200); ctx.restore();
+      rr(tx, ry + 16, tw, 200, 18); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+      const wall = IMG["rock" + [4, 8, 3][i % 3]];
+      if (ok(wall)) { ctx.save(); rr(tx, ry + 16, tw, 200, 18); ctx.clip(); drawRockAt(wall, W - 62, fy + 6, 176); ctx.restore(); }
+      else {
+        ctx.fillStyle = "#4a5378"; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W - 18, ry + 20);
+        for (let k = 0; k <= 6; k++) ctx.lineTo(W - 104 + Math.sin(k * 2.3 + i) * 14, ry + 20 + k * 29);
+        ctx.lineTo(W - 18, ry + 194); ctx.closePath(); ctx.fill(); ctx.stroke();
+        for (let k = 0; k < 5; k++) { ctx.fillStyle = "#5fc8ff"; ctx.save(); ctx.translate(W - 66 + Math.sin(k * 3.1 + i) * 20, ry + 44 + k * 30); ctx.rotate(0.78); ctx.fillRect(-6, -6, 12, 12); ctx.strokeStyle = "#1d5f8a"; ctx.lineWidth = 2; ctx.strokeRect(-6, -6, 12, 12); ctx.restore(); }
+      }
+    } else {
+      ctx.fillStyle = "#2b190c"; rr(tx, ry + 16, tw, 200, 18); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = "#3a2414"; rr(tx + 8, ry + 24, tw - 16, 184, 14); ctx.fill();
+      ctx.fillStyle = "#4e3320"; ctx.fillRect(tx + 8, ry + 186, tw - 16, 22);
+      // connector to the lift
+      ctx.fillStyle = "#3a2414"; ctx.fillRect(lx + lw, ry + 120, tx - lx - lw + 8, 88);
+      // support beams
+      ctx.fillStyle = "#8a5a2e"; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+      for (const bx of [tx + 150, tx + 330]) { ctx.fillRect(bx, ry + 30, 14, 160); ctx.strokeRect(bx, ry + 30, 14, 160); }
+      ctx.fillRect(tx + 140, ry + 26, 214, 14); ctx.strokeRect(tx + 140, ry + 26, 214, 14);
+      // rock wall with diamonds
+      ctx.fillStyle = "#7d5a3c"; ctx.beginPath(); ctx.moveTo(W - 16, ry + 24);
+      for (let k = 0; k <= 6; k++) ctx.lineTo(W - 110 + Math.sin(k * 2.3 + i) * 16, ry + 24 + k * 31);
+      ctx.lineTo(W - 16, ry + 210); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (let k = 0; k < 5; k++) { ctx.fillStyle = "#5fc8ff"; ctx.save(); ctx.translate(W - 70 + Math.sin(k * 3.1 + i) * 22, ry + 50 + k * 32); ctx.rotate(0.78); ctx.fillRect(-6, -6, 12, 12); ctx.strokeStyle = "#1d5f8a"; ctx.lineWidth = 2; ctx.strokeRect(-6, -6, 12, 12); ctx.restore(); }
+      // lamp
+      const lamp = 0.75 + 0.25 * Math.sin(t * 2 + i);
+      ctx.fillStyle = "rgba(255,230,140," + 0.12 * lamp + ")"; ctx.beginPath(); ctx.arc(tx + 250, ry + 56, 90, 0, 7); ctx.fill();
+      ctx.fillStyle = "#ffe48a"; ctx.beginPath(); ctx.arc(tx + 250, ry + 52, 9, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    }
+    if (lv) {
+      // ore pile by the lift
+      const f = 0.35 + 0.45 * Math.abs(Math.sin(t * 0.25 + i * 1.3));
+      const pr = IMG["rock" + (f < 0.5 ? 1 : f < 0.65 ? 5 : 2)];
+      if (ok(pr)) drawRockAt(pr, tx + 62, fy + 4, f < 0.5 ? 50 : f < 0.65 ? 58 : 70); // pile grows: small, medium, big rock
+      else {
+        ctx.fillStyle = "#5a3d28"; ctx.beginPath(); ctx.ellipse(tx + 56, fy - 10, 46, 34 * f + 8, 0, Math.PI, 0); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+        for (let k = 0; k < 4; k++) { ctx.fillStyle = "#5fc8ff"; ctx.beginPath(); ctx.arc(tx + 30 + k * 17, fy - 14 - (k % 2) * 12 * f, 4, 0, 7); ctx.fill(); }
+      }
+      drawRobot(W - 190, fy, 0.95, t + i * 0.9);
+      text("Lantai " + (i + 1), tx + 24, ry + 52, 30, "#fff", "left", INK, 6);
+      text(dec(shV(i, lv)) + " / menit", tx + 24, ry + 88, 22, "#ffe14d", "left", INK, 5);
+      lvButton(tx + 120, ry + 122, 160, 56, lv, "sh" + i);
+    } else {
+      ctx.fillStyle = "rgba(10,6,3,.55)"; rr(tx + 8, ry + 24, tw - 16, 184, 14); ctx.fill();
+      const prev = !i || m.sh[i - 1];
+      text("Lantai " + (i + 1), tx + tw / 2, ry + 62, 34, "#fff", "center", INK, 7);
+      if (prev) {
+        const c = mineCost("sh" + i), ok2 = save.bank >= c, b = { x: tx + tw / 2 - 150, y: ry + 104, w: 300, h: 70 };
+        drawBtnArt(ok2 ? "green" : "red", b.x, b.y, b.w, b.h);
+        fitText("Buka " + rp(c), b.x + b.w / 2, b.y + b.h / 2 - 3, 30, b.w - 40, "#fff", "center", INK, 6);
+        mineBtn(b, () => mineBuy("sh" + i));
+      } else text("Buka Lantai " + i + " dulu", tx + tw / 2, ry + 130, 26, "#d8cfbd", "center", INK, 5);
+    }
+  }
+  lvButton(10, o + 24, 150, 50, m.lift, "lift");
+  }
+  ctx.restore();
+  // header
+  ctx.fillStyle = "#4a2c16"; ctx.fillRect(0, 0, W, top); ctx.fillStyle = "#ffd523"; ctx.fillRect(0, top - 6, W, 6);
+  const bb = { x: 14, y: SAFE_T + 22, w: 76, h: 76 };
+  ctx.fillStyle = "#1e120a"; ctx.beginPath(); ctx.arc(bb.x + 38, bb.y + 42, 34, 0, 7); ctx.fill();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(bb.x + 38, bb.y + 38, 34, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 8; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.moveTo(bb.x + 46, bb.y + 22); ctx.lineTo(bb.x + 28, bb.y + 38); ctx.lineTo(bb.x + 46, bb.y + 54); ctx.stroke(); ctx.lineCap = "butt";
+  mineBtn(bb, () => { sfx.pop(); mine = null; });
+  text("Tambang", 250, SAFE_T + 44, 42, "#fff", "center", INK, 8);
+  // World Bank balance (pays for every Tambang upgrade)
+  const mx = 108, my = SAFE_T + 70, mw = 290;
+  ctx.fillStyle = "#1e120a"; rr(mx, my + 4, mw, 40, 20); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(mx, my, mw, 40, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  let tx0 = mx + 16;
+  if (ok(IMG.icon_bank)) { const h2 = 36, w2 = h2 * IMG.icon_bank.naturalWidth / IMG.icon_bank.naturalHeight; ctx.drawImage(IMG.icon_bank, mx + 10, my + 20 - h2 / 2, w2, h2); tx0 = mx + 18 + w2; }
+  fitText(rp(save.bank), tx0, my + 21, 26, mx + mw - 14 - tx0, "#2e9a49", "left");
+  // diamonds
+  const dx = 430, dy = SAFE_T + 30, dw2 = 270, dh2 = 56;
+  ctx.fillStyle = "#1e120a"; rr(dx, dy + 5, dw2, dh2, 28); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(dx, dy, dw2, dh2, 28); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  const ds = 1 + diaPulse * 0.25;
+  if (ok(IMG.diamond)) { const h2 = 46 * ds, w2 = h2 * IMG.diamond.naturalWidth / IMG.diamond.naturalHeight; ctx.drawImage(IMG.diamond, dx + 34 - w2 / 2, dy + dh2 / 2 - h2 / 2, w2, h2); }
+  fitText(fmt(save.diamonds || 0), dx + 66, dy + dh2 / 2 + 1, 32, dw2 - 84, "#2f8fd8", "left");
+  HUD.diaX = dx + 34; HUD.diaY = dy + dh2 / 2;
+  diaPulse = Math.max(0, diaPulse - 0.05);
+  // scroll hint
+  if (mn.scroll < mineMaxScroll() - 20) { const ay = H - 40 + Math.sin(t * 4) * 4; ctx.fillStyle = "#fff"; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(W / 2 - 22, ay - 12); ctx.lineTo(W / 2, ay + 10); ctx.lineTo(W / 2 + 22, ay - 12); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+}
+const MINE_INFO = {
+  lift: { title: "Lift", stat: "Angkut", val: lv => dec(liftV(lv)) + " / menit", desc: "Lift membawa lebih banyak diamond ke atas" },
+  wh: { title: "Gudang", stat: "Daya tampung", val: lv => fmt(whV(lv)) + " Diamond", desc: "Gudang menyimpan lebih banyak saat kamu pergi" },
+};
+function drawMinePop() {
+  const p = mine.pop; p.t += 1 / 60; p.shake = Math.max(0, p.shake - 0.06);
+  const a = Math.min(1, p.t / 0.18), k = p.k, sh = k[0] === "s", i = sh ? +k[2] : 0;
+  const info = sh ? { title: "Lantai " + (i + 1), stat: "Kecepatan gali", val: lv => dec(shV(i, lv)) + " / menit", desc: "Robot menggali lebih cepat (maks 10 / menit)" } : MINE_INFO[k];
+  const lv = sh ? save.mine.sh[i] : save.mine[k], c = mineCost(k);
+  const w = 620, h = 520, x = (W - w) / 2, y = H / 2 - h / 2;
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, null, info.title, a); p.box = { x, y, w, h };
+  drawMineIcon(x + 100, y + 62, 46);
+  text(info.desc, W / 2, y + 160, 26, INK);
+  ctx.fillStyle = "#f3e3b8"; rr(x + 40, y + 200, w - 80, 150, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  text("Level " + lv + (c == null ? " (MAX)" : "  →  " + (lv + 1)), W / 2, y + 236, 30, "#8a5a2e");
+  text(info.stat, W / 2, y + 276, 22, "#a8784a");
+  text(info.val(lv) + (c == null ? "" : "  →  " + info.val(lv + 1)), W / 2, y + 314, 30, "#2e9a49");
+  const bw = 340, bh = 86, sx = Math.sin(p.t * 50) * 10 * p.shake, b = { x: W / 2 - bw / 2 + sx, y: y + 380, w: bw, h: bh };
+  drawBtnArt(c == null ? "brown" : save.bank >= c ? "green" : "red", b.x, b.y, bw, bh);
+  fitText(c == null ? "MAX!" : rp(c), b.x + bw / 2, b.y + bh / 2 - 3, 36, bw - 50, "#fff", "center", INK, 7);
+  p.btn = { x: W / 2 - bw / 2, y: b.y, w: bw, h: bh };
+  ctx.restore();
+}
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt); draw();
+  requestAnimationFrame(frame);
+}
+resize();
+(document.fonts && document.fonts.load ? document.fonts.load("40px 'Lilita One'").catch(() => {}) : Promise.resolve()).then(() => requestAnimationFrame(frame));
+}
+</script>
+</body>
+</html>
