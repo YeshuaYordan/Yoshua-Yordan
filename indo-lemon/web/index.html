@@ -1004,12 +1004,15 @@ const TOPUP = [
   { id: "topup_4", name: "Truck Uang",     mins: 100, price: "Rp 15.000", tag: "TERBAIK" },
 ];
 const topupAmount = t => Math.round(perMin() * t.mins);
+const FREE_IAP = true; // TEST ONLY: purchases are free while no store is connected. Set false before release.
 function buyTopup(t) { // store payment not connected yet
   if (window.nativePurchase) { window.nativePurchase(t.id).then(ok => { if (ok) { earn(topupAmount(t), W / 2, H / 2); sfx.welcome(); writeSave(); } }); return; }
+  if (FREE_IAP) { earn(topupAmount(t), W / 2, H / 2); sfx.welcome(); writeSave(); toast = { t: 0, text: "TES: Top Up gratis!" }; return; }
   sfx.no(); toast = { t: 0, text: "Pembayaran segera hadir!" };
 }
 function buyNoAds() { // store payment not connected yet; when it is, a successful purchase sets save.noAds = 1
   if (window.nativePurchase) { window.nativePurchase("no_ads").then(ok => { if (ok) { save.noAds = 1; writeSave(); sfx.big(); toast = { t: 0, text: "Tanpa Iklan aktif!" }; } }); return; }
+  if (FREE_IAP) { save.noAds = 1; writeSave(); sfx.big(); toast = { t: 0, text: "TES: Tanpa Iklan aktif!" }; return; }
   sfx.no(); toast = { t: 0, text: "Pembayaran segera hadir!" };
 }
 function gpTap(x, y) {
