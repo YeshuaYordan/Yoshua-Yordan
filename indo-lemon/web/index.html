@@ -1541,9 +1541,9 @@ function drawWelcome() {
 const MINE = {
   unlock: 10e9, // Rp 10M, on the Dunia map (needs Yogyakarta open; Surabaya needs Tambang open)
   max: 50, grow: 1.2, // levels 1-50; values grow by the same factor every level from the Lv 1 value to the Lv 50 value; costs x1.2 per level
-  shafts: [ { rate: 0.2, top: 10, open: 0, up: 2e10 }, { rate: 0.1, top: 10, open: 2e11, up: 1e11 }, { rate: 0.1, top: 10, open: 1e12, up: 5e11 } ], // each robot: max 10 diamonds/min at Lv 50
-  lift: { rate: 0.25, top: 30, up: 3e10 }, // Lv 50 carries all 3 maxed Lantai
-  wh: { cap: 60, top: 18000, up: 2e10 }, // Lv 50 holds 10 h of full production
+  shafts: [ { rate: 0.2, top: 10, open: 0, up: 1e10 }, { rate: 0.1, top: 10, open: 2e11, up: 5e10 }, { rate: 0.1, top: 10, open: 1e12, up: 2.5e11 } ], // each robot: max 10 diamonds/min at Lv 50
+  lift: { rate: 0.25, top: 30, up: 1.5e10 }, // Lv 50 carries all 3 maxed Lantai
+  wh: { cap: 60, top: 18000, up: 1e10 }, // Lv 50 holds 10 h of full production
 };
 if (!save.mine) save.mine = { sh: [1, 0, 0], lift: 1, wh: 1, stock: 0, at: Date.now() };
 const mineOpen = () => save.unlocked.includes("tambang");
