@@ -18,7 +18,7 @@ Never republish one game's artifact with the other game's file. New asset files 
 - ElevenLabs: generate only 2 takes per sound/music (save credits).
 - Screenshots: don't show progress screenshots; only send a screenshot of the final product/work (2026-12-08).
 - Ask before unexpected changes. Keep replies short; skip browser tests and screenshots for simple changes (save the user's credits).
-- Cheaper model hint (2026-12-08): at the start of a task, if it is simple (a price/number/text change, a small one-line fix, a notes update), say in one line that it is simple and the user can switch to a cheaper model with `/model` (Sonnet or Haiku) before you continue. Say nothing for bigger tasks (new features, art cutting, bot tests, debugging).
+- Cheaper model hint (2026-12-08): at the start of a task, if it is simple (a price/number/text change, a small one-line fix, a notes update), say in one line that it is simple and the user can switch to a cheaper model with `/model` (Sonnet or Haiku) before you continue. Say nothing for bigger tasks (new features, art cutting, bot tests, debugging) when already on Opus. If the session runs on a cheaper model (Sonnet/Haiku) and the task is big, say in one line that the user should switch to Opus with `/model` before you continue.
 - Arcane Fusion art rules: all Legend cards use the gold frame; Myth cards use the Phoenix Myth frame. Kitsune and Fenrir keep their original shots (`foxfire`, `fenrir`); the other 7 Myths use `MYTHFX` (`mx_<card>`) shots; Myth medals are `assets/img/<card>_medal.webp`.
 
 ## Key facts for every session
