@@ -1075,18 +1075,16 @@ function drawGamepass() {
   });
   ctx.restore();
 }
-// ---------- Transfer Uang: send money from the city you are in to another opened city ----------
-// to a harder city (higher costs) only 0.001% arrives; to an easier or equal city all of it arrives
+// ---------- Transfer Uang via the World Bank ----------
+// SETOR: city -> World Bank, only 0.001% arrives (tax). AMBIL: World Bank -> the city you are in, 100%.
 const DIA_RATE = 100e9; // Tukar: Rp 100M = 1 diamond (from the current city's money)
 const TRANSFER_TAX = 0.00001, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
 let tfPanel = null;
-const transferRate = to => CITY_CFG[to].cost > CC.cost ? TRANSFER_TAX : 1;
+if (save.bank == null) save.bank = 0;
 const cityIcon = c => ok(IMG[c.logo]) ? IMG[c.logo] : IMG[c.icon];
-function openTransfer() {
-  sfx.pop();
-  const other = CITIES.find(c => !c.mine && c.key !== save.city && cityOpen(c));
-  tfPanel = { t: 0, to: other ? other.key : null, pct: 3, press: 0, shake: 0 };
-}
+function openTransfer() { sfx.pop(); tfPanel = { t: 0, mode: "in", pct: 3, press: 0, shake: 0 }; }
+const tfAmount = p => Math.floor((p.mode === "in" ? save.money : save.bank) * TRANSFER_PCTS[p.pct]);
+const tfGot = (p, amt) => p.mode === "in" ? Math.floor(amt * TRANSFER_TAX) : amt;
 function tfTap(x, y) {
   const p = tfPanel;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); tfPanel = null; return; }
@@ -1096,15 +1094,14 @@ function tfTap(x, y) {
     save.money -= n * DIA_RATE; save.diamonds = (save.diamonds || 0) + n; moneyPulse = 1; diaPulse = 1;
     sfx.unlock(); toast = { t: 0, text: "+" + fmt(n) + " Diamond!" }; writeSave(); return;
   }
-  for (const r of p.rows || []) if (hit(r.r, x, y)) { sfx.toggle(); p.to = r.key; return; }
+  for (const m of p.modes || []) if (hit(m.r, x, y)) { if (p.mode !== m.k) { sfx.toggle(); p.mode = m.k; } return; }
   for (const c of p.chips || []) if (hit(c.r, x, y)) { sfx.toggle(); p.pct = c.i; return; }
   if (p.send && hit(p.send, x, y)) {
-    const amt = Math.floor(save.money * TRANSFER_PCTS[p.pct]);
-    if (!p.to || amt <= 0) { sfx.no(); p.shake = 1; return; }
-    const got = Math.floor(amt * transferRate(p.to)), d = save.cities[p.to] = save.cities[p.to] || {};
-    save.money -= amt; d.money = (d.money || 0) + got; moneyPulse = 1;
-    sfx.transfer(); p.press = 1; toast = { t: 0, text: "Terkirim +" + rp(got) + "!" };
-    writeSave();
+    const amt = tfAmount(p), got = tfGot(p, amt);
+    if (amt <= 0 || got <= 0) { sfx.no(); p.shake = 1; return; }
+    if (p.mode === "in") { save.money -= amt; save.bank += got; toast = { t: 0, text: "Masuk World Bank +" + rp(got) + "!" }; }
+    else { save.bank -= amt; save.money += got; toast = { t: 0, text: "Diambil +" + rp(got) + "!" }; }
+    moneyPulse = 1; sfx.transfer(); p.press = 1; writeSave();
   }
 }
 // code-drawn icon until there is art: money bundle with a curved arrow
@@ -1124,15 +1121,14 @@ function drawTransferIcon(cx, cy, s) {
 }
 function drawTransfer() {
   const p = tfPanel; p.t += 1 / 60; p.press = Math.max(0, p.press - 0.08); p.shake = Math.max(0, p.shake - 0.05);
-  const others = CITIES.filter(c => !c.mine && c.key !== save.city && cityOpen(c)), cur = CITIES.find(c => c.key === save.city);
-  const rowH = 104, listH = others.length ? others.length * (rowH + 12) : 120;
-  const exH = 34 + 104 + 18, a = Math.min(1, p.t / 0.18), w = 640, h = 630 + listH + exH, x = W / 2 - w / 2;
+  const cur = CITIES.find(c => c.key === save.city), rowH = 104;
+  const a = Math.min(1, p.t / 0.18), w = 640, h = 935, x = W / 2 - w / 2;
   const y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
   p.box = { x, y, w, h };
   ctx.save();
   p.close = panelFrame(x, y, w, h, IMG.icon_bank, "Transfer Uang", a);
   if (!ok(IMG.icon_bank)) drawTransferIcon(x + 92, y + 62, 0.95);
-  // Tukar: money -> diamonds (Rp 100M = 1, was 1T until 2026-12-08)
+  // Tukar: money -> diamonds
   let ry = y + 126;
   p.exShake = Math.max(0, (p.exShake || 0) - 0.05);
   text("Tukar Diamond", x + 28, ry + 16, 26, "#a8784a", "left");
@@ -1148,12 +1144,10 @@ function drawTransfer() {
     for (const [b, t] of [[b1, "x1"], [b2, "MAX"]]) { drawBtnArt(can > 0 ? "green" : "red", b.x + sx, b.y, b.w, b.h); text(t, b.x + b.w / 2 + sx, b.y + b.h / 2 - 2, 28, "#fff", "center", INK, 5); }
   }
   ry += 34 + 104 + 18;
-  // from: the city you are in
-  const row = (c, rx, ry, rw, money, sel, tag) => {
-    ctx.fillStyle = sel ? "#e2f5c8" : "#f3e6bd"; rr(rx, ry, rw, rowH, 20); ctx.fill(); ctx.lineWidth = sel ? 5 : 3; ctx.strokeStyle = sel ? "#3ab36c" : "#d9c49a"; ctx.stroke();
-    const ic = cityIcon(c);
+  const row = (ic, name, rx, ry, rw, money, tag, bg, edge) => {
+    ctx.fillStyle = bg; rr(rx, ry, rw, rowH, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = edge; ctx.stroke();
     if (ok(ic)) { const f = Math.min(80 / ic.naturalWidth, 84 / ic.naturalHeight), iw = ic.naturalWidth * f, ih = ic.naturalHeight * f; ctx.drawImage(ic, rx + 56 - iw / 2, ry + rowH / 2 - ih / 2, iw, ih); }
-    fitText(c.name, rx + 112, ry + 34, 30, rw - 290, INK, "left");
+    fitText(name, rx + 112, ry + 34, 30, rw - 290, INK, "left");
     fitText(rp(money), rx + 112, ry + 74, 28, rw - 290, "#2e9a49", "left");
     if (tag) {
       ctx.font = "22px " + FONT; const tw = ctx.measureText(tag[0]).width + 28;
@@ -1161,23 +1155,25 @@ function drawTransfer() {
       text(tag[0], rx + rw - tw / 2 - 16, ry + rowH / 2, 22, "#fff", "center", INK, 5);
     }
   };
-  text("Dari", x + 28, ry + 16, 26, "#a8784a", "left");
-  row(cur, x + 20, ry + 34, w - 40, save.money, false, null);
-  ry += 34 + rowH + 18;
-  text("Ke", x + 28, ry + 16, 26, "#a8784a", "left");
-  ry += 34; p.rows = [];
-  if (!others.length) {
-    ctx.fillStyle = "#f3e6bd"; rr(x + 20, ry, w - 40, 100, 20); ctx.fill();
-    text("Buka kota lain dulu di Dunia!", W / 2, ry + 50, 28, "#a8784a");
-    ry += 120;
-  } else for (const c of others) {
-    const r = { x: x + 20, y: ry, w: w - 40, h: rowH }, rate = transferRate(c.key);
-    p.rows.push({ key: c.key, r });
-    row(c, r.x, r.y, r.w, (save.cities[c.key] || {}).money || 0, p.to === c.key, rate < 1 ? ["Sampai " + String(+(rate * 100).toFixed(4)).replace(".", ",") + "%", "#e8483f"] : ["Sampai 100%", "#3ab36c"]);
-    ry += rowH + 12;
-  }
-  // how much: chips
-  ry += 6; p.chips = [];
+  const taxTxt = "Sampai " + String(+(TRANSFER_TAX * 100).toFixed(4)).replace(".", ",") + "%";
+  text("Kota kamu", x + 28, ry + 16, 26, "#a8784a", "left");
+  row(cityIcon(cur), cur.name, x + 20, ry + 34, w - 40, save.money, null, "#f3e6bd", "#d9c49a");
+  ry += 34 + rowH + 12;
+  row(IMG.icon_bank, "World Bank", x + 20, ry, w - 40, save.bank, p.mode === "in" ? [taxTxt, "#e8483f"] : ["Sampai 100%", "#3ab36c"], "#e2f0ff", "#8cc8ee");
+  ry += rowH + 18;
+  // mode: SETOR (city -> bank, taxed) / AMBIL (bank -> city, free)
+  p.modes = [];
+  const mw = (w - 40 - 12) / 2;
+  [["in", "SETOR ke Bank"], ["out", "AMBIL dari Bank"]].forEach(([k, t], i) => {
+    const r = { x: x + 20 + i * (mw + 12), y: ry, w: mw, h: 66 }, sel = p.mode === k;
+    p.modes.push({ k, r });
+    ctx.fillStyle = "#1e120a"; rr(r.x, r.y + 5, r.w, r.h, 18); ctx.fill();
+    ctx.fillStyle = sel ? (k === "in" ? "#f29b26" : "#3ab36c") : "#fff7d6"; rr(r.x, r.y, r.w, r.h, 18); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    fitText(t, r.x + r.w / 2, r.y + 34, 28, r.w - 24, sel ? "#fff" : "#a8784a", "center", sel ? INK : null, sel ? 5 : 0);
+  });
+  ry += 84;
+  // how much: chips (share of the city's money when depositing, of the bank when taking)
+  p.chips = [];
   const cw = (w - 40 - 3 * 12) / 4;
   TRANSFER_PCTS.forEach((v, i) => {
     const r = { x: x + 20 + i * (cw + 12), y: ry, w: cw, h: 66 }, sel = p.pct === i;
@@ -1188,19 +1184,19 @@ function drawTransfer() {
   });
   ry += 90;
   // summary
-  const amt = Math.floor(save.money * TRANSFER_PCTS[p.pct]), got = p.to ? Math.floor(amt * transferRate(p.to)) : 0;
+  const amt = tfAmount(p), got = tfGot(p, amt);
   ctx.fillStyle = "#f3e6bd"; rr(x + 20, ry, w - 40, 92, 20); ctx.fill();
-  text("Kirim", x + 44, ry + 28, 24, "#a8784a", "left"); fitText(rp(amt), x + 44, ry + 64, 32, w / 2 - 90, "#e8483f", "left", INK, 0);
+  text(p.mode === "in" ? "Dari kota" : "Dari bank", x + 44, ry + 28, 24, "#a8784a", "left"); fitText(rp(amt), x + 44, ry + 64, 32, w / 2 - 90, "#e8483f", "left", INK, 0);
   ctx.fillStyle = "#ffd523"; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath();
   ctx.moveTo(W / 2 - 22, ry + 38); ctx.lineTo(W / 2, ry + 38); ctx.lineTo(W / 2, ry + 26); ctx.lineTo(W / 2 + 24, ry + 46); ctx.lineTo(W / 2, ry + 66); ctx.lineTo(W / 2, ry + 54); ctx.lineTo(W / 2 - 22, ry + 54); ctx.closePath(); ctx.fill(); ctx.stroke();
   text("Sampai", x + w - 44, ry + 28, 24, "#a8784a", "right"); fitText(rp(got), x + w - 44, ry + 64, 32, w / 2 - 90, "#2e9a49", "right", INK, 0);
   ry += 110;
-  // send button
-  const can = p.to && amt > 0, sq = 1 - p.press * 0.05, sx = Math.sin(p.shake * 40) * p.shake * 8;
+  // button
+  const can = amt > 0 && got > 0, sq = 1 - p.press * 0.05, sx = Math.sin(p.shake * 40) * p.shake * 8;
   const b = { x: W / 2 - 160, y: ry, w: 320, h: 84 }; p.send = b;
   ctx.save(); ctx.translate(W / 2 + sx, ry + 42); ctx.scale(sq, sq); ctx.translate(-W / 2, -(ry + 42));
   drawBtnArt(can ? "green" : "red", b.x, b.y, b.w, b.h);
-  text("KIRIM", W / 2, ry + 40, 38, "#fff", "center", INK, 8);
+  text(p.mode === "in" ? "SETOR" : "AMBIL", W / 2, ry + 40, 38, "#fff", "center", INK, 8);
   ctx.restore();
   ctx.restore();
 }
