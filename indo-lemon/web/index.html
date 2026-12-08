@@ -52,7 +52,7 @@ const SRC = {
 };
 // Buyers: before (walking in, waiting) and after (happy with a cup). The art faces left.
 const BUYERS = ["boy", "girl", "office", "hijab", "ojek", "tourist"];
-for (const b of BUYERS) for (const st of ["before", "after", "stand"]) SRC["buyer_" + b + "_" + st] = "assets/img/buyer_" + b + "_" + st + ".webp";
+for (const b of [...BUYERS, "rich"]) for (const st of ["before", "after", "stand"]) SRC["buyer_" + b + "_" + st] = "assets/img/buyer_" + b + "_" + st + ".webp";
 let BUYER_H = 300; // follows the seller's full height (set every frame in drawStandAndSeller)
 // Standing pose (used while waiting in the queue); height in the source sheet keeps hats and helmets taller.
 const STAND_H = { boy: 563, girl: 562, office: 568, hijab: 570, ojek: 595, tourist: 603 };
@@ -277,10 +277,11 @@ function spawnCustomer() {
   customers.push({
     x: fromLeft ? -60 : W + 60, y: L.ground + L.rowOff + Math.random() * 100,
     tx: 0, ty: 0, state: "walk", slot: -1, dir: fromLeft ? 1 : -1,
-    kind: pick(BUYERS), skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), style: (Math.random() * 3) | 0,
+    kind: null, skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), style: (Math.random() * 3) | 0,
     s: 0.9 + Math.random() * 0.2, ph: Math.random() * 6, wait: 0, cup: false, mood: 0, speed: 210 + Math.random() * 60,
-    dia: Math.random() < DIA_BUYER, // rare buyer who pays 1 diamond instead of money (placeholder look until the user's art)
+    dia: Math.random() < DIA_BUYER, // rare buyer who pays 1 diamond instead of money (the user's "rich" art)
   });
+  { const c = customers[customers.length - 1]; c.kind = c.dia ? "rich" : pick(BUYERS); }
   assignSlots();
 }
 function queueList() { return customers.filter(c => c.state === "walk" || c.state === "wait"); }
@@ -525,22 +526,16 @@ function drawBuyer(c) {
   const standIm = IMG["buyer_" + c.kind + "_stand"], standing = !walking && !c.cup && ok(standIm);
   const im = standing ? standIm : IMG["buyer_" + c.kind + "_" + (c.cup ? "after" : "before")];
   if (!ok(im)) return drawKid(c);
-  const h = (standing ? BUYER_H * 1.02 * (STAND_H[c.kind] || 565) / 565 : BUYER_H) * c.s, w = h * im.naturalWidth / im.naturalHeight;
+  // rich (diamond) buyer: all 3 pictures share one scale (walking body = 300 px), so size follows the picture height
+  const h = (c.kind === "rich" ? BUYER_H * im.naturalHeight / 300 : standing ? BUYER_H * 1.02 * (STAND_H[c.kind] || 565) / 565 : BUYER_H) * c.s, w = h * im.naturalWidth / im.naturalHeight;
   const bob = walking ? Math.abs(Math.sin(c.ph)) * 7 : 0;
   const tilt = walking ? Math.sin(c.ph) * 0.045 : 0;
   const breathe = walking ? 1 : 1 + Math.sin(time * 3 + c.ph) * 0.012;
   ctx.fillStyle = "rgba(60,40,20,.25)"; ctx.beginPath(); ctx.ellipse(c.x, c.y, w * 0.32, 9 * c.s, 0, 0, 7); ctx.fill();
-  if (c.dia && !c.cup) { // diamond buyer: blue glow behind
-    const g = ctx.createRadialGradient(c.x, c.y - h * 0.5, 10, c.x, c.y - h * 0.5, h * 0.6);
-    g.addColorStop(0, "rgba(120,215,255," + (0.45 + Math.sin(time * 5 + c.ph) * 0.12) + ")"); g.addColorStop(1, "rgba(120,215,255,0)");
-    ctx.fillStyle = g; ctx.fillRect(c.x - h * 0.6, c.y - h * 1.1, h * 1.2, h * 1.2);
-  }
   ctx.save(); ctx.translate(c.x, c.y - bob); ctx.rotate(tilt * c.dir); ctx.scale(c.dir > 0 ? -1 : 1, breathe);
   ctx.drawImage(im, -w / 2, -h, w, h);
   ctx.restore();
-  if (c.dia && !c.cup && ok(IMG.diamond)) { // bobbing diamond above the head + twinkles
-    const di = IMG.diamond, dh = 54 + Math.sin(time * 6 + c.ph) * 4, dw = dh * di.naturalWidth / di.naturalHeight, dy = c.y - bob - h - 34 + Math.sin(time * 3 + c.ph) * 6;
-    ctx.drawImage(di, c.x - dw / 2, dy - dh / 2, dw, dh);
+  if (c.dia && !c.cup) { // twinkles around the diamond buyer
     for (let i = 0; i < 3; i++) { const a = time * 2 + i * 2.1 + c.ph, k = 0.5 + 0.5 * Math.sin(time * 7 + i * 2); ctx.fillStyle = "rgba(255,255,255," + k + ")"; const sx = c.x + Math.cos(a) * w * 0.45, sy = c.y - bob - h * 0.55 + Math.sin(a * 1.3) * h * 0.35; ctx.beginPath(); ctx.moveTo(sx, sy - 9); ctx.lineTo(sx + 3, sy); ctx.lineTo(sx, sy + 9); ctx.lineTo(sx - 3, sy); ctx.closePath(); ctx.fill(); }
   }
 }
