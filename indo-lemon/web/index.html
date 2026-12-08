@@ -1536,16 +1536,18 @@ function drawWelcome() {
 // Production = min(total of the Lantai, Lift). Upgrades are paid with the money of the city you are in.
 const MINE = {
   unlock: 10e9, // Rp 10M, on the Dunia map (needs Yogyakarta open; Surabaya needs Tambang open)
-  max: 10, grow: 1.8, lvStep: 0.1, // every level +10% of a Lantai's base speed; costs x1.8 per level
-  shafts: [ { rate: 0.2, open: 0, up: 2e10 }, { rate: 0.1, open: 2e11, up: 1e11 }, { rate: 0.1, open: 1e12, up: 5e11 } ],
-  lift: { rate: 0.25, step: 0.03, up: 3e10 },
-  wh: { cap: 60, step: 30, up: 2e10 },
+  max: 50, grow: 1.2, // levels 1-50; values grow by the same factor every level from the Lv 1 value to the Lv 50 value; costs x1.2 per level
+  shafts: [ { rate: 0.2, top: 10, open: 0, up: 2e10 }, { rate: 0.1, top: 10, open: 2e11, up: 1e11 }, { rate: 0.1, top: 10, open: 1e12, up: 5e11 } ], // each robot: max 10 diamonds/min at Lv 50
+  lift: { rate: 0.25, top: 30, up: 3e10 }, // Lv 50 carries all 3 maxed Lantai
+  wh: { cap: 60, top: 18000, up: 2e10 }, // Lv 50 holds 10 h of full production
 };
 if (!save.mine) save.mine = { sh: [1, 0, 0], lift: 1, wh: 1, stock: 0, at: Date.now() };
 const mineOpen = () => save.unlocked.includes("tambang");
-const shV = (i, lv) => lv ? MINE.shafts[i].rate * (1 + MINE.lvStep * (lv - 1)) : 0;
-const liftV = lv => MINE.lift.rate + MINE.lift.step * (lv - 1);
-const whV = lv => MINE.wh.cap + MINE.wh.step * (lv - 1);
+const mineCurve = (a, b, lv) => a * Math.pow(b / a, (Math.min(lv, MINE.max) - 1) / (MINE.max - 1));
+const shV = (i, lv) => lv ? mineCurve(MINE.shafts[i].rate, MINE.shafts[i].top, lv) : 0;
+const liftV = lv => mineCurve(MINE.lift.rate, MINE.lift.top, lv);
+const whV = lv => Math.round(mineCurve(MINE.wh.cap, MINE.wh.top, lv));
+const liftAnimK = () => Math.min(3, liftV(save.mine.lift) / MINE.lift.rate); // animation speed only (the real rate can be x120)
 const digRate = () => save.mine.sh.reduce((s, lv, i) => s + shV(i, lv), 0);
 const mineRate = () => Math.min(digRate(), liftV(save.mine.lift)); // diamonds per minute
 const mineCap = () => whV(save.mine.wh);
@@ -1690,7 +1692,7 @@ function liftPlan(m, o, k) { // stops (cage top y, relative to o) and timings fo
 function LCG_H() { const c = IMG.mine_cage; return LIFT_W / LIFT_SRC * LIFT_CAGE_SRC * c.naturalHeight / c.naturalWidth; }
 function drawLift(m, o, LC, deepest, t, LF, LCG) {
   const s = LIFT_W / LIFT_SRC, fh = LIFT_W * LF.naturalHeight / LF.naturalWidth, fx = LC - LIFT_ROPE[0] * s, fyTop = o + 282 - fh;
-  const k = liftV(m.lift) / MINE.lift.rate, plan = liftPlan(m, o, k), tt = t % plan.T;
+  const k = liftAnimK(), plan = liftPlan(m, o, k), tt = t % plan.T;
   let cyRel = plan.seg[0].a, dir = 0, loaded = 0;
   for (const g of plan.seg) if (tt >= g.t0 && tt < g.t1) {
     const f = (tt - g.t0) / (g.t1 - g.t0), e = 0.5 - 0.5 * Math.cos(f * Math.PI);
@@ -1761,7 +1763,7 @@ function minerPose(n, x, feet, sc, flip, dy = 0) {
   ctx.restore();
 }
 function drawMiner(i, lv, F, t, xDig, xLift) { // one Lantai's robot: digs, cheers, hauls diamonds to the lift and back, rests now and then
-  const sc = 0.53, tt = t * (1 + 0.04 * (lv - 1)) + i * 3.7, D = xDig - xLift, wt = D / 120;
+  const sc = 0.53, tt = t * (1 + 0.02 * (lv - 1)) + i * 3.7, D = xDig - xLift, wt = D / 120;
   const seq = [["dig", 3.2], ["cheer", 1.1], ["dig", 3.2], ["haul", wt], ["drop", 0.6], ["back", wt], ["dig", 3.2], ["rest", 2.2], ["dig", 3.2], ["map", 1.8], ["dig", 3.2], ["haul2", wt], ["drop", 0.6], ["back", wt]];
   const T = seq.reduce((a, q) => a + q[1], 0); let u = tt % T, k = 0;
   while (u >= seq[k][1]) { u -= seq[k][1]; k++; }
@@ -1843,7 +1845,7 @@ function drawMineScene(mn, m, top, t) {
   if (ok(CG)) {
     const cw = 84, ch = cw * CG.naturalHeight / CG.naturalWidth, cx = X(LAY.shaft), pinY = Y(LAY.pin[1]);
     const stops = [X(LAY.ground) - ch]; m.sh.forEach((lv, i) => { if (lv) stops.push(X(LAY.floor0 + i * LAY.floorGap) - ch); });
-    const run = liftRun(stops, liftV(m.lift) / MINE.lift.rate, t), cTop = y0 + run.y;
+    const run = liftRun(stops, liftAnimK(), t), cTop = y0 + run.y;
     // rope: the user's twisted steel strip repeated from the cage up to the frame pin, so it moves with the cage
     const s = cw / 513, rw = 46 * s, rh = 66 * s, ropeTop = pinY, ropeBot = cTop + 2;
     if (ok(RP) && ropeBot > ropeTop) {
@@ -1949,7 +1951,7 @@ function drawMine() {
   ctx.restore();
   }
   // cage: travels between the surface and the deepest open Lantai (faster with a better lift)
-  const yTop = o + 196, yBot = o + MINE_SURF + deepest * MINE_ROW + 120, per = 9 / (liftV(m.lift) / MINE.lift.rate);
+  const yTop = o + 196, yBot = o + MINE_SURF + deepest * MINE_ROW + 120, per = 9 / liftAnimK();
   const ph = (t % per) / per, tri = ph < 0.5 ? ph * 2 : 2 - ph * 2, cy = yTop + (yBot - yTop) * (0.5 - 0.5 * Math.cos(tri * Math.PI));
   ctx.strokeStyle = "#ddd"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(lx + lw / 2, wy); ctx.lineTo(lx + lw / 2, cy - 34); ctx.stroke();
   ctx.fillStyle = "#8a9099"; rr(lx + 14, cy - 34, lw - 28, 76, 8); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
@@ -2068,7 +2070,7 @@ const MINE_INFO = {
 function drawMinePop() {
   const p = mine.pop; p.t += 1 / 60; p.shake = Math.max(0, p.shake - 0.06);
   const a = Math.min(1, p.t / 0.18), k = p.k, sh = k[0] === "s", i = sh ? +k[2] : 0;
-  const info = sh ? { title: "Lantai " + (i + 1), stat: "Kecepatan gali", val: lv => dec(shV(i, lv)) + " / menit", desc: "Robot menggali 10% lebih cepat" } : MINE_INFO[k];
+  const info = sh ? { title: "Lantai " + (i + 1), stat: "Kecepatan gali", val: lv => dec(shV(i, lv)) + " / menit", desc: "Robot menggali lebih cepat (maks 10 / menit)" } : MINE_INFO[k];
   const lv = sh ? save.mine.sh[i] : save.mine[k], c = mineCost(k);
   const w = 620, h = 520, x = (W - w) / 2, y = H / 2 - h / 2;
   ctx.save();
