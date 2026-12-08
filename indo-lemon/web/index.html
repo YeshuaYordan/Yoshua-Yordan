@@ -671,9 +671,14 @@ function drawHud() {
 const CITIES = [
   { key: "balikpapan", name: "Balikpapan", island: "Kalimantan", logo: "city_balikpapan", icon: "map_balikpapan", open: true },
   { key: "yogyakarta", name: "Yogyakarta", island: "Jawa", icon: "map_yogyakarta", open: true },
-  { key: "surabaya", name: "Surabaya", island: "Jawa", icon: "map_surabaya" }, { key: "c4", name: "???" }, { key: "c5", name: "???" },
+  { key: "surabaya", name: "Surabaya", island: "Jawa", icon: "map_surabaya", unlockDia: 200 }, { key: "c4", name: "???" }, { key: "c5", name: "???" },
 ];
 const cityOpen = c => save.unlocked.includes(c.key);
+// unlock rules: a city can only be bought once the city before it is open; price in money (CITY_CFG.unlock) or diamonds (unlockDia)
+const prevOpen = c => { const i = CITIES.indexOf(c); return i <= 0 || cityOpen(CITIES[i - 1]); };
+const playable = c => !!(c.open && CITY_CFG[c.key]);
+const cityCost = c => c.unlockDia ? { dia: c.unlockDia } : CITY_CFG[c.key] && CITY_CFG[c.key].unlock ? { money: CITY_CFG[c.key].unlock } : null;
+const costText = k => k.dia ? fmt(k.dia) + " Diamond" : rp(k.money);
 // money per minute of any city from its saved progress (same formula as perMin)
 function perMinFor(key, d) {
   const cfg = CITY_CFG[key]; if (!cfg) return 0;
@@ -730,13 +735,16 @@ cv.addEventListener("pointerup", e => {
     if (world && Math.hypot(x - p.x, y - p.y) < 90) {
       if (c.key === save.city) { sfx.pop(); world.msg = { t: 0, text: "Kamu sedang di " + c.name + "!" }; }
       else if (cityOpen(c)) { sfx.travel(); world = null; switchCity(c.key); }
-      else if (c.open && CITY_CFG[c.key] && CITY_CFG[c.key].unlock) {
-        const cost = CITY_CFG[c.key].unlock;
-        if (save.money < cost) { sfx.no(); world.msg = { t: 0, text: "Butuh " + rp(cost) + " untuk buka!" }; }
+      else if (c.name !== "???" && !prevOpen(c)) { sfx.no(); world.msg = { t: 0, text: "Buka " + CITIES[CITIES.indexOf(c) - 1].name + " dulu!" }; }
+      else if (!playable(c) && cityCost(c)) { sfx.no(); world.msg = { t: 0, text: c.name + " segera hadir! (Buka: " + costText(cityCost(c)) + ")" }; }
+      else if (playable(c) && cityCost(c)) {
+        const k = cityCost(c), have = k.dia ? (save.diamonds || 0) >= k.dia : save.money >= k.money;
+        if (!have) { sfx.no(); world.msg = { t: 0, text: "Butuh " + costText(k) + " untuk buka!" }; }
         else if (world.ask === c.key) { // second tap: buy it
-          save.money -= cost; save.unlocked.push(c.key); sfx.unlock(); world = null; switchCity(c.key);
+          if (k.dia) { save.diamonds -= k.dia; diaPulse = 1; } else save.money -= k.money;
+          save.unlocked.push(c.key); sfx.unlock(); world = null; switchCity(c.key);
           toast = { t: 0, text: c.name + " terbuka!" };
-        } else { sfx.pop(); world.ask = c.key; world.msg = { t: 0, text: "Ketuk lagi untuk buka (" + rp(cost) + ")" }; }
+        } else { sfx.pop(); world.ask = c.key; world.msg = { t: 0, text: "Ketuk lagi untuk buka (" + costText(k) + ")" }; }
       }
       else { sfx.no(); world.msg = { t: 0, text: c.name === "???" ? "Kota rahasia, segera hadir!" : c.name + " segera hadir!" }; }
     }
@@ -818,8 +826,8 @@ function drawWorld() {
     ctx.fillStyle = "#1e120a"; rr(p.x - nw / 2, p.y + 52, nw, 50, 25); ctx.fill();
     ctx.fillStyle = cur ? "#3ab36c" : "#8a5a2e"; rr(p.x - nw / 2, p.y + 47, nw, 50, 25); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
     text(c.name, p.x, p.y + 72, 30, "#fff", "center", INK, 6);
-    const un = CITY_CFG[c.key] && CITY_CFG[c.key].unlock;
-    const tag = cur ? "Sedang main" : cityOpen(c) ? "Ketuk untuk main" : c.open && un ? "Buka: " + rp(un) : known ? "Segera hadir" : "Rahasia";
+    const un = cityCost(c);
+    const tag = cur ? "Sedang main" : cityOpen(c) ? "Ketuk untuk main" : !known ? "Rahasia" : !prevOpen(c) ? "Terkunci" : un ? (playable(c) ? "" : "Segera · ") + "Buka: " + costText(un) : "Segera hadir";
     ctx.font = "20px " + FONT; const tw = ctx.measureText(tag).width + 28;
     ctx.fillStyle = cur ? "#ffd523" : "#fff7d6"; rr(p.x - tw / 2, p.y + 104, tw, 32, 16); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
     text(tag, p.x, p.y + 121, 20, cur ? INK : "#7d6a52");
