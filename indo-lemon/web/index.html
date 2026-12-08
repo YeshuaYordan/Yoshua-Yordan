@@ -269,6 +269,8 @@ const HAIR = ["#3a2416", "#1f1410", "#7a4a22", "#d0902e", "#b4471f", "#2b2b2b"];
 const SHIRT = ["#e8483f", "#2f8fd8", "#3ab36c", "#f29b26", "#8a56c8", "#ef6fa6", "#18a5a5", "#f4f4ee"];
 const pick = a => a[(Math.random() * a.length) | 0];
 
+const DIA_BUYER = 1 / 50; // about 1 in 50 buyers, every city
+let diaFly = [];
 function spawnCustomer() {
   if (customers.filter(c => c.state !== "leave").length >= Math.min(maxQueue(), SLOTS.length)) return;
   const fromLeft = Math.random() < 0.5;
@@ -277,6 +279,7 @@ function spawnCustomer() {
     tx: 0, ty: 0, state: "walk", slot: -1, dir: fromLeft ? 1 : -1,
     kind: pick(BUYERS), skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), style: (Math.random() * 3) | 0,
     s: 0.9 + Math.random() * 0.2, ph: Math.random() * 6, wait: 0, cup: false, mood: 0, speed: 210 + Math.random() * 60,
+    dia: Math.random() < DIA_BUYER, // rare buyer who pays 1 diamond instead of money (placeholder look until the user's art)
   });
   assignSlots();
 }
@@ -302,7 +305,11 @@ function finishBrew() {
   c.state = "leave"; c.cup = true; c.mood = 1;
   c.dir = Math.random() < 0.5 ? -1 : 1; c.tx = c.dir < 0 ? -80 : W + 80;
   const r = standRect(), st = STANDS[save.stand];
-  earn(price() * (boostOn("sell") ? 2 : 1), r.x + r.w * st.sx, r.y + r.h * st.ct - 10);
+  if (c.dia) { // pays 1 diamond
+    const fx = r.x + r.w * st.sx, fy = r.y + r.h * st.ct - 10;
+    diaFly.push({ x: fx, y: fy, t: 0 }); sfx.unlock(); say(c, "PAKAI DIAMOND!");
+    for (let i = 0; i < 14; i++) stars.push({ x: fx, y: fy, vx: (Math.random() - 0.5) * 360, vy: -160 - Math.random() * 260, t: 0, life: 0.8, r: 0, vr: 6, col: pick(["#5fc8ff", "#bdf0ff", "#ffffff", "#2f8fd8"]), sz: 7 + Math.random() * 7, drop: true });
+  } else earn(price() * (boostOn("sell") ? 2 : 1), r.x + r.w * st.sx, r.y + r.h * st.ct - 10);
   save.served++; sfx.serve();
   if (Math.random() < 0.35) say(c, pick(["SEGAR!", "ENAK!", "MANTAP!", "DINGIN!", "ASAM MANIS!"]));
   assignSlots();
@@ -523,9 +530,19 @@ function drawBuyer(c) {
   const tilt = walking ? Math.sin(c.ph) * 0.045 : 0;
   const breathe = walking ? 1 : 1 + Math.sin(time * 3 + c.ph) * 0.012;
   ctx.fillStyle = "rgba(60,40,20,.25)"; ctx.beginPath(); ctx.ellipse(c.x, c.y, w * 0.32, 9 * c.s, 0, 0, 7); ctx.fill();
+  if (c.dia && !c.cup) { // diamond buyer: blue glow behind
+    const g = ctx.createRadialGradient(c.x, c.y - h * 0.5, 10, c.x, c.y - h * 0.5, h * 0.6);
+    g.addColorStop(0, "rgba(120,215,255," + (0.45 + Math.sin(time * 5 + c.ph) * 0.12) + ")"); g.addColorStop(1, "rgba(120,215,255,0)");
+    ctx.fillStyle = g; ctx.fillRect(c.x - h * 0.6, c.y - h * 1.1, h * 1.2, h * 1.2);
+  }
   ctx.save(); ctx.translate(c.x, c.y - bob); ctx.rotate(tilt * c.dir); ctx.scale(c.dir > 0 ? -1 : 1, breathe);
   ctx.drawImage(im, -w / 2, -h, w, h);
   ctx.restore();
+  if (c.dia && !c.cup && ok(IMG.diamond)) { // bobbing diamond above the head + twinkles
+    const di = IMG.diamond, dh = 54 + Math.sin(time * 6 + c.ph) * 4, dw = dh * di.naturalWidth / di.naturalHeight, dy = c.y - bob - h - 34 + Math.sin(time * 3 + c.ph) * 6;
+    ctx.drawImage(di, c.x - dw / 2, dy - dh / 2, dw, dh);
+    for (let i = 0; i < 3; i++) { const a = time * 2 + i * 2.1 + c.ph, k = 0.5 + 0.5 * Math.sin(time * 7 + i * 2); ctx.fillStyle = "rgba(255,255,255," + k + ")"; const sx = c.x + Math.cos(a) * w * 0.45, sy = c.y - bob - h * 0.55 + Math.sin(a * 1.3) * h * 0.35; ctx.beginPath(); ctx.moveTo(sx, sy - 9); ctx.lineTo(sx + 3, sy); ctx.lineTo(sx, sy + 9); ctx.lineTo(sx - 3, sy); ctx.closePath(); ctx.fill(); }
+  }
 }
 
 // Placeholder customer, drawn in code (used only while a buyer picture is not loaded).
@@ -872,6 +889,16 @@ if (!save.boost) save.boost = {};
 const boostOn = k => (save.boost[k] || 0) > 0;
 const tapMult = () => boostOn("tap") ? 3 : 1;
 function updateBoosts(dt) { for (const k in save.boost) { save.boost[k] -= dt; if (save.boost[k] <= 0) delete save.boost[k]; } }
+function drawDiaFly() { // a paid diamond arcs into the HUD diamond pill
+  const di = IMG.diamond;
+  diaFly = diaFly.filter(f => {
+    f.t += 1 / 60; const k = Math.min(1, f.t / 0.8), e = k * k * (3 - 2 * k);
+    const tx = HUD.diaX || 60, ty = HUD.diaY || 300, x = f.x + (tx - f.x) * e, y = f.y + (ty - f.y) * e - Math.sin(k * Math.PI) * 160;
+    if (ok(di)) { const dh = 64 - 20 * k, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, x - dw / 2, y - dh / 2, dw, dh); }
+    if (k >= 1) { save.diamonds = (save.diamonds || 0) + 1; diaPulse = 1; sfx.coin(); writeSave(); return false; }
+    return true;
+  });
+}
 function drawBoosts() {
   let i = 0;
   for (const a of AD_KINDS) {
@@ -1366,6 +1393,7 @@ function draw() {
   drawFever();
   drawAdIcon();
   drawBoosts();
+  drawDiaFly();
   drawFeverLogo();
   drawBar();
   if (shop) drawShop();
