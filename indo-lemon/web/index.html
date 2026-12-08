@@ -272,7 +272,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const DIA_BUYER = 1 / 50; // about 1 in 50 buyers, every city
 let diaFly = [];
 function spawnCustomer() {
-  if (customers.filter(c => c.state !== "leave").length >= Math.min(maxQueue(), SLOTS.length)) return;
+  if (!boostOn("rush") && customers.filter(c => c.state !== "leave").length >= Math.min(maxQueue(), SLOTS.length)) return; // Pembeli Ramai ignores the queue limit
   const fromLeft = Math.random() < 0.5;
   customers.push({
     x: fromLeft ? -60 : W + 60, y: L.ground + L.rowOff + Math.random() * 100,
@@ -287,7 +287,11 @@ function spawnCustomer() {
 function queueList() { return customers.filter(c => c.state === "walk" || c.state === "wait"); }
 function assignSlots() {
   const q = queueList();
-  q.forEach((c, i) => { c.slot = i; const s = SLOTS[Math.min(i, SLOTS.length - 1)]; c.tx = s.x; c.ty = s.y; });
+  const n = SLOTS.length;
+  q.forEach((c, i) => { // extra buyers (Pembeli Ramai) squeeze in between the slots, a little lower
+    c.slot = i; const s = SLOTS[i % n], o = Math.floor(i / n);
+    c.tx = Math.max(40, Math.min(W - 40, s.x + (o ? (o % 2 ? 38 : -38) : 0))); c.ty = s.y + o * 24;
+  });
 }
 
 function standRect() {
