@@ -9482,6 +9482,7 @@ function chamberDrop(d, p) {
   if (other) { const b = slotPos(d.from, d.index); other.setHome(b.x, b.y); }
 }
 function visibleButtons() {
+  if (exitAsk) return [exitYesBtn, exitNoBtn];
   if (settingsOpen) return settingsButtons();
   if (testPick) return [btn.testClose, ...testBtns];
   if (speedOffer) return shopBusy ? [] : [btn.speedBuy, btn.speedNo];
@@ -10804,7 +10805,7 @@ function lobbyDown(p) {
 function lobbyMove(p) {
   const s = lobbySwipe, dx = p.x - s.x0;
   if (cardInfo) { const dy = p.y - s.y0; if (Math.abs(dy) > 8) { s.vscroll = true; if (s.btn) s.btn.down = false; cardInfo.scroll = clamp((s.scroll0 ?? (s.scroll0 = cardInfo.scroll || 0)) - dy, 0, cardInfo.maxScroll || 0); } return; }
-  if (summonReveal || ratesOpen || cardInfo || castleOpen || shopOpen || dailyOpen || bioOpen || guide || settingsOpen || tutBlocking()) return;
+  if (summonReveal || ratesOpen || cardInfo || castleOpen || shopOpen || dailyOpen || bioOpen || guide || settingsOpen || exitAsk || tutBlocking()) return;
   if (missionsOpen) { if (missionsTab === 1) { const dy = p.y - s.y0; if (Math.abs(dy) > 10) { s.vscroll = true; if (s.btn) s.btn.down = false; achScroll = (s.scroll0 ?? (s.scroll0 = achScroll)) - dy; } } return; }
   const dy = p.y - s.y0;
   if (s.onPlay) {
@@ -11580,9 +11581,57 @@ function drawDeleteAsk() {
   btn.deleteYes.x = x + 40; btn.deleteNo.x = x + w - 40 - btn.deleteNo.w; btn.deleteYes.y = btn.deleteNo.y = y + h - 110;
   drawBtn(btn.deleteYes); drawBtn(btn.deleteNo);
 }
+// Rate / Share (Settings, tester feedback 2026-12-09): Android opens the Play Store page / the share sheet through AndroidApp;
+// the web build opens the store page in a new tab and shares with navigator.share or copies the link. No reward for rating (Play policy).
+const PLAY_URL = "https://play.google.com/store/apps/details?id=arcanefusion.app";
+const SHARE_TEXT = "Merge elemental cards, fuse legends and defend your castle! Play Arcane Fusion: " + PLAY_URL;
+let linkCopiedT = 0;
+const appApi = () => window.AndroidApp || null;
+function rateGame() {
+  playUi("ui_pick");
+  const a = appApi(); if (a) { try { a.rate(); return; } catch (e) {} }
+  try { window.open(PLAY_URL, "_blank"); } catch (e) {}
+}
+function shareGame() {
+  playUi("ui_pick");
+  const a = appApi(); if (a) { try { a.share(SHARE_TEXT); return; } catch (e) {} }
+  if (navigator.share) { navigator.share({ title: "Arcane Fusion", text: SHARE_TEXT, url: PLAY_URL }).catch(() => {}); return; }
+  try { navigator.clipboard.writeText(SHARE_TEXT).then(() => { linkCopiedT = performance.now() + 2000; }, () => {}); } catch (e) {}
+}
+const rateBtn = Object.assign(makeBtn("Rate the game", 0, 0, 286, 64, rateGame, 22), { fill: "#ffd66b", fillDown: "#e8b94a" });
+const shareBtn = Object.assign(makeBtn("Share with friends", 0, 0, 286, 64, shareGame, 22), { fill: "#9fd7ff", fillDown: "#7bbfee" });
+// Android Back (tester feedback): MainActivity asks window.onBackKey(); true = handled here. It closes the top panel,
+// pauses a battle, and on the lobby / game over asks "Exit the game?" instead of leaving at once.
+let exitAsk = false;
+const exitYesBtn = Object.assign(makeBtn("Exit", 0, 0, 240, 76, () => { exitAsk = false; try { writeSave(); } catch (e) {} const a = appApi(); try { if (a) a.exit(); } catch (e) {} }, 26), { fill: "#e0604f", fillDown: "#c44a3a" });
+const exitNoBtn = makeBtn("Stay", 0, 0, 240, 76, () => { exitAsk = false; playUi("ui_pick"); }, 26);
+function drawExitAsk() { PANEL_DARK++; try { drawExitAskBody(); } finally { PANEL_DARK--; } }
+function drawExitAskBody() {
+  dim(0.6);
+  const w = 560, h = 330, x = W / 2 - w / 2, y = H / 2 - h / 2;
+  questFrame(x, y, w, h, 24);
+  text("Exit the game?", W / 2, y + 80, 40, INK, { font: DISPLAY, weight: 900 });
+  text("Your progress is saved.", W / 2, y + 140, 22, "#6b3a22", { weight: 700 });
+  exitYesBtn.x = x + 40; exitNoBtn.x = x + w - 40 - exitNoBtn.w; exitYesBtn.y = exitNoBtn.y = y + h - 110;
+  drawBtn(exitYesBtn); drawBtn(exitNoBtn);
+}
+const BACK_CLOSERS = ["deleteNo", "cuClose", "recipeClose", "shopCancel", "closeRates", "closeInfo", "revealOk", "settingsClose", "shopClose", "starterClose", "dailyClose", "bioClose", "chalClose", "missionsClose", "questsClose", "testClose", "speedNo", "aiLater", "guideClose", "closeBook", "cancelSpell", "closeAltar", "resume"];
+window.onBackKey = function () {
+  try {
+    if (exitAsk) { exitAsk = false; return true; }
+    if (nameOpen) { if (!nameFirst) closeNameBox(); return true; }
+    if (drag || fusion || adSim || adBusy || shopBusy || deleting) return true;
+    const vis = visibleButtons();
+    for (const k of BACK_CLOSERS) { const b = btn[k]; if (b && vis.includes(b)) { b.onTap(); return true; } }
+    if (castleOpen) { castleOpen = false; return true; }
+    if ((state === "wave" || state === "break") && !paused) { paused = true; playUi("ui_pick"); return true; }
+    if (state === "title" || state === "gameover") { exitAsk = true; playUi("ui_pick"); return true; }
+    return true;
+  } catch (e) { return false; }
+};
 function drawSettings() {
   dim(0.75);
-  const x = 40, w = W - 80, h = 1090, y = Math.max(30, H / 2 - h / 2);
+  const x = 40, w = W - 80, h = ON_CG ? 1090 : 1180, y = Math.max(30, H / 2 - h / 2);
   questFrame(x, y, w, h, 24);
   text("Settings", W / 2, y + 64, 44, INK, { font: DISPLAY, weight: 900 });
   settingRows.forEach((r, i) => {
@@ -11608,12 +11657,17 @@ function drawSettings() {
   btn.deleteData.y = btn.adPrivacy.y = y + h - 186;
   btn.deleteData.x = two ? x + 20 : W / 2 - btn.deleteData.w / 2; drawBtn(btn.deleteData);
   if (two) { btn.adPrivacy.x = x + w - 20 - btn.adPrivacy.w; drawBtn(btn.adPrivacy); }
+  if (!ON_CG) {
+    rateBtn.y = shareBtn.y = y + h - 276; rateBtn.x = x + 24; shareBtn.x = x + w - 24 - shareBtn.w;
+    drawBtn(rateBtn); drawBtn(shareBtn);
+    if (linkCopiedT > performance.now()) text("Link copied!", W / 2, y + h - 290, 18, "#2f7a2d", { weight: 800 });
+  }
   if (deleteAsk) drawDeleteAsk();
 }
 const settingToggles = {};
 for (const r of settingRows) if (r.kind === "bool") settingToggles[r.key] = makeBtn("On", 0, 0, 120, 60, () => { settings[r.key] = !settings[r.key]; saveSettings(); playUi("ui_pick"); }, 24);
 const adPrivacyNeeded = () => { try { return !!(window.AndroidAds && window.AndroidAds.privacyRequired()); } catch (e) { return false; } };
-const settingsButtons = () => deleteAsk ? (deleting ? [] : [btn.deleteYes, btn.deleteNo]) : [...(adPrivacyNeeded() ? [btn.adPrivacy] : []), btn.deleteData, btn.settingsClose, btn.volDown, btn.volUp, btn.sfxDown, btn.sfxUp, ...Object.values(settingToggles)];
+const settingsButtons = () => deleteAsk ? (deleting ? [] : [btn.deleteYes, btn.deleteNo]) : [...(ON_CG ? [] : [rateBtn, shareBtn]), ...(adPrivacyNeeded() ? [btn.adPrivacy] : []), btn.deleteData, btn.settingsClose, btn.volDown, btn.volUp, btn.sfxDown, btn.sfxUp, ...Object.values(settingToggles)];
 function changeSfx(d) { settings.sfx = clamp(Math.round((settings.sfx + d) * 10) / 10, 0, 1); saveSettings(); playSfx("fire", "atk"); }
 function changeVolume(d) { settings.vol = clamp(Math.round((settings.vol + d) * 5) / 5, 0, 1); saveSettings(); if (settings.vol > 0) playUi("ui_pick"); }
 
@@ -13870,6 +13924,7 @@ function frame(now) {
   if (testPick && state !== "title") drawTestPicker(dt);
   if (settingsOpen) drawSettings();
   if (cloudOffer && state === "title") drawCloudOffer();
+  if (exitAsk) drawExitAsk();
   if (shopToast && state !== "title") drawShopToast(dt);
   if (state !== "title") { updateAdSim(dt); if (adSim) drawAdSim(); }
   panelPopEnd(); drawFly();

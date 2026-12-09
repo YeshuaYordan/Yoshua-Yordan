@@ -55,9 +55,11 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(games, "AndroidGames");
         ads = new AdsBridge(this, web);
         web.addJavascriptInterface(ads, "AndroidAds");
-        // Android 13+ back gesture (predictive back is on by default when targeting Android 16): send the game to the background
+        web.addJavascriptInterface(new AppBridge(this), "AndroidApp");
+        // Android 13+ back gesture (predictive back is on by default when targeting Android 16): the game handles it (closes a panel,
+        // pauses, or asks "Exit the game?"); if the page can't answer, the game goes to the background as before
         if (android.os.Build.VERSION.SDK_INT >= 33)
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> moveTaskToBack(true));
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         web.setOnApplyWindowInsetsListener((v, insets) -> {
             int top = 0;
             if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) top = insets.getDisplayCutout().getSafeInsetTop();
@@ -92,6 +94,9 @@ public class MainActivity extends Activity {
     @Override protected void onPause() { super.onPause(); web.evaluateJavascript("window.setAway&&setAway(true)", null); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); web.evaluateJavascript("window.setAway&&setAway(false)", null); hideBars(); }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override public void onBackPressed() { moveTaskToBack(true); }
+    private void handleBack() {
+        web.evaluateJavascript("window.onBackKey?onBackKey():false", v -> { if (!"true".equals(v)) moveTaskToBack(true); });
+    }
+    @Override public void onBackPressed() { handleBack(); }
     @Override protected void onDestroy() { if (billing != null) billing.destroy(); web.destroy(); super.onDestroy(); }
 }

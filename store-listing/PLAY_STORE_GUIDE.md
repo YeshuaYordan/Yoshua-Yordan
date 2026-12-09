@@ -15,29 +15,54 @@ Everything you need to fill in on Google Play Console, in order. Files in this f
 Arcane Fusion: Merge & Defend
 
 **Short description (max 80):**
-Merge elemental cards, fuse legends and defend your castle from endless waves!
+Merge & fuse elemental cards in a fantasy tower defense card game. Defend!
 
-**Full description:**
+**Full description** (rewritten 2026-12-09 after the tester report: more search words, headers and bullet points; about 2,000 characters, the limit is 4,000):
 
-> Merge. Fuse. Defend.
+> ⚔️ MERGE. FUSE. DEFEND YOUR CASTLE!
 >
-> Monsters march on your castle in endless waves. Buy elemental cards, merge them into stronger spirits and fuse elements into new powers: Fire + Water makes Steam, Fire + Earth makes Lava, and over 100 Epic fusions are waiting to be discovered.
+> Arcane Fusion is a fantasy merge card game and tower defense in one. Monsters march on your castle in endless waves. Buy elemental cards, merge two of the same to level them up, and fuse different elements into brand-new cards: Fire + Water makes Steam, Fire + Earth makes Lava, and more than 100 Epic fusions are waiting to be discovered.
 >
-> ⚔️ MERGE & FUSE – Combine Fire, Water, Earth, Wind, Light and Dark into Next elements, Epics, Myths and Legends. Every card has its own shot and power.
+> 🔥 MERGE & FUSION CARD GAME
+> • Six elements: Fire, Water, Earth, Wind, Light and Dark
+> • Merge cards to level up, fuse elements to discover new ones
+> • Every card has its own magic shot, from fireballs to lightning chains
+> • Build element synergies in your attack row for bonus damage
 >
-> 🐉 EPIC BOSSES – Face the Fire Dragon, the Kraken and the Soul Eater. Draw magic runes with your finger to strike them down.
+> 🏰 TOWER DEFENSE STRATEGY
+> • Place your strongest cards in the attack row, keep the rest in storage
+> • Upgrade your castle and spells between runs
+> • Pick relics and run modifiers to change every game
+> • Elite enemies with special traits, curses, combos and six lands to explore
 >
-> ✨ MYTHS, LEGENDS & DIVINE CARDS – Fuse Epics in the Chamber to summon Kitsune, Phoenix, Kraken and more. Raise Zeus, Hades, Poseidon and the Greek gods. Offer the right recipe at the Divine Altar to ascend Divine cards like Nyxarion, Elyndor and Tychor.
+> ✨ MYTHS, LEGENDS & GODS
+> • Fuse Epics in the Chamber to summon Kitsune, Phoenix, Kraken and more
+> • Raise Legend cards like Zeus, Hades and Poseidon
+> • Offer the right recipe at the Divine Altar to ascend Divine cards such as Nyxarion, Elyndor and Tychor
 >
-> 🔮 SPELLS – Draw runes to cast Meteor, Freeze, Earthquake, Rewind and the devastating Doom.
+> 🐉 EPIC BOSS BATTLES
+> • Face the Fire Dragon, the Kraken and the Soul Eater
+> • Draw magic runes with your finger to strike them down
+> • Boss Break Out mode for pure boss fights
 >
-> 🏰 ENDLESS WAVES – Six lands, elite enemies with special traits, stage blessings, relics, curses and combos. How far can you go?
+> 🔮 RUNE SPELLS
+> • Draw runes to cast Meteor, Freeze, Earthquake, Rewind and the devastating Doom
 >
-> 🏆 DAILY CHALLENGE & LEADERBOARDS – A new challenge every day, quests, missions, achievements and Google Play Games leaderboards.
+> 🏆 DAILY CHALLENGES & LEADERBOARDS
+> • A new Daily Challenge every day
+> • Quests, daily missions and achievements with gem rewards
+> • Google Play Games leaderboards: how many waves can you survive?
 >
-> ☁️ CLOUD SAVE – Sign in with Google Play Games to keep your progress on a new phone.
+> ☁️ CLOUD SAVE
+> • Sign in with Google Play Games to keep your progress on a new phone
+>
+> 🎮 EASY TO START, DEEP TO MASTER
+> • A short guided tutorial for new players (you can skip it)
+> • Quick sessions or long endless runs
 >
 > Free to play. Ads are always optional. Contains optional in-app purchases.
+>
+> Love the game? Rate it and share it with your friends from the Settings menu!
 
 **Category:** Game > Strategy (or Casual) · **Tags:** Tower defense, Card game, Merge
 **Contact email:** your email · **Privacy policy:** the URL from step 2
