@@ -138,7 +138,7 @@ const rpFull = n => "Rp " + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d
 let AC = null;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); loadSounds(); } catch (e) {} } if (AC && AC.state === "suspended") AC.resume(); }
 // recorded sounds (assets/audio/<name>.mp3); the synth below is the fallback until they load
-const SND_NAMES = ["coin", "tap", "pop", "buy", "big", "no", "pour", "serve", "angry", "welcome", "fever", "bonus", "transfer", "unlock", "travel", "map", "toggle", ...[0, 1, 2, 3, 4, 5, 6].flatMap(i => ["vg" + i, "vb" + i])];
+const SND_NAMES = ["coin", "tap", "pop", "buy", "big", "no", "pour", "serve", "angry", "welcome", "fever", "bonus", "transfer", "unlock", "travel", "map", "toggle", "mine_hit", "mine_break", "mine_cart", "mine_drop", "mine_lift", "mine_stop", "mine_collect", ...[0, 1, 2, 3, 4, 5, 6].flatMap(i => ["vg" + i, "vb" + i])];
 const SND = {}, SND_LAST = {};
 function loadSounds() {
   SND_NAMES.forEach(n => {
@@ -147,21 +147,30 @@ function loadSounds() {
       .catch(() => { if (k < 3) setTimeout(() => go(k + 1), 1500 * (k + 1)); });
     go(0);
   });
-  const gm = (k) => fetch("assets/audio/music.mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
-    .then(b => new Promise((ok, bad) => AC.decodeAudioData(b, ok, bad))).then(buf => { MUSIC.buf = buf; musicSync(); })
-    .catch(() => { if (k < 3) setTimeout(() => gm(k + 1), 2000 * (k + 1)); });
-  gm(0);
+  const gm = (key, file, k) => fetch("assets/audio/" + file + ".mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(b => new Promise((ok, bad) => AC.decodeAudioData(b, ok, bad))).then(buf => { MUSIC.bufs[key] = buf; musicSync(); })
+    .catch(() => { if (k < 3) setTimeout(() => gm(key, file, k + 1), 2000 * (k + 1)); });
+  gm("city", "music", 0); gm("mine", "mine_music", 0);
 }
-// background music: one 48 s seamless loop, quieter than the sound effects; follows the Suara switch
-const MUSIC = { buf: null, src: null, gain: null, vol: 1 };
+// background music: one seamless loop per place (city = music.mp3, Tambang = mine_music.mp3); only one plays at a time,
+// the old one fades out and stops when the place changes; follows the Suara switch. Checked every frame (musicSync in frame).
+const MUSIC = { bufs: {}, cur: null, src: null, gain: null, vol: 1, mute: null };
 function musicSync() {
-  if (!AC || !MUSIC.buf) return;
-  if (!MUSIC.src) {
+  if (!AC) return;
+  const want = mine ? "mine" : "city", buf = MUSIC.bufs[want];
+  if (MUSIC.cur !== want) {
+    if (MUSIC.src) { // fade the old track out fully, then stop it
+      const g = MUSIC.gain, s = MUSIC.src; g.gain.setTargetAtTime(0, AC.currentTime, 0.15);
+      try { s.stop(AC.currentTime + 0.8); } catch (e) {}
+      MUSIC.src = MUSIC.gain = null;
+    }
+    if (!buf) return; // the new track starts once it has loaded
+    MUSIC.cur = want; MUSIC.mute = null;
     MUSIC.gain = AC.createGain(); MUSIC.gain.gain.value = 0; MUSIC.gain.connect(AC.destination);
-    MUSIC.src = AC.createBufferSource(); MUSIC.src.buffer = MUSIC.buf; MUSIC.src.loop = true;
+    MUSIC.src = AC.createBufferSource(); MUSIC.src.buffer = buf; MUSIC.src.loop = true;
     MUSIC.src.connect(MUSIC.gain); MUSIC.src.start();
   }
-  MUSIC.gain.gain.setTargetAtTime(save.mute ? 0 : MUSIC.vol, AC.currentTime, 0.4);
+  if (MUSIC.gain && MUSIC.mute !== save.mute) { MUSIC.mute = save.mute; MUSIC.gain.gain.setTargetAtTime(save.mute ? 0 : MUSIC.vol, AC.currentTime, 0.4); }
 }
 const MASTER_VOL = 0.5; // every sound at 50%
 function play(n, vol = 1, gap = 0.04) {
@@ -204,6 +213,14 @@ sfx.unlock = () => { if (!play("unlock", 0.9)) sfx.big(); };     // new city bou
 sfx.travel = () => { if (!play("travel", 0.8)) sfx.big(); };     // switch city
 sfx.map = () => { if (!play("map", 0.8)) sfx.pop(); };           // open Dunia
 sfx.toggle = () => { if (!play("toggle", 0.9)) sfx.tap(); };     // switches and choices
+// Tambang sounds (2026-12-10); quiet because several Lantai play at once
+sfx.mineHit = () => play("mine_hit", 0.35, 0.12);      // pickaxe strike
+sfx.mineBreak = () => play("mine_break", 0.3, 0.3);    // rock chunk crumbles (every 2nd strike)
+sfx.mineCart = () => play("mine_cart", 0.3, 0.5);      // cart / basket haul starts
+sfx.mineDrop = () => play("mine_drop", 0.45, 0.2);     // diamond dropped at the lift
+sfx.mineLift = () => play("mine_lift", 0.4, 1);        // cage leaves the top
+sfx.mineStop = () => play("mine_stop", 0.35, 0.3);     // cage stops at a Lantai / the top
+sfx.mineCollect = () => { if (!play("mine_collect", 0.9)) sfx.unlock(); }; // AMBIL
 
 // ---------- layout ----------
 let L = {};
@@ -1604,11 +1621,11 @@ function mineCollect() {
   save.mine.stock -= n;
   const k = Math.min(n, 10), g = mine.gudang;
   for (let i = 0; i < k; i++) diaFly.push({ x: g.x + Math.random() * g.w, y: g.y + Math.random() * g.h, t: -i * 0.07, v: Math.floor(n / k) + (i < n % k ? 1 : 0) });
-  sfx.unlock(); toast = { t: 0, text: "+" + fmt(n) + " Diamond!" };
+  sfx.mineCollect(); toast = { t: 0, text: "+" + fmt(n) + " Diamond!" };
 }
 
 let mine = null;
-function openMine() { mineTick(); mine = { t: 0, scroll: 0, drag: null, v: 0, btns: [], pop: null }; }
+function openMine() { mineTick(); mine = { t: 0, scroll: 0, drag: null, v: 0, btns: [], pop: null, snd: {} }; } // snd: last animation state per Lantai / lift, for sounds
 const MINE_SURF = 330, MINE_ROW = 236, MINE_SKY = 190; // MINE_SKY: extra sky above the surface so the Martapura mountains show
 const mineTop = () => SAFE_T + 120;
 const mineMaxScroll = () => ok(IMG.mine_layout) ? Math.max(0, LAY_H() - (H - mineTop())) : Math.max(0, MINE_SKY + MINE_SURF + MINE.shafts.length * MINE_ROW + 40 - (H - mineTop()));
@@ -1792,6 +1809,15 @@ function drawMiner(i, lv, F, t, xDig, xLift) { // one Lantai's robot: digs, chee
   const T = seq.reduce((a, q) => a + q[1], 0); let u = tt % T, k = 0;
   while (u >= seq[k][1]) { u -= seq[k][1]; k++; }
   const [st, d] = seq[k], f = u / d;
+  // sounds on state changes (only for a Lantai on screen; the first frame after opening only records the state)
+  if (mine && mine.snd) {
+    const strike = st === "dig" && (u % 0.8) / 0.8 > 0.55, cyc = st === "dig" ? k * 10 + Math.floor(u / 0.8) : -1, pv = mine.snd[i];
+    if (pv && F > mineTop() && F - 120 < H) {
+      if (strike && !(pv.strike && pv.cyc === cyc)) { sfx.mineHit(); if (cyc % 2) sfx.mineBreak(); }
+      if (st !== pv.st) { if (st === "haul" || st === "haul2") sfx.mineCart(); else if (st === "drop") sfx.mineDrop(); }
+    }
+    mine.snd[i] = { st, strike, cyc };
+  }
   // soft shadow
   const sx = st === "haul" || st === "haul2" ? xDig - D * f : st === "back" ? xLift + D * f : st === "drop" ? xLift : xDig;
   ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(sx, F + 2, 40, 9, 0, 0, 7); ctx.fill();
@@ -1870,6 +1896,11 @@ function drawMineScene(mn, m, top, t) {
     const cw = 84, ch = cw * CG.naturalHeight / CG.naturalWidth, cx = X(LAY.shaft), pinY = Y(LAY.pin[1]);
     const stops = [X(LAY.ground) - ch]; m.sh.forEach((lv, i) => { if (lv) stops.push(X(LAY.floor0 + i * LAY.floorGap) - ch); });
     const run = liftRun(stops, liftAnimK(), t), cTop = y0 + run.y;
+    if (mn.snd) { // winch when the cage leaves the top, clunk at every stop
+      const pv = mn.snd.lift;
+      if (pv != null) { if (pv === 0 && run.dir !== 0 && run.loaded === 0) sfx.mineLift(); else if (pv !== 0 && run.dir === 0) sfx.mineStop(); }
+      mn.snd.lift = run.dir;
+    }
     // rope: the user's twisted steel strip repeated from the cage up to the frame pin, so it moves with the cage
     const s = cw / 513, rw = 46 * s, rh = 66 * s, ropeTop = pinY, ropeBot = cTop + 2;
     if (ok(RP) && ropeBot > ropeTop) {
@@ -2116,7 +2147,7 @@ function drawMinePop() {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  update(dt); draw();
+  update(dt); draw(); musicSync();
   requestAnimationFrame(frame);
 }
 resize();

@@ -32,3 +32,9 @@
 - Files `assets/audio/vg0-6.mp3` / `vb0-6.mp3`, index = line: 0 Yey/Yes, 1 Beli dong/Beli Bang, 2 Mau satu/Satu ya, 3 Makasih, 4 Enak, 5 Segar/Seger, 6 Mantap. Bubble text in `VOX_TEXT`.
 - `voice(c, lines, chance)`: girl/hijab = girl; boy/ojek/office/tourist/rich = boy. Arrival (first reach of slot) 30% lines 1-2; served 40% lines 0,3-6 (falls back to old 35% text bubble). Rich buyer silent (keeps PAKAI DIAMOND!).
 - No stacking: one voice at a time, next allowed after clip length + 0.7-1.5 s; chance divided by (buyers/3) when crowded. Respects mute.
+
+## Tambang sounds + music (2026-12-10)
+- ElevenLabs flow `8SWUeKzfoWxvus7Gslzc`, `eleven_text_to_sound_v3`, 2 takes each, picked by onset/peak/length, leveled with `tools/sfx/proc.sh` into `assets/audio/mine_<name>.mp3`: hit (pickaxe strike), break (rock crumbles), cart (haul starts), drop (diamond dropped at the lift), lift (cage leaves the top), stop (cage stops), collect (AMBIL; falls back to unlock).
+- Hooks: `drawMiner` compares each Lantai's state with `mine.snd[i]` (reset by `openMine`, so entering is silent): strike rising edge = `sfx.mineHit` (+ `mineBreak` every 2nd strike), haul/haul2 start = `mineCart`, drop start = `mineDrop`; only Lantai on screen. Lift in `drawMineScene` via `mn.snd.lift` (last `run.dir`): leaving the top = `mineLift`, any stop = `mineStop`. Quiet volumes (0.3-0.45) with `play()` gaps, because several Lantai play at once.
+- Music per place: `MUSIC.bufs` = { city: `music.mp3`, mine: `mine_music.mp3` }; `musicSync()` runs every frame (in `frame`), wants `mine ? "mine" : "city"`, fades the old track out and stops it, then starts the new loop, so the city music never plays behind the Tambang. `mine_music.mp3` = `eleven_music_v2_5` take B (marimba + gamelan bonang, wooden taps, cave echo), cut to a 48 s loop with a 2 s crossfade, -16 LUFS, 96 kbps.
+
