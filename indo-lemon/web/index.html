@@ -44,6 +44,8 @@ const SRC = {
   stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
   yog_stand1: "assets/img/yog_stand1.webp", yog_stand2: "assets/img/yog_stand2.webp", yog_stand3: "assets/img/yog_stand3.webp",
   yog_stand4: "assets/img/yog_stand4.webp", yog_stand5: "assets/img/yog_stand5.webp", yog_stand6: "assets/img/yog_stand6.webp",
+  bg_surabaya: "assets/img/bg_surabaya.webp", sby_stand1: "assets/img/sby_stand1.webp", sby_stand2: "assets/img/sby_stand2.webp", sby_stand3: "assets/img/sby_stand3.webp",
+  sby_stand4: "assets/img/sby_stand4.webp", sby_stand5: "assets/img/sby_stand5.webp", sby_stand6: "assets/img/sby_stand6.webp",
   seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
   logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
   city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", bg_martapura: "assets/img/bg_martapura.webp", mine_cave: "assets/img/mine_cave.webp", mine_lift: "assets/img/mine_lift.webp", mine_gudang: "assets/img/mine_gudang.webp", mine_layout: "assets/img/mine_layout.webp", mine_cage2: "assets/img/mine_cage2.webp", mine_rope: "assets/img/mine_rope.webp", miner: "assets/img/miner.webp", mine_cage: "assets/img/mine_cage.webp", rock1: "assets/img/rock1.webp", rock2: "assets/img/rock2.webp", rock3: "assets/img/rock3.webp", rock4: "assets/img/rock4.webp", rock5: "assets/img/rock5.webp", rock6: "assets/img/rock6.webp", rock7: "assets/img/rock7.webp", rock8: "assets/img/rock8.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x5: "assets/img/diamond_x5.webp",
@@ -88,11 +90,22 @@ const STANDS_YOG = [
   { name: "Kios Malioboro",   w: 660, sx: 0.50, aw: 0.47, ct: 0.76 },
   { name: "Pendopo Lemon",    w: 700, sx: 0.50, aw: 0.45, ct: 0.75 },
 ].map((st, i) => Object.assign(st, { cost: STANDS_BPN[i].cost, mult: STANDS_BPN[i].mult }));
+// Surabaya stands (the user's art, 2026-12-10); show = share of the seller above the counter (default 0.45),
+// lower here because the cafe openings are short, so his head stays under the awning
+const STANDS_SBY = [
+  { name: "Gerobak Suro",        w: 520, sx: 0.52, aw: 0.355, ct: 0.656, show: 0.45 },
+  { name: "Gerobak Boyo",        w: 560, sx: 0.54, aw: 0.392, ct: 0.675, show: 0.40 },
+  { name: "Gerobak Kalimas",     w: 600, sx: 0.53, aw: 0.369, ct: 0.689, show: 0.43 },
+  { name: "Kios Jembatan Merah", w: 640, sx: 0.50, aw: 0.478, ct: 0.745, show: 0.35 },
+  { name: "Kios Tunjungan",      w: 680, sx: 0.50, aw: 0.500, ct: 0.734, show: 0.31 },
+  { name: "Balai Suroboyo",      w: 710, sx: 0.50, aw: 0.526, ct: 0.741, show: 0.30 },
+].map((st, i) => Object.assign(st, { cost: STANDS_BPN[i].cost, mult: STANDS_BPN[i].mult }));
 // Each city: background, stand pictures (<stand>1..6), stand list, height/width of each stand picture,
 // cup price and cost multipliers, unlock price (paid from the money of the city you are in).
 const CITY_CFG = {
   balikpapan: { bg: "bg", stand: "stand", stands: STANDS_BPN, asp: [638 / 526, 649 / 557, 606 / 736, 440 / 497, 529 / 779, 552 / 777], price: 1, cost: 1 },
-  yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 3, cost: 10, unlock: 10e6 } // unlock paid from the World Bank (Rp 10Jt),
+  yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 3, cost: 10, unlock: 10e6 },
+  surabaya: { bg: "bg_surabaya", stand: "sby_stand", stands: STANDS_SBY, asp: [774 / 760, 649 / 760, 588 / 760, 533 / 760, 509 / 760, 502 / 760], price: 9, cost: 100 }, // unlock = 400 diamonds (CITIES) // unlock paid from the World Bank (Rp 10Jt),
 };
 const BASE_PRICE = 1000;
 const UPG = {
@@ -725,7 +738,7 @@ const CITIES = [
   { key: "balikpapan", name: "Balikpapan", island: "Kalimantan", logo: "city_balikpapan", icon: "map_balikpapan", open: true },
   { key: "yogyakarta", name: "Yogyakarta", island: "Jawa", icon: "map_yogyakarta", open: true },
   { key: "tambang", name: "Tambang", island: "Martapura", mine: true, unlockMoney: 1e6 },
-  { key: "surabaya", name: "Surabaya", island: "Jawa", icon: "map_surabaya", unlockDia: 400 }, { key: "c4", name: "???" }, { key: "c5", name: "???" },
+  { key: "surabaya", name: "Surabaya", island: "Jawa", icon: "map_surabaya", open: true, unlockDia: 400 }, { key: "c4", name: "???" }, { key: "c5", name: "???" },
 ];
 const cityOpen = c => save.unlocked.includes(c.key);
 // unlock rules: a city can only be bought once the city before it is open; price in money (CITY_CFG.unlock) or diamonds (unlockDia)
@@ -1383,7 +1396,7 @@ function drawStandAndSeller() {
   const sim = sellerMake > 0 ? IMG.seller_make : IMG.seller_idle;
   if (ok(sim)) {
     const aw = r.y + r.h * st.aw, ct = r.y + r.h * st.ct;
-    const sh2 = PERSON, top = ct - sh2 * 0.45, sw2 = sh2 * sim.naturalWidth / sim.naturalHeight;
+    const sh2 = PERSON, top = ct - sh2 * (st.show || 0.45), sw2 = sh2 * sim.naturalWidth / sim.naturalHeight;
     const sx = r.x + r.w * st.sx, breathe = sellerMake > 0 ? Math.sin(time * 18) * 1.5 : Math.sin(time * 2.2) * 1.2;
     ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, ct - r.y + 2); ctx.clip();
     ctx.drawImage(sim, sx - sw2 / 2, top + breathe, sw2, sh2);
