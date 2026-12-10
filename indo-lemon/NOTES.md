@@ -49,3 +49,4 @@
 | Normal | 3 | 25 m | 45 m | 104 m | 108 m | 131 m | 203 |
 | Santai | 1.5 | 23 m | 39 m | 110 m | 110 m | 160 m | 203 |
 Tambang at 2 h: Lantai 1 Lv 25/23/9, Lift Lv 19/16/6, 1.36/1.08/0.38 dia/min. At 3 h: Lantai 1 Lv 27/29/32, Lift Lv 20/22/25, 1.6-2.4 dia/min. Lantai 2-3 and Gudang never bought (Lantai 2 open Rp 2Jt bank = worse value than levels). Ads ~68/h (~1 per 53 s); kinds even (~40 each). Diamonds to 400: buyers ~210-290, ads ~185-245, mine only ~100. Surabaya stand still Lv 1 at 3 h. Bots never go back to collect BPN background money.
+- 2026-12-10: Surabaya diamond upgrade prices x2 (Resep base 10, Kecepatan 16, Promosi 12; growth unchanged).
