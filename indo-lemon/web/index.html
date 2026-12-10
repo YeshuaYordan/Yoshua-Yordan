@@ -105,7 +105,8 @@ const STANDS_SBY = [
 const CITY_CFG = {
   balikpapan: { bg: "bg", stand: "stand", stands: STANDS_BPN, asp: [638 / 526, 649 / 557, 606 / 736, 440 / 497, 529 / 779, 552 / 777], price: 1, cost: 1 },
   yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 3, cost: 10, unlock: 10e6 },
-  surabaya: { bg: "bg_surabaya", stand: "sby_stand", stands: STANDS_SBY, asp: [774 / 760, 647 / 760, 589 / 760, 547 / 760, 519 / 760, 504 / 760], price: 9, cost: 100 }, // unlock = 400 diamonds (CITIES) // unlock paid from the World Bank (Rp 10Jt),
+  surabaya: { bg: "bg_surabaya", stand: "sby_stand", stands: STANDS_SBY, asp: [774 / 760, 647 / 760, 589 / 760, 547 / 760, 519 / 760, 504 / 760], price: 3, cost: 100, // unlock = 400 diamonds (CITIES); cups x3 (was x9 until 2026-12-10, too much coin)
+    dia: { recipe: { base: 5, grow: 1.25 }, speed: { base: 8, grow: 1.22 }, promo: { base: 6, grow: 1.22 } } }, // these upgrades cost diamonds here // unlock paid from the World Bank (Rp 10Jt),
 };
 const BASE_PRICE = 1000;
 const UPG = {
@@ -132,7 +133,9 @@ const brewTime = () => Math.max(0.6, 3 * Math.pow(0.9, save.speed));
 const spawnTime = () => Math.max(0.6, 5 * Math.pow(0.9, save.promo));
 const maxQueue = () => 5 + 2 * save.stand;
 const perMin = () => 60 * price() / Math.max(brewTime(), spawnTime());
-const upCost = k => { const c = k === "stand" ? (STANDS[save.stand + 1] || {}).cost : Math.round(UPG[k].base * Math.pow(UPG[k].grow, save[k])); return c == null ? c : c * CC.cost; };
+const upDia = k => !!(CC.dia && CC.dia[k]); // this upgrade is paid in diamonds in the current city
+const upCost = k => { if (upDia(k)) return Math.round(CC.dia[k].base * Math.pow(CC.dia[k].grow, save[k])); const c = k === "stand" ? (STANDS[save.stand + 1] || {}).cost : Math.round(UPG[k].base * Math.pow(UPG[k].grow, save[k])); return c == null ? c : c * CC.cost; };
+const canPay = (k, c) => upDia(k) ? (save.diamonds || 0) >= c : save.money >= c;
 const isMax = k => k === "stand" ? save.stand >= STANDS.length - 1 : (UPG[k].max != null && save[k] >= UPG[k].max);
 
 function fmt(n) {
@@ -487,8 +490,8 @@ function tapBrew(x, y) {
 function buy(k) {
   if (isMax(k)) { sfx.no(); return false; }
   const cost = upCost(k);
-  if (save.money < cost) { sfx.no(); return false; }
-  save.money -= cost;
+  if (!canPay(k, cost)) { sfx.no(); return false; }
+  if (upDia(k)) { save.diamonds -= cost; diaPulse = 1; } else save.money -= cost;
   if (k === "stand") {
     save.stand++; standPop = 1; sfx.big(); shake = 1;
     const r = standRect();
@@ -1355,7 +1358,7 @@ function drawIcon(k, x, y) {
 }
 
 const UP_KEYS = ["stand", "recipe", "speed", "promo", "double"];
-const anyBuyable = () => UP_KEYS.some(k => !isMax(k) && save.money >= upCost(k));
+const anyBuyable = () => UP_KEYS.some(k => !isMax(k) && canPay(k, upCost(k)));
 function drawBar() {
   ctx.fillStyle = "#3b2412"; ctx.fillRect(0, L.barY, W, L.barH);
   ctx.fillStyle = "#8fd14f"; ctx.fillRect(0, L.barY, W, 6);
@@ -1525,7 +1528,7 @@ function drawShop() {
   s.rows.forEach((r, i) => {
     const ry = y + 126 + i * (rowH + 12), rx = x + 20, rw = w - 40;
     r.flash = Math.max(0, r.flash - 1 / 30);
-    const max = isMax(r.k), cost = upCost(r.k), can = !max && save.money >= cost;
+    const max = isMax(r.k), cost = upCost(r.k), can = !max && canPay(r.k, cost);
     ctx.fillStyle = r.flash > 0 ? "#fff3a0" : "#f3e6bd"; rr(rx, ry, rw, rowH, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
     // icon tile
     ctx.fillStyle = "#fff7d6"; rr(rx + 12, ry + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
@@ -1546,7 +1549,12 @@ function drawShop() {
     const b = { x: rx + rw - 196 + sh, y: ry + 22 + bob, w: 184, h: 80 }; r.btn = b;
     drawBtnArt(max ? "brown" : can ? "green" : "red", b.x, b.y, b.w, b.h);
     if (max) text("MAX!", b.x + b.w / 2, b.y + b.h / 2 - 2, 32, "#ffe9c2", "center", INK, 6);
-    else fitText(rp(cost), b.x + b.w / 2, b.y + b.h / 2 - 2, 30, b.w - 40, "#fff", "center", INK, 6);
+    else if (upDia(r.k) && ok(IMG.diamond)) { // diamond price: icon + number
+      const di = IMG.diamond, dh = 34, dw = dh * di.naturalWidth / di.naturalHeight; ctx.font = "30px " + FONT;
+      const tw = Math.min(ctx.measureText(fmt(cost)).width, b.w - 60 - dw), x0 = b.x + b.w / 2 - (dw + 6 + tw) / 2;
+      ctx.drawImage(di, x0, b.y + b.h / 2 - dh / 2 - 3, dw, dh);
+      fitText(fmt(cost), x0 + dw + 6, b.y + b.h / 2 - 2, 30, b.w - 60 - dw, "#fff", "left", INK, 6);
+    } else fitText((upDia(r.k) ? fmt(cost) + " Diamond" : rp(cost)), b.x + b.w / 2, b.y + b.h / 2 - 2, 30, b.w - 40, "#fff", "center", INK, 6);
   });
   ctx.restore();
 }
