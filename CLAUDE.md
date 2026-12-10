@@ -33,4 +33,3 @@ Never republish one game's artifact with the other game's file. New asset files 
 - **Talk**: Caveman style. Important and short only. No fluff.
 - **Output**: Final products/work only. Never send progress screenshots or intermediate checks.
 - **Focus**: Deliver done work, not updates.
-- **Checks**: Never open check images (crops, contact sheets, test screenshots) with the Read tool; the app shows them to the user. Check by numbers instead. No progress status lines either.
