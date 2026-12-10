@@ -58,13 +58,14 @@ for (const b of [...BUYERS, "rich"]) for (const st of ["before", "after", "stand
 let BUYER_H = 300; // follows the seller's full height (set every frame in drawStandAndSeller)
 // Standing pose (used while waiting in the queue); height in the source sheet keeps hats and helmets taller.
 const STAND_H = { boy: 563, girl: 562, office: 568, hijab: 570, ojek: 595, tourist: 603 };
+const ASSET_V = 108; // bump when a picture is replaced under the same name, so phones never show the old cached art
 let loaded = 0; const total = Object.keys(SRC).length;
 for (const k in SRC) {
   const im = new Image();
   let tries = 0;
   im.onload = () => { loaded++; };
-  im.onerror = () => { if (tries++ < 5) setTimeout(() => { im.src = SRC[k] + "?r=" + tries; }, 600 * tries); };
-  im.src = SRC[k]; IMG[k] = im;
+  im.onerror = () => { if (tries++ < 5) setTimeout(() => { im.src = SRC[k] + "?v=" + ASSET_V + "&r=" + tries; }, 600 * tries); };
+  im.src = SRC[k] + "?v=" + ASSET_V; IMG[k] = im;
 }
 const ok = im => im && im.complete && im.naturalWidth > 0;
 
@@ -582,7 +583,7 @@ function drawBuyer(c) {
   const walking = c.state !== "wait";
   const standIm = IMG["buyer_" + c.kind + "_stand"], standing = !walking && !c.cup && ok(standIm);
   const im = standing ? standIm : IMG["buyer_" + c.kind + "_" + (c.cup ? "after" : "before")];
-  if (!ok(im)) return drawKid(c);
+  if (!ok(im)) return; // no old placeholder: nothing until the picture is ready
   // rich (diamond) buyer: all 3 pictures share one scale (walking body = 300 px), so size follows the picture height
   const h = (c.kind === "rich" ? BUYER_H * im.naturalHeight / 300 : standing ? BUYER_H * 1.02 * (STAND_H[c.kind] || 565) / 565 : BUYER_H) * c.s, w = h * im.naturalWidth / im.naturalHeight;
   const bob = walking ? Math.abs(Math.sin(c.ph)) * 7 : 0;
@@ -595,54 +596,6 @@ function drawBuyer(c) {
   if (c.dia && !c.cup) { // twinkles around the diamond buyer
     for (let i = 0; i < 3; i++) { const a = time * 2 + i * 2.1 + c.ph, k = 0.5 + 0.5 * Math.sin(time * 7 + i * 2); ctx.fillStyle = "rgba(255,255,255," + k + ")"; const sx = c.x + Math.cos(a) * w * 0.45, sy = c.y - bob - h * 0.55 + Math.sin(a * 1.3) * h * 0.35; ctx.beginPath(); ctx.moveTo(sx, sy - 9); ctx.lineTo(sx + 3, sy); ctx.lineTo(sx, sy + 9); ctx.lineTo(sx - 3, sy); ctx.closePath(); ctx.fill(); }
   }
-}
-
-// Placeholder customer, drawn in code (used only while a buyer picture is not loaded).
-function drawKid(c) {
-  const s = 1.25 * c.s, walking = c.state !== "wait";
-  const bob = walking ? Math.abs(Math.sin(c.ph)) * 5 : Math.sin(time * 3 + c.ph) * 1.5;
-  const x = c.x, y = c.y - bob;
-  ctx.save(); ctx.translate(x, y); ctx.scale(c.dir * s, s);
-  ctx.lineWidth = 3.2; ctx.strokeStyle = INK; ctx.lineJoin = "round";
-  // shadow
-  ctx.fillStyle = "rgba(60,40,20,.25)"; ctx.beginPath(); ctx.ellipse(0, bob / s, 26, 7, 0, 0, 7); ctx.fill();
-  // legs
-  const sw = walking ? Math.sin(c.ph) * 8 : 0;
-  ctx.fillStyle = "#3d4a6b";
-  rr(-14 + sw * 0.5, -30, 11, 28, 4); ctx.fill(); ctx.stroke();
-  rr(3 - sw * 0.5, -30, 11, 28, 4); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "#5a3a22"; rr(-17 + sw * 0.5, -6, 15, 8, 3); ctx.fill(); ctx.stroke(); rr(2 - sw * 0.5, -6, 15, 8, 3); ctx.fill(); ctx.stroke();
-  // body
-  ctx.fillStyle = c.shirt; rr(-20, -66, 40, 40, 12); ctx.fill(); ctx.stroke();
-  // arms
-  ctx.fillStyle = c.skin;
-  if (c.cup) {
-    rr(10, -58, 22, 10, 5); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#fff8d6"; ctx.beginPath(); ctx.moveTo(24, -76); ctx.lineTo(40, -76); ctx.lineTo(37, -50); ctx.lineTo(27, -50); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#ffd523"; ctx.fillRect(26, -70, 12, 15);
-    ctx.strokeStyle = "#e8483f"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(34, -76); ctx.lineTo(38, -88); ctx.stroke();
-    ctx.strokeStyle = INK; ctx.lineWidth = 3.2;
-  } else if (c.state === "wait") {
-    const up = Math.sin(time * 4 + c.ph) > 0.6 ? -18 : 0;
-    rr(14, -62 + up, 9, 24, 4); ctx.fill(); ctx.stroke();
-  } else { rr(12, -60, 9, 22, 4); ctx.fill(); ctx.stroke(); }
-  rr(-23, -60, 9, 22, 4); ctx.fill(); ctx.stroke();
-  // head
-  ctx.fillStyle = c.skin; ctx.beginPath(); ctx.arc(0, -90, 24, 0, 7); ctx.fill(); ctx.stroke();
-  // hair
-  ctx.fillStyle = c.hair; ctx.beginPath();
-  if (c.style === 0) { ctx.arc(0, -96, 25, Math.PI * 0.95, Math.PI * 2.05); ctx.closePath(); }
-  else if (c.style === 1) { for (const [hx, hy, hr] of [[-16, -100, 11], [-4, -110, 12], [10, -108, 12], [20, -96, 10], [-20, -88, 8]]) { ctx.moveTo(hx + hr, hy); ctx.arc(hx, hy, hr, 0, 7); } }
-  else { ctx.arc(0, -96, 25, Math.PI * 0.9, Math.PI * 2.1); ctx.lineTo(-22, -70); ctx.closePath(); }
-  ctx.fill(); ctx.stroke();
-  // face
-  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(7, -90, 5, 6.5, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(8.5, -89, 3, 0, 7); ctx.fill();
-  ctx.lineWidth = 2.5; ctx.beginPath();
-  if (c.mood > 0) { ctx.arc(9, -80, 6, 0.1, Math.PI - 0.1); } else if (c.mood < 0) { ctx.arc(9, -74, 5, Math.PI + 0.3, -0.3); } else { ctx.moveTo(5, -78); ctx.lineTo(13, -78); }
-  ctx.stroke();
-  ctx.fillStyle = "rgba(240,110,90,.45)"; ctx.beginPath(); ctx.arc(-2, -82, 4, 0, 7); ctx.fill();
-  ctx.restore();
 }
 
 function drawBubble(b) {
@@ -1565,11 +1518,7 @@ function drawTitle() {
   if (ok(IMG.logo)) {
     const lw = Math.min(620, W - 60), lh = lw * IMG.logo.naturalHeight / IMG.logo.naturalWidth, sc = 1 + Math.sin(time * 2.5) * 0.015;
     ctx.save(); ctx.translate(W / 2, y + 20 + b); ctx.scale(sc, sc); ctx.drawImage(IMG.logo, -lw / 2, -lh / 2, lw, lh); ctx.restore();
-  } else {
-    drawLemon(W / 2, y - 120 + b, 64);
-    text("INDO", W / 2, y + b, 96, "#fff", "center", INK, 16);
-    text("LEMON", W / 2, y + 96 + b, 120, "#ffd523", "center", INK, 18);
-  }
+  } // no old code-drawn title: only the logo picture
   if (loaded < total) {
     const w = 360, p = loaded / total;
     ctx.fillStyle = "#fff7d6"; rr(W / 2 - w / 2, H * 0.68, w, 34, 17); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
@@ -1692,41 +1641,6 @@ function drawMineIcon(x, y, r) {
   }
   const di = IMG.diamond;
   if (ok(di)) { const dh = r * 0.95, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, -dw / 2, -dh * 0.35, dw, dh); }
-  ctx.restore();
-}
-// placeholder robot miner, facing right with a drill arm
-function drawRobot(x, fy, s, t) {
-  const dig = Math.max(0, Math.sin(t * 5)), hop = Math.abs(Math.sin(t * 10)) * 1.5;
-  ctx.save(); ctx.translate(x, fy); ctx.scale(s, s); ctx.lineWidth = 4; ctx.strokeStyle = INK;
-  ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(0, 0, 54, 9, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = "#3b3b44"; rr(-46, -28, 92, 26, 13); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "#8a8f99"; for (const wx of [-30, 0, 30]) { ctx.beginPath(); ctx.arc(wx, -15, 8, 0, 7); ctx.fill(); }
-  ctx.translate(0, -hop);
-  // drill arm
-  const ext = dig * 16, spin = (t * 60) % 12;
-  ctx.fillStyle = "#9aa3ad"; rr(26, -76, 30 + ext, 16, 8); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "#c7ced6"; ctx.beginPath(); ctx.moveTo(54 + ext, -90); ctx.lineTo(54 + ext, -46); ctx.lineTo(100 + ext, -68); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = "#6f7782"; ctx.lineWidth = 3;
-  for (let k = 0; k < 4; k++) { const dx = 58 + ext + ((k * 12 + spin) % 40), hh = 22 * (1 - (dx - 54 - ext) / 46); ctx.beginPath(); ctx.moveTo(dx, -68 - hh); ctx.lineTo(dx + 6, -68 + hh); ctx.stroke(); }
-  ctx.strokeStyle = INK; ctx.lineWidth = 4;
-  // body
-  ctx.fillStyle = "#f2b632"; rr(-40, -100, 80, 74, 16); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "#d8961a"; rr(-28, -84, 36, 32, 7); ctx.fill();
-  ctx.fillStyle = Math.sin(t * 4) > 0 ? "#5fe0ff" : "#2f8fd8"; ctx.beginPath(); ctx.arc(22, -68, 7, 0, 7); ctx.fill(); ctx.lineWidth = 3; ctx.stroke(); ctx.lineWidth = 4;
-  // head
-  ctx.fillStyle = "#f2b632"; rr(-30, -148, 62, 46, 14); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "#2c2c38"; rr(-20, -138, 46, 24, 10); ctx.fill();
-  ctx.fillStyle = "#5fe0ff"; for (const ex of [-6, 14]) { ctx.beginPath(); ctx.arc(ex, -126, 5, 0, 7); ctx.fill(); }
-  ctx.beginPath(); ctx.moveTo(-4, -148); ctx.lineTo(-4, -164); ctx.stroke();
-  ctx.fillStyle = Math.sin(t * 3) > 0 ? "#ff4d3d" : "#9b2a20"; ctx.beginPath(); ctx.arc(-4, -168, 6, 0, 7); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
-  // head lamp beam
-  ctx.fillStyle = "rgba(255,240,160,.22)"; ctx.beginPath(); ctx.moveTo(32, -132); ctx.lineTo(120, -160); ctx.lineTo(120, -96); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = "#fff3a0"; ctx.beginPath(); ctx.arc(32, -130, 6, 0, 7); ctx.fill(); ctx.stroke();
-  // rock chips while drilling
-  if (dig > 0.6) for (let k = 0; k < 4; k++) {
-    const a = t * 9 + k * 1.7, d = 10 + ((t * 80 + k * 13) % 26);
-    ctx.fillStyle = k % 2 ? "#5fc8ff" : "#a07650"; ctx.beginPath(); ctx.arc(104 + ext - Math.abs(Math.cos(a)) * d, -68 + Math.sin(a) * d, 4, 0, 7); ctx.fill();
-  }
   ctx.restore();
 }
 function drawRockAt(im, cx, bottom, h) { const w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, cx - w / 2, bottom - h, w, h); }
@@ -1897,7 +1811,7 @@ function drawMineScene(mn, m, top, t) {
     const F = Y(LAY.floor0 + i * LAY.floorGap), T0 = F - X(LAY.tunH), lv = m.sh[i], tx = X(LAY.tunL), tw = X(LAY.tunR - LAY.tunL);
     if (T0 > H + 20 || F < top - 20) continue;
     if (lv) {
-      if (ok(IMG.miner)) drawMiner(i, lv, F + 2, t, X(640), X(250)); else drawRobot(X(700), F + 4, 0.95, t + i * 0.9);
+      if (ok(IMG.miner)) drawMiner(i, lv, F + 2, t, X(640), X(250));;
       text("Lantai " + (i + 1), tx + 24, T0 + 44, 30, "#fff", "left", INK, 6);
       text(dec(shV(i, lv)) + " / menit", tx + 24, T0 + 78, 22, "#ffe14d", "left", INK, 5);
       lvButton(tx + 20, T0 + 100, 150, 52, lv, "sh" + i);
@@ -2094,7 +2008,7 @@ function drawMine() {
         ctx.fillStyle = "#5a3d28"; ctx.beginPath(); ctx.ellipse(tx + 56, fy - 10, 46, 34 * f + 8, 0, Math.PI, 0); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
         for (let k = 0; k < 4; k++) { ctx.fillStyle = "#5fc8ff"; ctx.beginPath(); ctx.arc(tx + 30 + k * 17, fy - 14 - (k % 2) * 12 * f, 4, 0, 7); ctx.fill(); }
       }
-      drawRobot(W - 190, fy, 0.95, t + i * 0.9);
+      if (ok(IMG.miner)) drawMiner(i, lv, fy, t, W - 190, tx + 60);
       text("Lantai " + (i + 1), tx + 24, ry + 52, 30, "#fff", "left", INK, 6);
       text(dec(shV(i, lv)) + " / menit", tx + 24, ry + 88, 22, "#ffe14d", "left", INK, 5);
       lvButton(tx + 120, ry + 122, 160, 56, lv, "sh" + i);
