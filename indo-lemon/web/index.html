@@ -96,16 +96,16 @@ const STANDS_SBY = [
   { name: "Gerobak Suro",        w: 520, sx: 0.52, aw: 0.355, ct: 0.656, show: 0.45 },
   { name: "Gerobak Boyo",        w: 560, sx: 0.53, aw: 0.370, ct: 0.670, show: 0.42 },
   { name: "Gerobak Kalimas",     w: 600, sx: 0.51, aw: 0.387, ct: 0.680, show: 0.40 },
-  { name: "Kios Jembatan Merah", w: 640, sx: 0.50, aw: 0.484, ct: 0.743, show: 0.40 },
-  { name: "Kios Tunjungan",      w: 680, sx: 0.49, aw: 0.503, ct: 0.732, show: 0.38 },
-  { name: "Balai Suroboyo",      w: 710, sx: 0.50, aw: 0.524, ct: 0.736, show: 0.38 },
+  { name: "Kios Jembatan Merah", w: 660, sx: 0.50, aw: 0.426, ct: 0.694, show: 0.40 },
+  { name: "Kios Tunjungan",      w: 690, sx: 0.50, aw: 0.431, ct: 0.747, show: 0.44 },
+  { name: "Balai Suroboyo",      w: 715, sx: 0.50, aw: 0.443, ct: 0.749, show: 0.43 },
 ].map((st, i) => Object.assign(st, { cost: STANDS_BPN[i].cost, mult: STANDS_BPN[i].mult }));
 // Each city: background, stand pictures (<stand>1..6), stand list, height/width of each stand picture,
 // cup price and cost multipliers, unlock price (paid from the money of the city you are in).
 const CITY_CFG = {
   balikpapan: { bg: "bg", stand: "stand", stands: STANDS_BPN, asp: [638 / 526, 649 / 557, 606 / 736, 440 / 497, 529 / 779, 552 / 777], price: 1, cost: 1 },
   yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 3, cost: 10, unlock: 10e6 },
-  surabaya: { bg: "bg_surabaya", stand: "sby_stand", stands: STANDS_SBY, asp: [774 / 760, 647 / 760, 589 / 760, 537 / 760, 502 / 760, 500 / 760], price: 9, cost: 100 }, // unlock = 400 diamonds (CITIES) // unlock paid from the World Bank (Rp 10Jt),
+  surabaya: { bg: "bg_surabaya", stand: "sby_stand", stands: STANDS_SBY, asp: [774 / 760, 647 / 760, 589 / 760, 547 / 760, 519 / 760, 504 / 760], price: 9, cost: 100 }, // unlock = 400 diamonds (CITIES) // unlock paid from the World Bank (Rp 10Jt),
 };
 const BASE_PRICE = 1000;
 const UPG = {
