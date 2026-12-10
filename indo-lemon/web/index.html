@@ -173,8 +173,10 @@ function musicSync() {
   if (MUSIC.gain && MUSIC.mute !== save.mute) { MUSIC.mute = save.mute; MUSIC.gain.gain.setTargetAtTime(save.mute ? 0 : MUSIC.vol, AC.currentTime, 0.4); }
 }
 const MASTER_VOL = 0.5; // every sound at 50%
+const CITY_SND = /^(pour|serve|angry|v[gb]\d)$/; // the stand keeps selling while the Tambang is open: its sounds stay silent there
 function play(n, vol = 1, gap = 0.04) {
   if (!AC || save.mute || !SND[n]) return false;
+  if (mine && CITY_SND.test(n)) return true;
   const now = AC.currentTime;
   if (SND_LAST[n] && now - SND_LAST[n] < gap) return true;
   SND_LAST[n] = now;
@@ -329,7 +331,7 @@ function finishBrew() {
   const r = standRect(), st = STANDS[save.stand];
   if (c.dia) { // pays 1 diamond
     const fx = r.x + r.w * st.sx, fy = r.y + r.h * st.ct - 10;
-    diaFly.push({ x: fx, y: fy, t: 0 }); sfx.unlock(); say(c, "PAKAI DIAMOND!");
+    diaFly.push({ x: fx, y: fy, t: 0, city: 1 }); if (!mine) sfx.unlock(); say(c, "PAKAI DIAMOND!");
     for (let i = 0; i < 14; i++) stars.push({ x: fx, y: fy, vx: (Math.random() - 0.5) * 360, vy: -160 - Math.random() * 260, t: 0, life: 0.8, r: 0, vr: 6, col: pick(["#5fc8ff", "#bdf0ff", "#ffffff", "#2f8fd8"]), sz: 7 + Math.random() * 7, drop: true });
   } else earn(price() * (boostOn("sell") ? 2 : 1), r.x + r.w * st.sx, r.y + r.h * st.ct - 10);
   save.served++; sfx.serve();
@@ -411,7 +413,7 @@ function update(dt) {
       k.ft += dt / 0.45;
       const e = k.ft * k.ft, tx = HUD.moneyX, ty = HUD.moneyY;
       k.x = k.sx + (tx - k.sx) * e; k.y = k.sy + (ty - k.sy) * e - Math.sin(k.ft * Math.PI) * 80;
-      if (k.ft >= 1) { k.done = true; if (k.v) { save.money += k.v; save.earned += k.v; } moneyPulse = 1; sfx.coin(); }
+      if (k.ft >= 1) { k.done = true; if (k.v) { save.money += k.v; save.earned += k.v; } moneyPulse = 1; if (!mine) sfx.coin(); }
     }
   }
   coins = coins.filter(k => !k.done);
@@ -941,7 +943,7 @@ function drawDiaFly() { // a paid diamond arcs into the HUD diamond pill
     f.t += 1 / 60; const k = Math.max(0, Math.min(1, f.t / 0.8)), e = k * k * (3 - 2 * k);
     const tx = HUD.diaX || 60, ty = HUD.diaY || 300, x = f.x + (tx - f.x) * e, y = f.y + (ty - f.y) * e - Math.sin(k * Math.PI) * 160;
     if (ok(di)) { const dh = 64 - 20 * k, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, x - dw / 2, y - dh / 2, dw, dh); }
-    if (k >= 1) { save.diamonds = (save.diamonds || 0) + (f.v ?? 1); diaPulse = 1; sfx.coin(); writeSave(); return false; }
+    if (k >= 1) { save.diamonds = (save.diamonds || 0) + (f.v ?? 1); diaPulse = 1; if (!(mine && f.city)) sfx.coin(); writeSave(); return false; }
     return true;
   });
 }
