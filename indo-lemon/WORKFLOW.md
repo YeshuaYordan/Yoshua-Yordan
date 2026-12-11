@@ -64,4 +64,6 @@ Short index is in the root `CLAUDE.md`. Full game facts are in `indo-lemon/NOTES
 ## Open items
 - Stand 1 (glow cut) has a few tiny specks. Fix only if the user asks.
 - `/tmp/cmdtools.zip` and `/opt/android-sdk` are leftovers from an earlier Android attempt. Not in the repo; delete only if asked.
-- Economy: results in `BALANCE_AUDIT.md` (Surabaya ~2-3 h of play with ads, day 2 with normal sessions). Next big item: prestige (recommended, not built). Misi button has no own icon art yet (uses `diamond_x10`).
+- Economy: results in `BALANCE_AUDIT.md` section 9. Surabaya opens at 9 h (all-ads Hardcore) to ~23 h (3-session Normal).
+- Known issues (diamond surplus, forward clock, ad countdown grant, FREE_IAP): `KNOWN_ISSUES.md`. Plan and Phase 02 handoff: `ROADMAP.md`. History: `DEVELOPMENT_LOG.md`.
+- Misi button has no own icon art yet (uses `diamond_x10`).

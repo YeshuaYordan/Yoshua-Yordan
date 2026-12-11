@@ -1,0 +1,50 @@
+# Indo Lemon: development log
+
+Newest first. Commit hashes are on branch `ccr-804f5c6d-1c9c56`. Balance numbers and evidence: `BALANCE_AUDIT.md`.
+
+## 2026-12-11: Phase 01 final documentation
+- Commits: this documentation set (`ROADMAP.md`, `DEVELOPMENT_LOG.md`, `KNOWN_ISSUES.md`, `BALANCE_AUDIT.md` section 9), no game code changed.
+- Corrected earlier claims (see BALANCE_AUDIT.md 9.7): Misi diamonds per day, Misi 3 h figures, Lantai 2 and 3 old timings, Surabaya stand timing, ad reward rule (not true for the no-callback case), Resep effect in Surabaya (formula, not measured), mine share of diamonds.
+- Verdict: Phase 01 APPROVED WITH ISSUES.
+
+## 2026-12-11: Phase 01 final audit (no code changes)
+- Verified all constants in `web/index.html` against `BALANCE_AUDIT.md` (all match).
+- Browser test (390x844 and 360x640): Upgrade (including Untung Offline), Dunia, city switching, mine (open Lantai, level, collect), Transfer, Gamepass, Settings, Misi tabs, ad paths (placeholder, native false, native true, native never answers, No Ads). No page errors.
+- Clock test (vm): forward +3 days gives 24 h offline money and daily claims; backward blocks daily claims.
+- Long runs (scratch copy of the bot, not committed): 7 days (3 seeds) and 30 days (1 seed), 4 player types, old (`fb5bb67`) vs new.
+- Found: diamond surplus after day 7, forward-clock exploit, ad countdown grant without callback, possible double reward, coin surplus with Tukar. See KNOWN_ISSUES.md.
+
+## 2026-12-11: Balance v2 + Misi (commit 25e88ca) and publish version 110
+- Ads every 120 s, boosts 120 s (was 50 s / 60 s).
+- Kecepatan max 16, Promosi max 21 (levels past the 0.6 s floor did nothing).
+- Upgrade rows show "+Rp/mnt" next level and a hint when Kecepatan or Promosi would add nothing.
+- Yogyakarta: cups x5 (was x3), unlock 3Jt bank (was 10Jt).
+- Surabaya coin prices (stand, x2 Harga): x20 (was x100). Cups x3 and diamond upgrades unchanged.
+- Tambang mine: Lantai 1 / 2 / 3 at 0.2-1.5 / 0.5-3 / 1.2-6 per min (was 0.2-10 / 0.1-10 / 0.1-10). Level cost x1.15 (was x1.1). Lantai 2 opens 2Jt, Lantai 3 opens 15Jt (was 10Jt). Lift 10.5/min (was 30). Gudang 8000 (was 18000).
+- New upgrade Untung Offline (diamonds, global): offline 40% + 5% per level, max 8 levels, 50 x2 diamonds per level.
+- Misi panel (button under the diamond pill): daily reward (7-day cycle, one claim per calendar day, missed days keep the cycle), 3 missions a day, 9 achievement categories with tiers (diamond rewards). Clock-back guard (`save.seenT`).
+- Save: new fields `offline`, `life`, `daily`, `ach`, `mis`, `seenT` with defaults.
+- Tested: old-format save loads; Misi and Upgrade fit at 390x844 and 360x640; daily claim once a day; clock-back blocks claims.
+
+## 2026-12-11: Economy audit and bot sim v2 (commit 962cb46)
+- `BALANCE_AUDIT.md` written (baseline audit).
+- `tools/bot_sim.js` rebuilt: 25 s ads (real ad length), ad takers at 100/30/0%, 5 seeds (median and range), week mode with sessions and offline, bots deposit from all cities.
+- Found: ads mandatory-feeling, boosts weaker than money ad, dead Kecepatan/Promosi levels, Lantai 2/3 never bought, Surabaya stand stuck (coin price x100), mine flooding diamonds.
+
+## 2026-12-10: Surabaya and Tambang sounds
+- Surabaya playable with the user's background and 6 stands. Stands recut, seller visible in cafes.
+- Surabaya diamond upgrades (Resep 10, Kecepatan 16, Promosi 12), doubled the same day.
+- Tambang sounds (7 mine sfx), Tambang music, city sounds silent in the mine.
+- Old placeholder art removed (loading screen now only shows the user's art). `ASSET_V` = 108.
+- 3-bot balance sim (first version, 3 h, every ad at 3 s). Results in NOTES.md (now superseded by BALANCE_AUDIT.md).
+
+## 2026-12-08: Economy and buyers
+- World Bank: transfers, 0.01% deposit tax, withdrawals free. Tukar 500M = 1 diamond. Diamonds as second currency.
+- City unlock rules (order, money or diamonds). Dunia map. Tambang (diamond mine) with its first balance (later re-tuned).
+- Buyer voices (girl and boy, 2 takes each, one voice at a time).
+- Free test purchases (`FREE_IAP` = true). Gamepass screen (No Ads, top-ups) in test mode.
+
+## 2026-12-07: Base game
+- Lemonade stand idle game in Balikpapan; stands 1-6 (user art), buyers, fever bar, ad bonus (every 50 s then), Settings, Dunia map, HUD art, buttons, logo, icons, sounds.
+- Art cutting pipeline (black and glow backgrounds), sound pipeline (ElevenLabs flow, `tools/sfx/proc.sh`).
+- Fixed: Pembeli Ramai (boost) ignores the queue limit; Super Cepat skips the pouring time.
