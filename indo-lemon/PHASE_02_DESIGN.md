@@ -1056,3 +1056,150 @@ Bug found by T5 and fixed before the commit: `save.wl` as an array passed the `t
 - Saves stay compatible both ways (20.4), so a rollback after players load the 02A build loses nothing: the old build keeps `wl` untouched; M was 1 anyway.
 - If a test fails, the change is not committed; the working file is restored with `git checkout -- web/index.html`.
 - The preview artifact is republished only after all tests pass.
+
+## 21. Phase 02B Waralaba button, panel, reset: implementation plan (approved decisions D1-D7; nothing implemented)
+
+### 21.1 Scope
+In: Waralaba button on the Dunia map, panel, Bintang per jam (info), +25% suggestion line, two-step confirm, reset (table 4.5), Surabaya unlock rule (Yogyakarta AND Tambang), backup save. Out: everything in 02C (Resep Rahasia, Modal Awal, "!" indicator, Diamond menganggur, pointer) and 02D (ranks, City 4/5 slots, achievement tiers). No formula changes: `wlTotal`, `wlGain`, `wlSuggest`, `wlMult` from 02A are used as they are.
+
+### 21.2 Decisions (user, 2026-12-11)
+| # | Decision |
+|---|---|
+| D1 | `unlocked` and `bank` after the reset are coded against `wl.rank` and `wl.modal` (rank 1 and modal 0 in 02B, so today: balikpapan + tambang, bank 0). 02C/02D plug in without touching the reset. |
+| D2 | Until ranks (02D), every run re-unlocks Yogyakarta (Rp 3Jt bank) and Surabaya (400 diamonds). Temporary. The player must never be stuck (21.6). Simulations in section 13 assumed rank shortcuts, so they do not fully represent repeated-run progression before 02D. |
+| D3 | Backup key `indo-lemon-save-prev`, written before the reset, holding the complete pre-reset save. Never read or restored by the game. |
+| D4 | Red confirm button arms after 1 s (fill bar). Disarmed (back to step 1) when the app returns from the background. |
+| D5 | `wl.best` = fastest run in real time, recorded only for runs that STARTED at a completed Waralaba (i.e. `wl.n >= 1` before this reset). The first run is never recorded (its `runAt` may be the 02A migration time). The panel shows "Run tercepat" only when `wl.best > 0`. |
+| D6 | Button visible as soon as Surabaya is unlocked (or `wl.n > 0`), greyed with the reason while the gate is not met. |
+| D7 | Bintang per jam is info only. Known limitation: on the first run of a migrated save, `runAt` = time 02A first loaded, so the first value is understated. |
+| D8 | Mine stock: whole diamonds collected, fraction < 1 kept in stock (21.13). |
+
+### 21.3 Button and gate
+- Shown when `save.wl.n > 0 || save.unlocked.includes("surabaya")`. Placeholder art drawn in code (gold star + "WARALABA"), named as a placeholder in code, in the bottom-right corner of the map (open sea at scroll 0 on 390x844 and 360x640; the first top-left placement covered the Tambang island at 360x640 and was moved during implementation).
+- `wlSurStand()` = `save.city === "surabaya" ? save.stand : ((save.cities.surabaya || {}).stand || 0)`.
+- `wlCanReset()` = `wlSurStand() >= 5 && wlGain() >= (save.wl.n ? 1 : 10) && !welcome && !adPanel && !adPend && !mine`.
+- Tapping the greyed button still opens the panel, which shows the reason.
+
+### 21.4 Panel (`wlPanel`)
+Opening closes `world` and clears `world.ask`. Drawn after `world` in `draw()` with `panelFrame`. Lines: Bintang owned; "+N Bintang"; multiplier now -> after; Bintang per jam = (10 x cbrt(earn / 1e13) - stars) / max(0.01, hours since runAt); green "Saatnya Waralaba!" when `wlCanReset() && wlSuggest()`; red reason when the gate is not met ("Butuh Surabaya Stand 6" / "Butuh +10 Bintang" / "+1 Bintang"); "Direset:" and "Tetap:" lists; "Run tercepat" (only when `wl.best > 0`); buttons WARALABA / Tutup. Step 2: "Yakin? Semua kota mulai dari awal.", red "Ya, Waralaba!" (armed after 1 s) and "Batal".
+
+### 21.5 Reset classification of every save field (verified against all `save.*` uses in the code)
+| Field | Class | After Waralaba |
+|---|---|---|
+| money, earned, served, stand, recipe, speed, promo, double | reset | 0 (`double` = in-run "x2 Harga Jual" coin upgrade, not a paid item) |
+| cities | reset | `{}` (includes Surabaya diamond upgrades, decision 3) |
+| city | reset | "balikpapan" |
+| unlocked | reset | balikpapan + tambang (+ yogyakarta if rank >= 2, + surabaya if rank >= 4) |
+| bank | reset | `wl.modal` amount (0 in 02B) |
+| mine.sh, mine.lift, mine.wh | kept | |
+| mine.stock | changed | whole diamonds collected (21.7), fraction < 1 kept; `mine.at` = now |
+| diamonds | changed | + collected stock + diamonds still flying |
+| wl.stars / n / best / runAt | changed | += gain / += 1 / D5 / now |
+| wl.earn, rr, modal, rank, tip | kept | |
+| offline | kept | permanent diamond upgrade |
+| boost, noAds | kept | paid/ad items |
+| life, mis, daily, ach | kept | missions use `life` counters; achievement tiers only go up, so no tier is claimed twice ("city" value drops, claimed tiers stay) |
+| mute, hint, adT, adKind, adKindV | kept | |
+| t, seenT | changed | set by the one `writeSave()` |
+| unknown keys from old saves | kept | untouched |
+
+### 21.6 Interactions and "never stuck" check
+- Mine: levels kept; stays open (tambang stays unlocked, `mineOpen()` true); keeps producing diamonds and is upgraded from the bank.
+- Yogyakarta re-unlock: Rp 3Jt bank, filled from Balikpapan money via SETOR. Balikpapan income has no cap and now has the multiplier M > 1, so it is always reachable. Surabaya: 400 diamonds from the mine (kept) and rich buyers (every city). Diamonds are never reset, so a player who saved diamonds can re-unlock at once.
+- Bank 0 cannot strand: nothing in Balikpapan needs the bank.
+- Background city loop iterates `save.cities` (empty after reset): safe. Tambang has no `cities` entry (never had one).
+- Offline: blocked while the welcome panel is open, so offline money cannot be collected after the reset.
+- Ads: blocked while `adPanel` or `adPend` exists; "Uang Instan" is computed when granted (from current perMin), so a late grant can't pay old-run money.
+- `diaRate` (Tukar gate) becomes active after the first Waralaba (A8, 02A).
+- Surabaya unlock rule: special case in `prevOpen` and the map message: needs Yogyakarta AND Tambang. Before the first Waralaba this is identical (Tambang already needs Yogyakarta); A9 byte-identity proves it.
+
+### 21.7 `doWaralaba()` order (synchronous, one save write)
+1. `if (busy || !wlCanReset()) return;` set `busy`.
+2. Backup: `localStorage.setItem("indo-lemon-save-prev", JSON.stringify(save))` of the in-memory save before any change. If it throws, abort the reset, toast "Gagal menyimpan cadangan", nothing changed. Skipped (and reset aborted) if `noSave`.
+3. Settle coins once: for each coin with `!done`: if `v`, add to money and earned, `lifeAdd("earned", v)`, `wlAdd(v)` unless `ns`; mark done; then `coins = []`. Same code as the landing path at line 445.
+4. Settle flying diamonds once: add `f.v ?? 1` for every entry (also staggered ones with t < 0); then `diaFly = []`. No `writeSave` here.
+5. Mine once: `mineTick()`; n = floor(stock); stock -= n; diamonds += n; `lifeAdd("mineDia", n)`. No animation, no `diaFly`, no save.
+6. gain = `wlGain()` (after 3-5). If gain < gate, restore nothing needed (3-5 only moved earned items into the save) and return.
+7. wl: best (D5), stars += gain, n += 1, runAt = now.
+8. Reset fields per 21.5 directly (NOT through `switchCity`, which parks fields and saves mid-reset); update `CC`, `STANDS`, `ASP`.
+9. Clear screen state (customers, brew, coins, floats, bubbles, stars, spawnT, fever); `layout()`; close panels; toast.
+10. One `writeSave()` (to `indo-lemon-save`, a different key, so the backup is never overwritten by it).
+A failed main write (storage error) leaves the old save on disk and the backup intact; on reload the player is back before the reset with nothing lost. Crash safety (approved 2026-12-11): `saveLock` turns every save path off from step 1 to just before step 10; any error or a failed main write runs `wlFail()` (saving off until reload, message "Waralaba gagal. Memuat ulang...", reload from the untouched save on disk). Saving is back on only after the reset and its one successful write.
+
+### 21.8 Protection
+Two steps + 1 s arming (D4) + disarm on resume + `busy` flag + gate and gain rechecked inside `doWaralaba`. No reset path outside the confirm button.
+
+### 21.9 Edge cases and exploits
+| Risk | Handling |
+|---|---|
+| Double tap / double reset | `busy` + recheck |
+| Coins or diamonds in flight lost or counted twice | settled once in 3-4, arrays emptied |
+| Mine stock lost or counted twice | one `mineTick` + one collect, fraction kept |
+| Offline money counted after reset | blocked while welcome open |
+| Ad reward after reset | blocked while ad panel / pending ad |
+| Clock moved back | Bintang per jam hours clamped; `best` only when > 0; `wlAdd` adds only positive |
+| Surabaya bought without Yogyakarta | new rule |
+| Paid items lost | none in reset fields |
+| Pending two-tap city buy | `world.ask` cleared |
+| Backup overwritten by reset | different key; backup written first |
+| Settings "reset progress" (line 1456) | unchanged; it does not touch the backup |
+
+### 21.10 Files and functions (`web/index.html` only; `tools/bot_sim.js` one export line only if tests need it)
+| Function | Change |
+|---|---|
+| `wlSurStand`, `wlCanReset`, `doWaralaba`, `wlPanel` state, `openWl`, `wlTap`, `drawWl` | new |
+| `drawWorld` + world pointerup | button draw and hit |
+| `prevOpen` / world tap message | Surabaya rule |
+| pointerdown routing (~471) | `if (wlPanel)` early; `!wlPanel` in misIcon/adIcon guards |
+| `draw()` (~1603) | draw `wlPanel` after world |
+| visibilitychange (539) | disarm confirm |
+
+### 21.11 Tests
+- New headless `test02b.js` (scratch harness like 02A):
+  - Gate fixture (Surabaya stand 6, enough `earn`): full before/after save diff; every top-level key and every `wl` key must match 21.5; any key not classified fails.
+  - `writeSave` call count during the reset = 1; backup key holds the exact pre-reset JSON and differs from the new save.
+  - Backup write throws -> nothing changed.
+  - Coins (with and without `ns`), staggered `diaFly`, mine stock: each counted exactly once; fraction kept.
+  - Double tap -> gain once. Reload after reset -> save intact.
+  - Gate: n=0 gain 9 blocked; stand 4 blocked; welcome / adPanel / adPend / mine open blocked; n>0 gain 1 allowed.
+  - `best`: not set on the first reset; set on the second; panel hides it at 0.
+  - Surabaya rule; re-unlock Yogyakarta and Surabaya after reset (no stuck state).
+  - After reset: price uses M; `diaRate` active; garbage `wl` -> no crash.
+- Regression: all 49 `test02a.js` tests; A9 `bot_sim` 3h and week byte-identical; Phase 01 day-7/day-30 fixtures load unchanged.
+- Browser (Playwright, 390x844 and 360x640): open panel, confirm, play 60 s after reset, 0 page errors; Indonesian text fits; button does not overlap title, bank pill or close button.
+- Syntax check; banned-word grep.
+
+### 21.12 Acceptance criteria
+1. Button visibility and gate exactly as 21.3.
+2. Panel shows every line in 21.4; green line follows `wlSuggest`; "Run tercepat" hidden until valid.
+3. Reset matches 21.5; diff test has 0 unclassified keys.
+4. No loss of diamonds, mine progress, paid items or settled coins; each settled exactly once.
+5. Backup holds the full pre-reset save, is never overwritten by the reset write, never read by the game.
+6. One save write; no double reset.
+7. Player can always re-unlock Yogyakarta and Surabaya.
+8. All 02A tests pass; A9 byte-identical; 0 page errors at both sizes.
+9. No 02C/02D features.
+
+### 21.13 D8 (approved 2026-12-11): fractional mine stock
+Table 4.5 said mine stock "then 0". Collect takes whole diamonds only, so the reset adds floor(stock) to diamonds and keeps the fraction (< 1) in `mine.stock`; nothing is discarded. The fraction is not counted twice: it was never added to diamonds, and the next collect takes it only once it grows into a whole diamond. `mine.at` = now, so production continues normally from the reset moment. Section 21 is approved for implementation (D1-D8).
+
+### 21.14 Result (implemented 2026-12-11, commit 18a5183; final audit approved)
+- Files: `web/index.html` only (`tools/bot_sim.js` unchanged).
+- Headless `test02b.js`: 100 passed, 0 failed. Covers gate G1-G14, every save field R4 (0 unclassified; unknown old key kept), one main write + backup first R1-R3, ns coin excluded R6, double call R9, M / price / A8 after reset R10-R12, mine production and fraction R13, reload R14-R16, backup failure and main-write failure B1-B5, fastest run and multiple resets D1-D9 (incl. rank/modal hooks and clock behind `runAt`), panel flow U1-U11 (arming 999 ms ignored, triple tap = one reset, disarm on resume), Surabaya rule and re-unlock S1-S8, welcome O1-O2, garbage `wl` M1, static X1-X3.
+- Mutation check: 10 deliberate breakages (fraction discarded, no backup, ns coin counted, no arming, no disarm, old Surabaya rule, diaFly not cleared, first run recorded, pending ad not gated, cities kept) each made tests fail.
+- 02A regression `test02a.js`: 49 passed. A9 `bot_sim` 3h (1,593 bytes) and week (1,138 bytes) byte-identical.
+- Browser 390x844 and 360x640 (day-30 save, gain 22): button opens panel, confirm before 1 s ignored, reset done, backup present, 60 s play + every panel opened, reload keeps state: 0 page errors. Indonesian text fits at 360 wide.
+- Syntax check OK; banned-word grep 0.
+- Layout fix during implementation: button moved to the bottom-right of the map (21.3).
+- Known limits: the map button is a fixed overlay, so a scrolled island can pass under it (city nodes stay tappable outside it); the D2 temporary re-unlock each run; the D7 first-run Bintang per jam baseline.
+
+### 21.15 Audit round 1 (2026-12-11): approved changes 1-5, crash safety, button on top
+- Approved: bottom-right map button, "Saran: tunggu sampai +N Bintang" hint, extra gate reasons, Tutup/outside tap back to the map, bank after reset from the Modal Awal table (`WL_MODAL`).
+- Crash safety added (21.7, KNOWN_ISSUES 13). `writeSave()` now returns true/false (callers unchanged).
+- Map button drawn last in `drawWorld` (above islands and messages); hit area fixed to the panel, correct at any scroll.
+- Tests: `test02b.js` 129 passed (100 earlier + F0-F7 failure injection at 19 points inside the reset, mid-reset save calls blocked, success writes once, autosave resumes, backup failure keeps saving on + U12-U13 scrolled-map button + X4). 17 deliberate breakages all caught. 02A 49 passed. A9 3h/week byte-identical. Browser 390x844 and 360x640: scrolled map with a message, button tap, reset, 60 s play, every panel, reload: 0 page errors.
+
+### 21.16 Audit round 2 (2026-12-11): map messages above the button
+- `worldMsgBox()`: when the Waralaba button shows, the map message pill sits 14 px above the button and shrinks its font to fit the map width; without the button it stays at the old place and size (pre-Surabaya players see no change). Button drawing order and hit area unchanged.
+- Tests: `test02b.js` 131 passed (+U14 above the button, +U15 old place without the button). Browser `t_msg.js`: 4 messages (short to very long) x 3 scroll positions x 390x844 and 360x640 = 24 cases: all above the button, inside the map, text fits; 0 page errors. Full browser test 0 errors; 02A 49 passed; A9 3h/week byte-identical.
+

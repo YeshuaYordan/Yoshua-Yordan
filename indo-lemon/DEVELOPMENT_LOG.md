@@ -2,6 +2,14 @@
 
 Newest first. Commit hashes are on branch `ccr-804f5c6d-1c9c56`. Balance numbers and evidence: `BALANCE_AUDIT.md`.
 
+## 2026-12-11: Phase 02B Waralaba button, panel, reset (commit 18a5183, final audit approved)
+- Plan: `PHASE_02_DESIGN.md` section 21 (D1-D8 approved; results in 21.14). File: `web/index.html` only.
+- Added: Waralaba button on the Dunia map (code-drawn placeholder star), panel (Bintang, +gain, multiplier now > after, Bintang per jam, +25% suggestion line, reset/keep lists, fastest run), two-step confirm with 1 s arming, reset `doWaralaba()` (backup `indo-lemon-save-prev`, coins/diamonds in flight and whole mine diamonds settled once, one save write), Surabaya unlock now needs Yogyakarta AND Tambang.
+- Changed during implementation: map button moved from top-left to bottom-right (top-left covered the Tambang island at 360x640).
+- Tests: 100 new headless tests + 10 mutation checks; 49 02A tests; A9 3h/week byte-identical; browser 390x844 and 360x640 with 0 page errors.
+- Audit round 1: user approved the 5 changes and the crash-safety fix. Added `saveLock` + `wlFail()` (no save during the reset; any error or failed write = saving off and reload from the untouched save). Map button drawn on top. Tests now 129 (failure injection at 19 points), 17 mutation checks, 02A 49, A9 identical, browser 0 errors.
+- Audit round 2: map messages moved above the Waralaba button and shrink to fit (only when the button shows). Tests 131, 24 browser message cases OK.
+
 ## 2026-12-11: Phase 02A foundation (commit bb6676c)
 - Design: `PHASE_02_DESIGN.md` revision 5 (approved plan, section 20; results in 20.9). Files: `web/index.html`, `tools/bot_sim.js`.
 - Added `save.wl` (repaired field by field; old saves start Bintang earnings at 0), income multiplier `wlMult()` in `price()` / `perMinFor()`, Bintang earnings `wlAdd()` (sales incl. ad-boost sales, background cities, Misi money, clock-guarded offline credit), "no Bintang" flag on top-ups and instant ad money, helpers `wlTotal` / `wlGain` / `wlSuggest` (+25% rule, no UI), Tukar price `diaRate()` gated on the first Waralaba, `fmt` suffixes to 1e30, Surabaya comment (issue 5).

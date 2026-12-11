@@ -23,7 +23,7 @@ Not finished (carried into Phase 02, see KNOWN_ISSUES.md):
 - Misi uses a placeholder icon (issue 7).
 
 ## Phase 02: IN PROGRESS (design: `PHASE_02_DESIGN.md`)
-- 02A Foundation: DONE (commit bb6676c, 2026-12-11). 02B Waralaba: waiting for approval.
+- 02A Foundation: DONE (commit bb6676c, 2026-12-11). 02B Waralaba: DONE (commit 18a5183, 2026-12-11; section 21). 02C: not started, needs approval.
 
 ### Original Phase 01 recommendations
 Decision for the user first: how to remove the diamond surplus (issue 1). Options from the audit: a scaling diamond sink, a slower mine near its cap, or prestige (the audit's recommendation for weeks-long play). Phase 02 should not start until this is chosen.

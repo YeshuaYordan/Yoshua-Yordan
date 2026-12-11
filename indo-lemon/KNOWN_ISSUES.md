@@ -57,7 +57,20 @@ Severity: **High** = breaks a stated rule or blocks release. **Medium** = econom
 - Taps, ads and purchases are modelled. Not modelled: real ad length variance, real play rhythm, rich buyer timing, Tukar, top-ups (free test mode), No Ads, and real phone clocks.
 - 30-day runs use 1 seed; 7-day runs use 3 seeds. Medians shown with ranges in `BALANCE_AUDIT.md`.
 
-## Resolved after Phase 01
+### 13. Error in the middle of the Waralaba reset could autosave a half reset: FIXED (Phase 02B crash-safety, approved 2026-12-11)
+- `doWaralaba()` changes the save in memory and then writes once. If a code error were thrown between the first change and the write, the 5 s autosave or the hide handler could later store the half-reset state. No such error is known; storage failures are handled (tests B1-B5).
+- Fix: `saveLock` blocks every `writeSave()` (autosave, hide, pagehide, helpers) for the whole reset. Any error, or a failed main write, runs `wlFail()`: saving off for good (`noSave`), message "Waralaba gagal. Memuat ulang...", reload after 1.5 s from the untouched pre-reset save. Saving is back on only for the one final write of a successful reset. Tested at 19 points inside the reset (F1) plus F2-F7.
+
+### 14. Waralaba re-unlock each run until ranks (Info, Phase 02B, D2)
+- Until 02D, every run re-unlocks Yogyakarta (Rp 3Jt bank) and Surabaya (400 diamonds). Section 13 simulations assumed rank shortcuts, so they do not fully show repeated runs before 02D.
+
+### 15. First-run Bintang per jam baseline (Info, Phase 02B, D7)
+- Saves migrated in 02A start their first run at the time 02A first loaded, so the first Bintang per jam value is understated. Information only.
+
+### 16. Waralaba map button is a fixed overlay (Low, UI)
+- Bottom-right of the Dunia map, drawn last (above islands and map messages). When the map is scrolled, an island can pass under it; the button takes taps in its own box (the city stays tappable outside it). Map messages sit above the button (and shrink to fit the map width), so they are never covered (fixed 2026-12-11).
+
+
 
 ### Issue 3: ad reward without success callback, double reward (ad hotfix, 2026-12-11)
 - Was: native path set a 9999 s countdown that granted `giveAd()` at 0 with no callback; a late SDK answer could grant again.
