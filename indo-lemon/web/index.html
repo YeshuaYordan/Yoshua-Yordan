@@ -1,0 +1,2733 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Indo Lemon</title>
+<link rel="icon" type="image/png" href="assets/img/icon_192.png">
+<link rel="apple-touch-icon" href="assets/img/icon_192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#2f8fd8;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#safe{position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="safe"></div>
+<canvas id="c"></canvas>
+<script>
+{
+// ---------- setup ----------
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const W = 720;
+let H = 1280, SC = 1, DPR = 1, SAFE_T = 0, SAFE_B = 0;
+const FONT = "'Lilita One', 'Arial Black', sans-serif";
+
+function resize() {
+  const vw = innerWidth, vh = innerHeight;
+  SC = vw / W; H = vh / SC;
+  DPR = Math.min(devicePixelRatio || 1, 2.5);
+  cv.width = Math.round(vw * DPR); cv.height = Math.round(vh * DPR);
+  const s = getComputedStyle(document.getElementById("safe"));
+  SAFE_T = (parseFloat(s.paddingTop) || 0) / SC;
+  SAFE_B = (parseFloat(s.paddingBottom) || 0) / SC;
+  layout();
+}
+
+// ---------- assets ----------
+const IMG = {};
+const SRC = {
+  bg: "assets/img/bg_balikpapan.webp", bg_yogyakarta: "assets/img/bg_yogyakarta.webp",
+  stand1: "assets/img/stand1.webp", stand2: "assets/img/stand2.webp", stand3: "assets/img/stand3.webp",
+  stand4: "assets/img/stand4.webp", stand5: "assets/img/stand5.webp", stand6: "assets/img/stand6.webp",
+  yog_stand1: "assets/img/yog_stand1.webp", yog_stand2: "assets/img/yog_stand2.webp", yog_stand3: "assets/img/yog_stand3.webp",
+  yog_stand4: "assets/img/yog_stand4.webp", yog_stand5: "assets/img/yog_stand5.webp", yog_stand6: "assets/img/yog_stand6.webp",
+  bg_surabaya: "assets/img/bg_surabaya.webp", sby_stand1: "assets/img/sby_stand1.webp", sby_stand2: "assets/img/sby_stand2.webp", sby_stand3: "assets/img/sby_stand3.webp",
+  sby_stand4: "assets/img/sby_stand4.webp", sby_stand5: "assets/img/sby_stand5.webp", sby_stand6: "assets/img/sby_stand6.webp",
+  seller_idle: "assets/img/seller_idle.webp", seller_make: "assets/img/seller_make.webp",
+  logo: "assets/img/logo.webp", hud: "assets/img/hud.webp", coin: "assets/img/coin.webp", money: "assets/img/money.webp",
+  city_balikpapan: "assets/img/city_balikpapan.webp", map_balikpapan: "assets/img/map_balikpapan.webp", map_yogyakarta: "assets/img/map_yogyakarta.webp", map_surabaya: "assets/img/map_surabaya.webp", icon_toko: "assets/img/icon_toko.webp", icon_settings: "assets/img/icon_settings.webp", icon_world: "assets/img/icon_world.webp", icon_bank: "assets/img/icon_bank.webp", icon_gamepass: "assets/img/icon_gamepass.webp", banner_noads: "assets/img/banner_noads.webp", topup_1: "assets/img/topup_1.webp", topup_2: "assets/img/topup_2.webp", topup_3: "assets/img/topup_3.webp", topup_4: "assets/img/topup_4.webp", super_cepat: "assets/img/super_cepat.webp", bg_martapura: "assets/img/bg_martapura.webp", mine_cave: "assets/img/mine_cave.webp", mine_lift: "assets/img/mine_lift.webp", mine_gudang: "assets/img/mine_gudang.webp", mine_layout: "assets/img/mine_layout.webp", mine_cage2: "assets/img/mine_cage2.webp", mine_rope: "assets/img/mine_rope.webp", miner: "assets/img/miner.webp", mine_cage: "assets/img/mine_cage.webp", rock1: "assets/img/rock1.webp", rock2: "assets/img/rock2.webp", rock3: "assets/img/rock3.webp", rock4: "assets/img/rock4.webp", rock5: "assets/img/rock5.webp", rock6: "assets/img/rock6.webp", rock7: "assets/img/rock7.webp", rock8: "assets/img/rock8.webp", boost_tap: "assets/img/boost_tap.webp", diamond: "assets/img/diamond.webp", diamond_x5: "assets/img/diamond_x5.webp", diamond_x10: "assets/img/diamond_x10.webp",
+  icon_recipe: "assets/img/icon_recipe.webp", icon_speed: "assets/img/icon_speed.webp", icon_promo: "assets/img/icon_promo.webp", icon_double: "assets/img/icon_double.webp", icon_volume: "assets/img/icon_volume.webp", icon_ad: "assets/img/icon_ad.webp",
+  btn_green: "assets/img/btn_green.webp", btn_red: "assets/img/btn_red.webp", btn_brown: "assets/img/btn_brown.webp",
+};
+// Buyers: before (walking in, waiting) and after (happy with a cup). The art faces left.
+const BUYERS = ["boy", "girl", "office", "hijab", "ojek", "tourist"];
+for (const b of [...BUYERS, "rich"]) for (const st of ["before", "after", "stand"]) SRC["buyer_" + b + "_" + st] = "assets/img/buyer_" + b + "_" + st + ".webp";
+let BUYER_H = 300; // follows the seller's full height (set every frame in drawStandAndSeller)
+// Standing pose (used while waiting in the queue); height in the source sheet keeps hats and helmets taller.
+const STAND_H = { boy: 563, girl: 562, office: 568, hijab: 570, ojek: 595, tourist: 603 };
+const ASSET_V = 108; // bump when a picture is replaced under the same name, so phones never show the old cached art
+let loaded = 0; const total = Object.keys(SRC).length;
+for (const k in SRC) {
+  const im = new Image();
+  let tries = 0;
+  im.onload = () => { loaded++; };
+  im.onerror = () => { if (tries++ < 5) setTimeout(() => { im.src = SRC[k] + "?v=" + ASSET_V + "&r=" + tries; }, 600 * tries); };
+  im.src = SRC[k] + "?v=" + ASSET_V; IMG[k] = im;
+}
+const ok = im => im && im.complete && im.naturalWidth > 0;
+
+// Background: source 819x1920, stand base sits on the pavement at source y 1580.
+const BG = { w: 819, h: 1920, ground: 1580, pavement: 1455 }; // pavement = first row of tiles under the wall
+const PERSON = 340; // full height of the seller and every buyer, in game units
+// Stand levels: display width + seller anchors (fractions of the stand picture).
+// sx = seller centre x, aw = awning bottom, ct = counter top.
+const STANDS_BPN = [
+  { name: "Gerobak Kayu",    w: 500, sx: 0.46, aw: 0.40, ct: 0.665, cost: 0,        mult: 1 },
+  { name: "Gerobak Daun",    w: 530, sx: 0.46, aw: 0.42, ct: 0.655, cost: 500e3,    mult: 1.5 },
+  { name: "Gerobak Besar",   w: 640, sx: 0.60, aw: 0.40, ct: 0.655, cost: 5e6,      mult: 2.25 },
+  { name: "Kafe Mungil",     w: 600, sx: 0.47, aw: 0.40, ct: 0.737, cost: 50e6,     mult: 3.375 },
+  { name: "Kafe Lemon",      w: 680, sx: 0.47, aw: 0.47, ct: 0.745, cost: 500e6,    mult: 5.0625 },
+  { name: "Kafe Bunga",      w: 710, sx: 0.46, aw: 0.44, ct: 0.735, cost: 5e9,      mult: 7.59375 },
+];
+// Yogyakarta stands (the user's art, 2026-12-07); cost and price mult follow Balikpapan's, scaled by the city's cost/price
+const STANDS_YOG = [
+  { name: "Angkringan Kayu",  w: 520, sx: 0.50, aw: 0.43, ct: 0.72 },
+  { name: "Gerobak Melati",   w: 540, sx: 0.50, aw: 0.47, ct: 0.72 },
+  { name: "Gerobak Keraton",  w: 570, sx: 0.50, aw: 0.47, ct: 0.71 },
+  { name: "Kios Prambanan",   w: 600, sx: 0.50, aw: 0.43, ct: 0.73 },
+  { name: "Kios Malioboro",   w: 660, sx: 0.50, aw: 0.47, ct: 0.76 },
+  { name: "Pendopo Lemon",    w: 700, sx: 0.50, aw: 0.45, ct: 0.75 },
+].map((st, i) => Object.assign(st, { cost: STANDS_BPN[i].cost, mult: STANDS_BPN[i].mult }));
+// Surabaya stands (the user's art, 2026-12-10); show = share of the seller above the counter (default 0.45),
+// lower here because the cafe openings are short, so his head stays under the awning
+const STANDS_SBY = [
+  { name: "Gerobak Suro",        w: 520, sx: 0.52, aw: 0.355, ct: 0.656, show: 0.45 },
+  { name: "Gerobak Boyo",        w: 560, sx: 0.53, aw: 0.370, ct: 0.670, show: 0.42 },
+  { name: "Gerobak Kalimas",     w: 600, sx: 0.51, aw: 0.387, ct: 0.680, show: 0.40 },
+  { name: "Kios Jembatan Merah", w: 660, sx: 0.50, aw: 0.426, ct: 0.694, show: 0.40 },
+  { name: "Kios Tunjungan",      w: 690, sx: 0.50, aw: 0.431, ct: 0.747, show: 0.44 },
+  { name: "Balai Suroboyo",      w: 715, sx: 0.50, aw: 0.443, ct: 0.749, show: 0.43 },
+].map((st, i) => Object.assign(st, { cost: STANDS_BPN[i].cost, mult: STANDS_BPN[i].mult }));
+// Each city: background, stand pictures (<stand>1..6), stand list, height/width of each stand picture,
+// cup price and cost multipliers, unlock price (paid from the money of the city you are in).
+const CITY_CFG = {
+  balikpapan: { bg: "bg", stand: "stand", stands: STANDS_BPN, asp: [638 / 526, 649 / 557, 606 / 736, 440 / 497, 529 / 779, 552 / 777], price: 1, cost: 1 },
+  yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 5, cost: 10, unlock: 3e6 }, // balance v2: cups x5 (was x3), unlock 3Jt bank (was 10Jt: too far without ads)
+  surabaya: { bg: "bg_surabaya", stand: "sby_stand", stands: STANDS_SBY, asp: [774 / 760, 647 / 760, 589 / 760, 547 / 760, 519 / 760, 504 / 760], price: 3, cost: 20, // coin prices (stand, x2 Harga) x20 (was x100: stand 2 took a day); unlock = 400 diamonds (CITIES); cups x3 (was x9 until 2026-12-10, too much coin)
+    dia: { recipe: { base: 10, grow: 1.25 }, speed: { base: 16, grow: 1.22 }, promo: { base: 12, grow: 1.22 } } }, // these upgrades cost diamonds here (x2 since 2026-12-10) // unlock = 400 diamonds (CITIES),
+};
+const BASE_PRICE = 1000;
+const UPG = {
+  recipe: { base: 5e3,  grow: 1.6 },
+  speed:  { base: 8e3,  grow: 1.7,  max: 16 }, // brew time reaches its 0.6 s floor at 16 (levels above did nothing)
+  promo:  { base: 6e3,  grow: 1.65, max: 21 }, // spawn reaches its 0.6 s floor at 21
+  double: { base: 1e4,  grow: 5 }, // x2 harga jual: each level doubles the price, cost x5 per level
+  offline: { base: 50, grow: 2, max: 8, dia: true, global: true }, // Untung Offline: +5% offline earnings per level (40% -> 80%), diamonds; one level for all cities (late diamond sink)
+};
+
+// ---------- save ----------
+const KEY = "indo-lemon-save";
+let save = { money: 0, earned: 0, served: 0, stand: 0, recipe: 0, speed: 0, promo: 0, double: 0, offline: 0, t: Date.now(), hint: 0, mute: 0 };
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) Object.assign(save, s); } catch (e) {}
+let noSave = false;
+if (!save.city || !CITY_CFG[save.city]) save.city = "balikpapan";
+if (!save.unlocked) save.unlocked = ["balikpapan"];
+if (!save.cities) save.cities = {}; // progress of the cities you are not in
+// Waralaba data (Phase 02A foundation): Bintang earnings and multiplier. Old saves start at 0 (no past earnings counted).
+if (!save.wl || typeof save.wl !== "object" || Array.isArray(save.wl)) save.wl = {};
+// Ranks (Phase 02D-1): Bintang needed, provisional title, one-time diamond gift
+const RANKS = [{ s: 0, t: "Pedagang Kaki Lima", d: 0 }, { s: 10, t: "Juragan Lemon", d: 50 }, { s: 30, t: "Pengusaha", d: 100 }, { s: 60, t: "Bos Waralaba", d: 150 }, { s: 100, t: "Konglomerat", d: 250 }, { s: 200, t: "Sultan Lemon", d: 400 }];
+function rankOf(st) { let r = 1; for (let i = 1; i < RANKS.length; i++) if (st >= RANKS[i].s) r = i + 1; return r; }
+function rankGifts(from, to) { let t = 0; for (let r = from + 1; r <= to; r++) t += RANKS[r - 1].d; return t; } // gifts of ranks from+1 .. to
+{ const w = save.wl, num = (v, d) => { v = +v; return isFinite(v) && v >= 0 ? v : d; };
+  for (const k of ["stars", "n", "earn", "rr", "modal", "best", "tip"]) w[k] = num(w[k], 0);
+  // Ranks (Phase 02D-1): rank always comes from Bintang; gift = highest rank whose gift is paid (never goes down)
+  w.rank = rankOf(w.stars); w.runAt = num(w.runAt, Date.now());
+  const g = w.gift;
+  w.gift = !("gift" in w) ? 1 : typeof g === "number" && Number.isInteger(g) && g >= 1 && g <= RANKS.length ? g : w.rank; // missing (old save): rank 1; corrupted: no payout
+  // pending rank-up popup (02D-3): pr = whole rank 1-6, never above the current rank; Rank 1 is no rank-up; pd = whole diamonds, at most the gifts up to pr
+  w.pr = typeof w.pr === "number" && Number.isInteger(w.pr) && w.pr >= 1 && w.pr <= RANKS.length ? Math.min(w.pr, w.rank) : 0; if (w.pr < 2) w.pr = 0;
+  w.pd = w.pr && typeof w.pd === "number" && Number.isInteger(w.pd) && w.pd >= 0 ? Math.min(w.pd, rankGifts(1, w.pr)) : 0;
+  if (w.gift < w.rank) { const pay = rankGifts(w.gift, w.rank); save.diamonds = (save.diamonds || 0) + pay; w.gift = w.rank; if (pay > 0) { w.pr = w.rank; w.pd += pay; } } // old saves: missing gifts once; never touches unlocked/city/cities
+}
+let seenRef = +save.seenT || 0; // latest clock seen before this load: offline Bintang credit starts from here, never earlier
+const wlMult = () => (1 + 0.10 * save.wl.stars) * Math.pow(1.05, save.wl.rr); // income multiplier M (1 until Waralaba exists)
+function wlAdd(v) { if (v > 0 && isFinite(v)) save.wl.earn += v; } // Bintang earnings: real income only (no top-ups, no instant ad money)
+const wlTotal = () => Math.floor(10 * Math.cbrt(save.wl.earn / 1e13));
+const wlGain = () => Math.max(0, wlTotal() - save.wl.stars);
+const wlSuggest = (g = wlGain()) => g >= Math.max(10, 0.25 * save.wl.stars); // approved reset suggestion: +25% of owned Bintang (at least 10)
+let CC = CITY_CFG[save.city], STANDS = CC.stands, ASP = CC.asp;
+const standImg = i => IMG[CC.stand + (i + 1)];
+let saveLock = false; // true while a Waralaba reset runs: no save path may write (autosave, hide, pagehide, helpers)
+function writeSave() { if (noSave || saveLock) return false; save.t = Date.now(); if (!(save.seenT > save.t)) save.seenT = save.t; try { localStorage.setItem(KEY, JSON.stringify(save)); return true; } catch (e) { return false; } }
+
+const price = () => Math.round(BASE_PRICE * CC.price * STANDS[save.stand].mult * (1 + 0.2 * save.recipe) * Math.pow(2, save.double) * wlMult());
+const brewTime = () => Math.max(0.6, 3 * Math.pow(0.9, save.speed));
+const spawnTime = () => Math.max(0.6, 5 * Math.pow(0.9, save.promo));
+const maxQueue = () => 5 + 2 * save.stand;
+const perMin = () => 60 * price() / Math.max(brewTime(), spawnTime());
+const upDia = k => !!((UPG[k] && UPG[k].dia) || (CC.dia && CC.dia[k])); // this upgrade is paid in diamonds in the current city
+const upCost = k => { if (upDia(k)) { const d = (CC.dia && CC.dia[k]) || UPG[k]; return Math.round(d.base * Math.pow(d.grow, save[k] || 0)); } const c = k === "stand" ? (STANDS[save.stand + 1] || {}).cost : Math.round(UPG[k].base * Math.pow(UPG[k].grow, save[k])); return c == null ? c : c * CC.cost; };
+const canPay = (k, c) => upDia(k) ? (save.diamonds || 0) >= c : save.money >= c;
+const isMax = k => k === "stand" ? save.stand >= STANDS.length - 1 : (UPG[k].max != null && save[k] >= UPG[k].max);
+
+function fmt(n) {
+  n = Math.floor(n);
+  const u = [[1e30, "No"], [1e27, "Oc"], [1e24, "Sp"], [1e21, "Sx"], [1e18, "Qi"], [1e15, "Qa"], [1e12, "T"], [1e9, "M"], [1e6, "Jt"], [1e3, "Rb"]];
+  for (const [v, s] of u) if (n >= v) {
+    const x = n / v;
+    return (x >= 100 ? Math.floor(x) : (Math.floor(x * 10) / 10)).toString().replace(".", ",") + s;
+  }
+  return String(n);
+}
+const rp = n => "Rp " + fmt(n);
+const rpFull = n => "Rp " + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+// ---------- audio ----------
+let AC = null;
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); loadSounds(); } catch (e) {} } if (AC && AC.state === "suspended") AC.resume(); }
+// recorded sounds (assets/audio/<name>.mp3); the synth below is the fallback until they load
+const SND_NAMES = ["coin", "tap", "pop", "buy", "big", "no", "pour", "serve", "angry", "welcome", "fever", "bonus", "transfer", "unlock", "travel", "map", "toggle", "mine_hit", "mine_break", "mine_cart", "mine_drop", "mine_lift", "mine_stop", "mine_collect", ...[0, 1, 2, 3, 4, 5, 6].flatMap(i => ["vg" + i, "vb" + i])];
+const SND = {}, SND_LAST = {};
+function loadSounds() {
+  SND_NAMES.forEach(n => {
+    const go = (k) => fetch("assets/audio/" + n + ".mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then(b => new Promise((ok, bad) => AC.decodeAudioData(b, ok, bad))).then(buf => { SND[n] = buf; })
+      .catch(() => { if (k < 3) setTimeout(() => go(k + 1), 1500 * (k + 1)); });
+    go(0);
+  });
+  const gm = (key, file, k) => fetch("assets/audio/" + file + ".mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(b => new Promise((ok, bad) => AC.decodeAudioData(b, ok, bad))).then(buf => { MUSIC.bufs[key] = buf; musicSync(); })
+    .catch(() => { if (k < 3) setTimeout(() => gm(key, file, k + 1), 2000 * (k + 1)); });
+  gm("city", "music", 0); gm("mine", "mine_music", 0);
+}
+// background music: one seamless loop per place (city = music.mp3, Tambang = mine_music.mp3); only one plays at a time,
+// the old one fades out and stops when the place changes; follows the Suara switch. Checked every frame (musicSync in frame).
+const MUSIC = { bufs: {}, cur: null, src: null, gain: null, vol: 1, mute: null };
+function musicSync() {
+  if (!AC) return;
+  const want = mine ? "mine" : "city", buf = MUSIC.bufs[want];
+  if (MUSIC.cur !== want) {
+    if (MUSIC.src) { // fade the old track out fully, then stop it
+      const g = MUSIC.gain, s = MUSIC.src; g.gain.setTargetAtTime(0, AC.currentTime, 0.15);
+      try { s.stop(AC.currentTime + 0.8); } catch (e) {}
+      MUSIC.src = MUSIC.gain = null;
+    }
+    if (!buf) return; // the new track starts once it has loaded
+    MUSIC.cur = want; MUSIC.mute = null;
+    MUSIC.gain = AC.createGain(); MUSIC.gain.gain.value = 0; MUSIC.gain.connect(AC.destination);
+    MUSIC.src = AC.createBufferSource(); MUSIC.src.buffer = buf; MUSIC.src.loop = true;
+    MUSIC.src.connect(MUSIC.gain); MUSIC.src.start();
+  }
+  if (MUSIC.gain && MUSIC.mute !== save.mute) { MUSIC.mute = save.mute; MUSIC.gain.gain.setTargetAtTime(save.mute ? 0 : MUSIC.vol, AC.currentTime, 0.4); }
+}
+const MASTER_VOL = 0.5; // every sound at 50%
+const CITY_SND = /^(pour|serve|angry|v[gb]\d)$/; // the stand keeps selling while the Tambang is open: its sounds stay silent there
+function play(n, vol = 1, gap = 0.04) {
+  if (!AC || save.mute || !SND[n]) return false;
+  if (mine && CITY_SND.test(n)) return true;
+  const now = AC.currentTime;
+  if (SND_LAST[n] && now - SND_LAST[n] < gap) return true;
+  SND_LAST[n] = now;
+  const src = AC.createBufferSource(), g = AC.createGain();
+  src.buffer = SND[n]; src.playbackRate.value = 0.95 + Math.random() * 0.1; g.gain.value = vol * MASTER_VOL;
+  src.connect(g); g.connect(AC.destination); src.start();
+  return true;
+}
+function beep(freq, dur, type = "sine", vol = 0.15, slide = 0, delay = 0) {
+  if (!AC || save.mute) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
+  g.gain.setValueAtTime(vol * MASTER_VOL, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const synth = {
+  coin: () => { beep(988, 0.08, "square", 0.06); beep(1319, 0.18, "square", 0.06, 0, 0.07); },
+  tap: () => beep(520 + Math.random() * 120, 0.06, "triangle", 0.12, 1.6),
+  buy: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.14, "triangle", 0.12, 0, i * 0.07)),
+  big: () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, 0.2, "square", 0.07, 0, i * 0.08)),
+  no: () => beep(180, 0.18, "sawtooth", 0.06, 0.7),
+  pop: () => beep(300, 0.08, "sine", 0.1, 2.2),
+};
+const sfx = {};
+["coin", "tap", "pop", "buy", "big", "no"].forEach(n => { sfx[n] = () => { if (!play(n, n === "coin" ? 0.3 : 0.8)) synth[n](); }; });
+sfx.pour = () => play("pour", 0.225, 0.5);
+sfx.serve = () => play("serve", 0.7);
+sfx.angry = () => play("angry", 0.8);
+sfx.welcome = () => { if (!play("welcome", 0.9)) synth.big(); };
+// feature sounds (2026-12-07); the older sounds are the fallback until they load
+sfx.fever = () => { if (!play("fever", 0.9)) sfx.big(); };       // Super Cepat starts
+sfx.bonus = () => { if (!play("bonus", 0.8)) sfx.pop(); };       // ad bonus icon appears
+sfx.transfer = () => { if (!play("transfer", 0.9)) sfx.big(); }; // KIRIM
+sfx.unlock = () => { if (!play("unlock", 0.9)) sfx.big(); };     // new city bought
+sfx.travel = () => { if (!play("travel", 0.8)) sfx.big(); };     // switch city
+sfx.map = () => { if (!play("map", 0.8)) sfx.pop(); };           // open Dunia
+sfx.toggle = () => { if (!play("toggle", 0.9)) sfx.tap(); };     // switches and choices
+// Tambang sounds (2026-12-10); quiet because several Lantai play at once
+sfx.mineHit = () => play("mine_hit", 0.35, 0.12);      // pickaxe strike
+sfx.mineBreak = () => play("mine_break", 0.3, 0.3);    // rock chunk crumbles (every 2nd strike)
+sfx.mineCart = () => play("mine_cart", 0.3, 0.5);      // cart / basket haul starts
+sfx.mineDrop = () => play("mine_drop", 0.45, 0.2);     // diamond dropped at the lift
+sfx.mineLift = () => play("mine_lift", 0.4, 1);        // cage leaves the top
+sfx.mineStop = () => play("mine_stop", 0.35, 0.3);     // cage stops at a Lantai / the top
+sfx.mineCollect = () => { if (!play("mine_collect", 0.9)) sfx.unlock(); }; // AMBIL
+
+// ---------- layout ----------
+let L = {};
+function layout() {
+  const s = Math.max(W / BG.w, H / BG.h), bh = BG.h * s, bw = BG.w * s;
+  const barH = 150 + SAFE_B, barY = H - barH;
+  const st = STANDS[save.stand], sh = st.w * ASP[save.stand];
+  // one person size for everyone (seller and buyers), the same on every stand level
+  BUYER_H = PERSON;
+  // the crowd stands low enough that its heads stay below the counter top
+  const depth = (1 - st.ct) * sh;
+  let rowOff = Math.max(70, BUYER_H - depth + 10);
+  let ground = barY + 30 - 52 - rowOff;
+  ground = Math.max(ground, sh + SAFE_T + 242); // keep the stand's sign below the money board
+  // background: bottom of the picture on the bottom of the screen; the stand never floats above the pavement
+  const bgY = H - bh, pavement = bgY + BG.pavement * s;
+  if (ground < pavement + 8) { ground = pavement + 8; rowOff = Math.max(60, Math.min(rowOff, barY + 30 - 52 - ground)); }
+  L = { bgS: s, bgX: (W - bw) / 2, bgY, bgW: bw, bgH: bh, ground, barH, barY, rowOff };
+  L.cx = W / 2;
+  buildSlots();
+  buildButtons();
+}
+
+// queue slots in front of the stand (slot 0 = front)
+let SLOTS = [];
+function buildSlots() {
+  SLOTS = [];
+  const top = L.ground + L.rowOff, bottom = L.barY + 40;
+  const st = STANDS[save.stand], gapX = L.cx - st.w / 2 + st.w * st.sx;
+  const rows = Math.max(2, Math.min(4, Math.floor((bottom - top) / 52) + 1));
+  for (let r = 0; r < rows; r++) {
+    // no slot straight in front of the seller, so the seller stays visible
+    for (const k of [0.75, -0.75, 1.75, -1.75, 2.75, -2.75, 3.75, -3.75]) {
+      const x = gapX + k * 82 + (r % 2 ? 20 : 0);
+      if (x < 55 || x > W - 55) continue;
+      SLOTS.push({ x, y: top + r * 52 });
+    }
+  }
+}
+
+// ---------- game state ----------
+let customers = [], coins = [], floats = [], bubbles = [], stars = [];
+let brew = null; // { c: customer, t: progress seconds }
+// fever bar: ~200 quick taps fill it, then the seller serves instantly for 6 s
+const FEVER = { taps: 200, time: 6, decay: 25, idle: 0.6 };
+let fever = { v: 0, idle: 0, on: 0, flash: 0 };
+function feverTap(x, y) {
+  if (fever.on) return;
+  fever.v = Math.min(FEVER.taps, fever.v + tapMult()); fever.idle = 0;
+  if (fever.v >= FEVER.taps) {
+    fever.on = fever.len = FEVER.time; fever.flash = 1; sfx.fever(); shake = 1.2; lifeAdd("fever");
+    if (!ok(IMG.super_cepat)) toast = { t: 0, text: "SUPER CEPAT!" };
+    for (let i = 0; i < 24; i++) stars.push({ x: Math.random() * W, y: SAFE_T + 20, vx: (Math.random() - 0.5) * 200, vy: 80 + Math.random() * 260, t: 0, life: 1.1, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f", "#ff9f1c"]), sz: 9 + Math.random() * 8 });
+  }
+}
+let spawnT = 1, bubbleT = 2, saveT = 0;
+let moneyPulse = 0, standPop = 0, sellerMake = 0, shake = 0, hintT = 0;
+let started = false, welcome = null, toast = null;
+let time = 0;
+
+const SKIN = ["#f6c89f", "#e8b088", "#c98c62", "#a86d45", "#f2d3b3"];
+const HAIR = ["#3a2416", "#1f1410", "#7a4a22", "#d0902e", "#b4471f", "#2b2b2b"];
+const SHIRT = ["#e8483f", "#2f8fd8", "#3ab36c", "#f29b26", "#8a56c8", "#ef6fa6", "#18a5a5", "#f4f4ee"];
+const pick = a => a[(Math.random() * a.length) | 0];
+
+const DIA_BUYER = 1 / 50; // about 1 in 50 buyers, every city
+let diaFly = [];
+function spawnCustomer() {
+  if (!boostOn("rush") && customers.filter(c => c.state !== "leave").length >= Math.min(maxQueue(), SLOTS.length)) return; // Pembeli Ramai ignores the queue limit
+  const fromLeft = Math.random() < 0.5;
+  customers.push({
+    x: fromLeft ? -60 : W + 60, y: L.ground + L.rowOff + Math.random() * 100,
+    tx: 0, ty: 0, state: "walk", slot: -1, dir: fromLeft ? 1 : -1,
+    kind: null, skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), style: (Math.random() * 3) | 0,
+    s: 0.9 + Math.random() * 0.2, ph: Math.random() * 6, wait: 0, cup: false, mood: 0, speed: 210 + Math.random() * 60,
+    dia: Math.random() < DIA_BUYER, // rare buyer who pays 1 diamond instead of money (the user's "rich" art)
+  });
+  { const c = customers[customers.length - 1]; c.kind = c.dia ? "rich" : pick(BUYERS); }
+  assignSlots();
+}
+function queueList() { return customers.filter(c => c.state === "walk" || c.state === "wait"); }
+function assignSlots() {
+  const q = queueList();
+  const n = SLOTS.length;
+  q.forEach((c, i) => { // extra buyers (Pembeli Ramai) squeeze in between the slots, a little lower
+    c.slot = i; const s = SLOTS[i % n], o = Math.floor(i / n);
+    c.tx = Math.max(40, Math.min(W - 40, s.x + (o ? (o % 2 ? 38 : -38) : 0))); c.ty = s.y + o * 24;
+  });
+}
+
+function standRect() {
+  const st = STANDS[save.stand], im = standImg(save.stand);
+  const w = st.w, h = ok(im) ? w * im.naturalHeight / im.naturalWidth : w * 1.1;
+  return { x: L.cx - w / 2, y: L.ground - h, w, h };
+}
+
+function earn(n, x, y, ns) { // ns: instant money (top-up, ad money) that never counts toward Bintang
+  for (let i = 0; i < 3; i++) coins.push({ x: x + (Math.random() - 0.5) * 30, y, vx: (Math.random() - 0.5) * 220, vy: -260 - Math.random() * 120, t: 0, fly: 0.45 + i * 0.08, v: i === 0 ? n : 0, ns: !!ns });
+  floats.push({ x, y: y - 20, t: 0, text: "+" + rpFull(n) });
+}
+
+function finishBrew() {
+  const c = brew.c; brew = null;
+  c.state = "leave"; c.cup = true; c.mood = 1;
+  c.dir = Math.random() < 0.5 ? -1 : 1; c.tx = c.dir < 0 ? -80 : W + 80;
+  const r = standRect(), st = STANDS[save.stand];
+  if (c.dia) { // pays 1 diamond
+    const fx = r.x + r.w * st.sx, fy = r.y + r.h * st.ct - 10;
+    diaFly.push({ x: fx, y: fy, t: 0, city: 1 }); if (!mine) sfx.unlock(); say(c, "PAKAI DIAMOND!");
+    for (let i = 0; i < 14; i++) stars.push({ x: fx, y: fy, vx: (Math.random() - 0.5) * 360, vy: -160 - Math.random() * 260, t: 0, life: 0.8, r: 0, vr: 6, col: pick(["#5fc8ff", "#bdf0ff", "#ffffff", "#2f8fd8"]), sz: 7 + Math.random() * 7, drop: true });
+  } else earn(price() * (boostOn("sell") ? 2 : 1), r.x + r.w * st.sx, r.y + r.h * st.ct - 10);
+  save.served++; lifeAdd("served"); if (c.dia) lifeAdd("rich"); sfx.serve();
+  if (!c.dia && !voice(c, VOX_OUT, 0.4) && Math.random() < 0.35) say(c, pick(["SEGAR!", "ENAK!", "MANTAP!", "DINGIN!", "ASAM MANIS!"]));
+  assignSlots();
+}
+
+// buyer voices: short lines, girl or boy; one voice at a time with a gap, rarer when the stand is crowded
+const VOX_TEXT = { g: ["YEY!", "BELI DONG!", "MAU SATU!", "MAKASIH!", "ENAK!", "SEGAR!", "MANTAP!"], b: ["YES!", "BELI, BANG!", "SATU YA!", "MAKASIH!", "ENAK!", "SEGER!", "MANTAP!"] };
+const VOX_IN = [1, 2], VOX_OUT = [0, 3, 4, 5, 6];
+let voxFree = 0;
+function voxOf(c) { if (!c.vox) c.vox = c.kind === "girl" || c.kind === "hijab" ? "g" : "b"; return c.vox; }
+function voice(c, lines, chance) {
+  if (!AC || save.mute) return false;
+  const crowd = customers.filter(k => k.state !== "leave").length;
+  if (AC.currentTime < voxFree || Math.random() > chance / Math.max(1, crowd / 3)) return false;
+  const v = voxOf(c), i = pick(lines), n = "v" + v + i;
+  if (!SND[n] || !play(n, 0.8, 0)) return false;
+  voxFree = AC.currentTime + SND[n].duration + 0.7 + Math.random() * 0.8;
+  say(c, VOX_TEXT[v][i]);
+  return true;
+}
+
+function say(c, text) {
+  bubbles.push({ c, text, t: 0, rot: (Math.random() - 0.5) * 0.35, side: Math.random() < 0.5 ? -1 : 1 });
+}
+
+// ---------- update ----------
+function update(dt) {
+  time += dt;
+  mineTick(); // the mine runs on real time, also while away (capped by the Gudang)
+  if (!started || welcome) return;
+  if (rkDue()) rkPanel = { t: 0 }; // rank-up popup (02D-3) comes before the pointer
+  if (wlTipDue()) tipPanel = { t: 0 }; // one-time Resep Rahasia pointer (02C)
+  updateAd(dt);
+  // other opened cities keep selling while the game is open (not offline: only the last city played earns offline)
+  for (const k in save.cities) { const d = save.cities[k], v = perMinFor(k, d) / 60 * dt * BG_RATE; d.money = (d.money || 0) + v; d.earned = (d.earned || 0) + v; wlAdd(v); }
+  updateBoosts(dt);
+  spawnT -= dt * (boostOn("rush") ? 2 : 1);
+  if (spawnT <= 0) { spawnT = spawnTime() * (0.7 + Math.random() * 0.6); spawnCustomer(); }
+
+  for (const c of customers) {
+    c.ph += dt * 9;
+    const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy);
+    if (c.state === "walk" || c.state === "wait") {
+      if (d > 4) { const sp = Math.min(d, c.speed * dt); c.x += dx / d * sp; c.y += dy / d * sp; c.state = "walk"; if (Math.abs(dx) > 2) c.dir = dx > 0 ? 1 : -1; }
+      else { c.state = "wait"; c.wait += dt; c.dir = c.x < L.cx ? 1 : -1; if (!c.hi) { c.hi = 1; if (!c.dia) voice(c, VOX_IN, 0.3); } }
+      if (c.wait > 30 && c !== (brew && brew.c)) { c.state = "leave"; c.mood = -1; c.tx = c.x < L.cx ? -80 : W + 80; c.dir = c.tx < 0 ? -1 : 1; say(c, "LAMA!"); sfx.angry(); assignSlots(); }
+    } else if (c.state === "leave") {
+      const sp = c.speed * 1.1 * dt; c.x += Math.sign(c.tx - c.x) * sp;
+    }
+  }
+  customers = customers.filter(c => !(c.state === "leave" && (c.x < -70 || c.x > W + 70)));
+
+  // seller
+  const front = queueList()[0];
+  if (!brew && front && front.state === "wait") { brew = { c: front, t: 0 }; sfx.pour(); }
+  if (brew) {
+    if (!customers.includes(brew.c) || brew.c.state === "leave") brew = null;
+    else { brew.t += dt; sellerMake = 0.25; if (brew.t >= (fever.on || boostOn("rush") ? Math.min(0.12, brewTime()) : brewTime())) finishBrew(); } // Super Cepat and Pembeli Ramai skip the pouring time
+  }
+  sellerMake = Math.max(0, sellerMake - dt);
+  // fever bar
+  fever.flash = Math.max(0, fever.flash - dt * 1.5);
+  if (fever.on) { fever.on -= dt; if (fever.on <= 0) { fever.on = 0; fever.v = 0; } }
+  else { fever.idle += dt; if (fever.idle > FEVER.idle) fever.v = Math.max(0, fever.v - FEVER.decay * dt); }
+
+  // comic shouts from the crowd
+  bubbleT -= dt;
+  const q = queueList();
+  if (bubbleT <= 0 && q.length > 1) {
+    bubbleT = 1.6 + Math.random() * 2.2;
+    say(pick(q), pick(["ES LEMON!", "HAUS...", "MAU DUA!", "ANTRI YA!", "CEPETAN!", "SEGER!", "LEMON!", "PANAS NIH!"]));
+  }
+
+  for (const k of coins) {
+    k.t += dt;
+    if (k.t < k.fly) { k.vy += 900 * dt; k.x += k.vx * dt; k.y += k.vy * dt; }
+    else {
+      if (!k.sx) { k.sx = k.x; k.sy = k.y; k.ft = 0; }
+      k.ft += dt / 0.45;
+      const e = k.ft * k.ft, tx = HUD.moneyX, ty = HUD.moneyY;
+      k.x = k.sx + (tx - k.sx) * e; k.y = k.sy + (ty - k.sy) * e - Math.sin(k.ft * Math.PI) * 80;
+      if (k.ft >= 1) { k.done = true; if (k.v) { save.money += k.v; save.earned += k.v; lifeAdd("earned", k.v); if (!k.ns) wlAdd(k.v); } moneyPulse = 1; if (!mine) sfx.coin(); }
+    }
+  }
+  coins = coins.filter(k => !k.done);
+  for (const f of floats) f.t += dt; floats = floats.filter(f => f.t < 1.3);
+  for (const b of bubbles) b.t += dt; bubbles = bubbles.filter(b => b.t < 1.7);
+  for (const s of stars) { s.t += dt; s.vy += 500 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.r += s.vr * dt; }
+  stars = stars.filter(s => s.t < s.life);
+  moneyPulse = Math.max(0, moneyPulse - dt * 3);
+  standPop = Math.max(0, standPop - dt * 2);
+  shake = Math.max(0, shake - dt * 4);
+  if (toast) { toast.t += dt; if (toast.t > 1.8) toast = null; }
+
+  saveT += dt; if (saveT > 5) { saveT = 0; misRoll(); writeSave(); }
+}
+
+// ---------- input ----------
+let BTN = [];
+function buildButtons() {
+  const n = 4, gap = 10, pad = 14, bw = (W - pad * 2 - gap * (n - 1)) / n, bh = 124, y = L.barY + 14;
+  const keys = ["upgrade", "world", "transfer", "gamepass"];
+  BTN = keys.map((k, i) => ({ k, x: pad + i * (bw + gap), y, w: bw, h: bh, press: 0 }));
+  L.mute = { x: W - 100, y: SAFE_T + 42, w: 90, h: 80 }; // settings button (L.mute kept as its name)
+}
+function hit(r, x, y) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
+
+cv.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  audio();
+  const x = e.clientX / SC, y = e.clientY / SC;
+  if (!started) { if (loaded >= total) start(); return; }
+  if (welcome) { if (hit(welcome.btn, x, y)) collectWelcome(); return; }
+  if (rkPanel) { if (rkPanel.btn) rkTap(x, y); return; }
+  if (tipPanel) { if (tipPanel.btn) tipTap(x, y); return; }
+  if (adPanel) { adTap(x, y); return; }
+  if (mine) { mineDown(x, y); return; }
+  if (wlPanel) { wlTap(x, y); return; }
+  if (misPanel) { misTap(x, y); return; }
+  if (!shop && !setPanel && !world && !wlPanel && !gpPanel && !tfPanel && hit(misIconBox(), x, y)) { openMisi(); return; }
+  if (AD.offer && !shop && !setPanel && !world && !wlPanel && !gpPanel && !tfPanel && hit(adIconBox(), x, y)) { sfx.pop(); adPanel = { t: 0 }; return; }
+  if (setPanel) { settingsTap(x, y); return; }
+  if (shop) { shopTap(x, y); return; }
+  if (gpPanel) { gpTap(x, y); return; }
+  if (tfPanel) { tfTap(x, y); return; }
+  if (hit(L.mute, x, y)) { setPress = 1; sfx.pop(); setPanel = { t: 0 }; return; }
+  if (world) { worldDown(x, y); return; }
+  for (const b of BTN) if (hit(b, x, y)) { b.press = 1; if (b.k === "upgrade") openShop(); else if (b.k === "world") openWorld(); else if (b.k === "gamepass") { sfx.pop(); gpPanel = { t: 0 }; } else if (b.k === "transfer") openTransfer(); else { sfx.no(); toast = { t: 0, text: "Segera hadir!" }; } return; }
+  if (y < L.barY) tapBrew(x, y);
+});
+
+function tapBrew(x, y) {
+  feverTap(x, y); lifeAdd("taps");
+  if (!brew) { // no one to serve: tapping calls the next buyer sooner (about 3 taps = 1 buyer)
+    spawnT -= spawnTime() * 0.35 * tapMult(); sfx.tap(); shake = 0.3;
+    for (let i = 0; i < 4; i++) stars.push({ x, y, vx: (Math.random() - 0.5) * 260, vy: -120 - Math.random() * 200, t: 0, life: 0.5, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f"]), sz: 6 + Math.random() * 5, drop: true });
+    return;
+  }
+  brew.t += brewTime() * 0.1 * tapMult();
+  sfx.tap(); shake = 0.6;
+  for (let i = 0; i < 5; i++) stars.push({ x, y, vx: (Math.random() - 0.5) * 300, vy: -150 - Math.random() * 250, t: 0, life: 0.6, r: 0, vr: 6, col: pick(["#ffe14d", "#fff6a8", "#8fd14f"]), sz: 7 + Math.random() * 6, drop: true });
+  if (!save.hint) { save.hint = 1; writeSave(); }
+}
+
+function buy(k) {
+  if (isMax(k)) { sfx.no(); return false; }
+  const cost = upCost(k);
+  if (!canPay(k, cost)) { sfx.no(); return false; }
+  if (upDia(k)) { save.diamonds -= cost; diaPulse = 1; } else save.money -= cost;
+  if (k === "stand") {
+    save.stand++; standPop = 1; sfx.big(); shake = 1;
+    const r = standRect();
+    for (let i = 0; i < 40; i++) stars.push({ x: r.x + Math.random() * r.w, y: r.y + Math.random() * r.h * 0.7, vx: (Math.random() - 0.5) * 500, vy: -200 - Math.random() * 400, t: 0, life: 1.2, r: 0, vr: (Math.random() - 0.5) * 10, col: pick(["#ffe14d", "#ffffff", "#8fd14f", "#ff9a3c"]), sz: 8 + Math.random() * 10 });
+    toast = { t: 0, text: STANDS[save.stand].name + "!" };
+    layout(); assignSlots();
+  } else { save[k]++; sfx.buy(); }
+  lifeAdd("ups"); writeSave();
+  return true;
+}
+
+function start() {
+  started = true; misRoll();
+  checkAway();
+}
+// offline earnings: 40% of the normal rate, at most 1 day away
+const OFFLINE_MAX = 24 * 3600, offlineRate = () => 0.4 + 0.05 * (save.offline || 0); // 40%, +5% per Untung Offline level
+function checkAway() {
+  const away = Math.min(OFFLINE_MAX, (Date.now() - save.t) / 1000);
+  if (save.earned > 0 && away > 60)
+    welcome = { amount: Math.round(perMin() / 60 * away * offlineRate()), mins: Math.round(away / 60), btn: { x: W / 2 - 150, y: H / 2 + 70, w: 300, h: 84 },
+      star: Math.round(perMin() / 60 * Math.max(0, Math.min(OFFLINE_MAX, (Date.now() - Math.max(save.t, seenRef)) / 1000)) * offlineRate()) }; // Bintang credit: clock-guarded
+}
+function awayText(m) { const h = Math.floor(m / 60); return h ? h + " jam" + (m % 60 ? " " + (m % 60) + " menit" : "") : m + " menit"; }
+function collectWelcome() {
+  save.money += welcome.amount; save.earned += welcome.amount; lifeAdd("earned", welcome.amount); wlAdd(welcome.star); moneyPulse = 1; sfx.welcome();
+  welcome = null; writeSave();
+}
+
+addEventListener("visibilitychange", () => { if (wlPanel) wlPanel.step = 1; if (AC) { if (document.hidden) AC.suspend(); else AC.resume(); } if (document.hidden) { writeSave(); seenRef = save.seenT; } else if (started && !welcome) {
+  checkAway();
+} });
+addEventListener("pagehide", writeSave);
+addEventListener("resize", resize);
+
+// ---------- drawing helpers ----------
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function text(s, x, y, size, fill, align = "center", stroke = "#3b2412", sw = 0) {
+  ctx.font = size + "px " + FONT; ctx.textAlign = align; ctx.textBaseline = "middle";
+  if (sw) { ctx.lineJoin = "round"; ctx.lineWidth = sw; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = fill; ctx.fillText(s, x, y);
+}
+const INK = "#3b2412";
+// art button background (green = can buy, red = not enough money, brown = max), 3-slice so the round ends keep their shape
+function drawBtnArt(kind, x, y, w, h) {
+  const im = IMG["btn_" + kind];
+  if (!ok(im)) { ctx.fillStyle = kind === "green" ? "#7cc62a" : kind === "red" ? "#f2483a" : "#7a4420"; rr(x, y, w, h, h / 2); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); return; }
+  const iw = im.naturalWidth, ih = im.naturalHeight, cap = iw * 0.2, k = h / ih, cw = Math.min(cap * k, w / 2);
+  ctx.drawImage(im, 0, 0, cap, ih, x, y, cw, h);
+  ctx.drawImage(im, cap, 0, iw - cap * 2, ih, x + cw, y, w - cw * 2, h);
+  ctx.drawImage(im, iw - cap, 0, cap, ih, x + w - cw, y, cw, h);
+}
+// text that shrinks to fit maxW
+function fitText(s, x, y, size, maxW, fill, align, stroke, sw) {
+  ctx.font = size + "px " + FONT; const tw = ctx.measureText(s).width;
+  text(s, x, y, tw > maxW ? Math.floor(size * maxW / tw) : size, fill, align, stroke, sw);
+}
+// value + small muted unit, centred together inside a pill
+function pillText(val, unit, cx, cy, maxW, fill) {
+  let a = 26, b = 19;
+  ctx.font = a + "px " + FONT; let w1 = ctx.measureText(val).width;
+  ctx.font = b + "px " + FONT; let w2 = ctx.measureText(unit).width;
+  const gap = 6, tw = w1 + gap + w2, f = tw > maxW ? maxW / tw : 1;
+  a = Math.floor(a * f); b = Math.floor(b * f); w1 *= f; w2 *= f;
+  const x0 = cx - (w1 + gap * f + w2) / 2;
+  text(val, x0, cy, a, fill, "left");
+  text(unit, x0 + w1 + gap * f, cy + 2, b, "#a8784a", "left");
+}
+
+function drawCoin(x, y, r) {
+  if (ok(IMG.coin)) { ctx.drawImage(IMG.coin, x - r * 1.04, y - r * 1.04, r * 2.08, r * 2.08); return; }
+  ctx.fillStyle = "#c98a12"; ctx.beginPath(); ctx.arc(x, y + r * 0.12, r, 0, 7); ctx.fill();
+  ctx.fillStyle = "#ffc928"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.lineWidth = Math.max(2, r * 0.16); ctx.strokeStyle = INK; ctx.stroke();
+  ctx.strokeStyle = "#e09a10"; ctx.lineWidth = r * 0.14; ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, 7); ctx.stroke();
+  ctx.fillStyle = "#fff2a8"; ctx.beginPath(); ctx.ellipse(x - r * 0.35, y - r * 0.38, r * 0.22, r * 0.12, -0.7, 0, 7); ctx.fill();
+}
+
+function drawLemon(x, y, r) {
+  ctx.fillStyle = "#ffd523"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = "#fff4b0"; ctx.beginPath(); ctx.arc(x, y, r * 0.72, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#f3c21a"; ctx.lineWidth = 3;
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7); ctx.stroke(); }
+}
+
+// Buyer picture. dir 1 = facing right (mirror the left-facing art), -1 = facing left.
+function drawBuyer(c) {
+  const walking = c.state !== "wait";
+  const standIm = IMG["buyer_" + c.kind + "_stand"], standing = !walking && !c.cup && ok(standIm);
+  const im = standing ? standIm : IMG["buyer_" + c.kind + "_" + (c.cup ? "after" : "before")];
+  if (!ok(im)) return; // no old placeholder: nothing until the picture is ready
+  // rich (diamond) buyer: all 3 pictures share one scale (walking body = 300 px), so size follows the picture height
+  const h = (c.kind === "rich" ? BUYER_H * im.naturalHeight / 300 : standing ? BUYER_H * 1.02 * (STAND_H[c.kind] || 565) / 565 : BUYER_H) * c.s, w = h * im.naturalWidth / im.naturalHeight;
+  const bob = walking ? Math.abs(Math.sin(c.ph)) * 7 : 0;
+  const tilt = walking ? Math.sin(c.ph) * 0.045 : 0;
+  const breathe = walking ? 1 : 1 + Math.sin(time * 3 + c.ph) * 0.012;
+  ctx.fillStyle = "rgba(60,40,20,.25)"; ctx.beginPath(); ctx.ellipse(c.x, c.y, w * 0.32, 9 * c.s, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(c.x, c.y - bob); ctx.rotate(tilt * c.dir); ctx.scale(c.dir > 0 ? -1 : 1, breathe);
+  ctx.drawImage(im, -w / 2, -h, w, h);
+  ctx.restore();
+  if (c.dia && !c.cup) { // twinkles around the diamond buyer
+    for (let i = 0; i < 3; i++) { const a = time * 2 + i * 2.1 + c.ph, k = 0.5 + 0.5 * Math.sin(time * 7 + i * 2); ctx.fillStyle = "rgba(255,255,255," + k + ")"; const sx = c.x + Math.cos(a) * w * 0.45, sy = c.y - bob - h * 0.55 + Math.sin(a * 1.3) * h * 0.35; ctx.beginPath(); ctx.moveTo(sx, sy - 9); ctx.lineTo(sx + 3, sy); ctx.lineTo(sx, sy + 9); ctx.lineTo(sx - 3, sy); ctx.closePath(); ctx.fill(); }
+  }
+}
+
+function drawBubble(b) {
+  const c = b.c, k = Math.min(1, b.t / 0.15) * (b.t > 1.4 ? Math.max(0, 1 - (b.t - 1.4) / 0.3) : 1);
+  if (k <= 0) return;
+  const x = c.x + b.side * 30, y = c.y - BUYER_H * 1.08 * c.s - 14;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(b.rot); ctx.scale(k, k);
+  ctx.font = "30px " + FONT; const w = ctx.measureText(b.text).width + 34, h = 52;
+  ctx.fillStyle = "#fff"; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+  ctx.beginPath();
+  const n = 18;
+  for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, j = i % 2 ? 1 : 1.12; ctx.lineTo(Math.cos(a) * w / 2 * j, Math.sin(a) * h / 2 * j); }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-b.side * 6, h / 2 - 2); ctx.lineTo(-b.side * 20, h / 2 + 22); ctx.lineTo(-b.side * 18, h / 2 - 4); ctx.fill(); ctx.stroke();
+  text(b.text, 0, 2, 30, INK);
+  ctx.restore();
+}
+
+const HUD = { moneyX: 120, moneyY: 120 };
+// "Super Cepat!" logo (the user's art) under the HUD while fever is on: pops in, bobs, fades out at the end
+function drawFeverLogo() {
+  const im = IMG.super_cepat;
+  if (!fever.on || !ok(im)) return;
+  const el = (fever.len || FEVER.time) - fever.on, pop = el < 0.35 ? 1 + 0.25 * Math.sin(el / 0.35 * Math.PI) * (1 - el / 0.35) : 1;
+  const s = Math.min(1, el / 0.15) * pop, h = 230 * s, w = h * im.naturalWidth / im.naturalHeight;
+  const t = performance.now() / 1000, cy = SAFE_T + 250 + 115 + Math.sin(t * 6) * 6;
+  ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, fever.on / 0.4));
+  ctx.translate(W / 2, cy); ctx.rotate(Math.sin(t * 4) * 0.04);
+  ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+}
+function drawFever() {
+  const x = 8, y = SAFE_T + 6, w = W - 16, h = 28, on = fever.on > 0;
+  const k = on ? fever.on / (fever.len || FEVER.time) : fever.v / FEVER.taps;
+  ctx.save();
+  if (on) { ctx.shadowColor = "#ffd523"; ctx.shadowBlur = 18 + Math.sin(time * 14) * 8; }
+  ctx.fillStyle = "#2b1a0c"; rr(x, y, w, h, h / 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  if (k > 0) {
+    const fw = Math.max(h, (w - 8) * k);
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    if (on) { g.addColorStop(0, "#ff7a1c"); g.addColorStop(0.5, "#ffd523"); g.addColorStop(1, "#fff6a8"); }
+    else { g.addColorStop(0, "#5fbf3a"); g.addColorStop(1, "#ffe14d"); }
+    ctx.save(); rr(x + 4, y + 4, w - 8, h - 8, (h - 8) / 2); ctx.clip();
+    ctx.fillStyle = g; rr(x + 4, y + 4, fw, h - 8, (h - 8) / 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(x + 4, y + 5, fw, 5);
+    if (on) { ctx.fillStyle = "rgba(255,255,255,.4)"; for (let i = 0; i < 8; i++) { const sx = x + ((time * 260 + i * 110) % (w + 60)) - 30; ctx.beginPath(); ctx.moveTo(sx, y + h); ctx.lineTo(sx + 16, y); ctx.lineTo(sx + 30, y); ctx.lineTo(sx + 14, y + h); ctx.fill(); } }
+    ctx.restore();
+  }
+  const label = on ? "SUPER CEPAT! " + fever.on.toFixed(1) + "s" : fever.v > 0 ? "TAP TAP! " + Math.floor(fever.v) + "/" + FEVER.taps : "TAP TERUS UNTUK SUPER CEPAT!";
+  text(label, W / 2, y + h / 2 + 1, on ? 21 + Math.sin(time * 12) * 1.5 : 19, "#fff", "center", INK, 5);
+  if (fever.flash > 0) { ctx.globalAlpha = fever.flash * 0.35; ctx.fillStyle = "#fff6a8"; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
+function drawHud() {
+  if (!ok(IMG.hud)) return;
+  // hud.webp = the wide art panel (2091 x 643 px in its source); positions below are source px
+  const x = 12, y = SAFE_T + 40, w = Math.min(624, L.mute.x - 10 - x);
+  const k = w / 2091, h = 643 * k, X = v => x + v * k, Y = v => y + v * k;
+  ctx.drawImage(IMG.hud, x, y, w, h);
+  // row 1: city logo + name
+  const cc = CITIES.find(c => c.key === save.city), cl = ok(IMG[cc.logo]) ? IMG[cc.logo] : IMG[cc.icon];
+  if (ok(cl)) { const ch = 205 * k, cw = ch * cl.naturalWidth / cl.naturalHeight; ctx.drawImage(cl, X(215) - cw / 2, Y(150) - ch / 2, cw, ch); }
+  fitText(cc.name, X(365), Y(158), 38, X(1960) - X(365), "#fff", "left", INK, 7);
+  // row 2: money logo + money
+  const p = 1 + moneyPulse * 0.18, mi = IMG.money;
+  if (ok(mi)) { const mh = 185 * k * (1 + moneyPulse * 0.12), mw = mh * mi.naturalWidth / mi.naturalHeight; ctx.drawImage(mi, X(210) - mw / 2, Y(350) - mh / 2, mw, mh); }
+  ctx.save(); ctx.translate(X(365), Y(358)); ctx.scale(p, p);
+  fitText(rp(save.money), 0, 0, 50, X(1960) - X(365), moneyPulse > 0.05 ? "#ffcf1f" : "#4fc25a", "left", INK, 8);
+  ctx.restore();
+  HUD.moneyX = X(210); HUD.moneyY = Y(350);
+  // diamonds: second currency (shared by every city), a dark pill hanging under the panel, below the money
+  const dy = y + h + 2, dh = 48, dw = 220, dx = x + 10, di = IMG.diamond, dp = 1 + diaPulse * 0.15;
+  diaPulse = Math.max(0, diaPulse - 0.03);
+  ctx.fillStyle = "#1e120a"; rr(dx, dy + 5, dw, dh, 24); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(dx, dy, dw, dh, 24); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  if (ok(di)) { const ih = 52 * dp, iw = ih * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, dx + 34 - iw / 2, dy + dh / 2 - ih / 2, iw, ih); }
+  fitText(fmt(save.diamonds || 0), dx + 70, dy + dh / 2, 30, dw - 84, "#2f8fd8", "left", INK, 5);
+  HUD.diaX = dx + 34; HUD.diaY = dy + dh / 2;
+  // row 3: two equal pills (value + muted unit, centred)
+  pillText(rp(perMin()), "/menit", X(580), Y(503), X(1000) - X(160), INK);
+  pillText(rp(price()), "/gelas", X(1546), Y(503), X(1000) - X(160), "#d9720f");
+  // settings button (the user's gear art)
+  const m = L.mute, gi = IMG.icon_settings;
+  setPress = Math.max(0, setPress - 0.08);
+  if (ok(gi)) {
+    const sc = 1 - setPress * 0.12, gw = m.w * sc, gh = gw * gi.naturalHeight / gi.naturalWidth;
+    ctx.drawImage(gi, m.x + m.w / 2 - gw / 2, m.y + m.h / 2 - gh / 2, gw, gh);
+  }
+}
+
+// ---------- Dunia: scrollable vertical map of cities ----------
+// Cities from the bottom (first) to the top. Later: each city keeps its own stand/upgrades/money,
+// all cities earn at once and money can be moved between them (save.city = the one being played).
+const CITIES = [
+  { key: "balikpapan", name: "Balikpapan", island: "Kalimantan", logo: "city_balikpapan", icon: "map_balikpapan", open: true },
+  { key: "yogyakarta", name: "Yogyakarta", island: "Jawa", icon: "map_yogyakarta", open: true },
+  { key: "tambang", name: "Tambang", island: "Martapura", mine: true, unlockMoney: 1e6 },
+  { key: "surabaya", name: "Surabaya", island: "Jawa", icon: "map_surabaya", open: true, unlockDia: 400 }, { key: "c4", name: "???", needStars: RANKS[2].s }, { key: "c5", name: "???", needStars: RANKS[4].s }, // 02D-2: locked placeholders, never openable
+];
+const cityOpen = c => save.unlocked.includes(c.key);
+// unlock rules: a city can only be bought once the city before it is open; price in money (CITY_CFG.unlock) or diamonds (unlockDia)
+const prevOpen = c => { const i = CITIES.indexOf(c); return (i <= 0 || cityOpen(CITIES[i - 1])) && (c.key !== "surabaya" || save.unlocked.includes("yogyakarta")); }; // Surabaya: Yogyakarta AND Tambang (Phase 02B)
+const prevName = c => { const p = CITIES[CITIES.indexOf(c) - 1]; return !cityOpen(p) ? p.name : "Yogyakarta"; }; // first missing city for the "Buka ... dulu!" message
+const playable = c => !!(c.mine || (c.open && CITY_CFG[c.key]));
+const cityCost = c => c.unlockMoney ? { money: c.unlockMoney } : c.unlockDia ? { dia: c.unlockDia } : CITY_CFG[c.key] && CITY_CFG[c.key].unlock ? { money: CITY_CFG[c.key].unlock } : null;
+const costText = k => k.dia ? fmt(k.dia) + " Diamond" : rp(k.money) + " Bank"; // money prices are paid from the World Bank
+// money per minute of any city from its saved progress (same formula as perMin)
+function perMinFor(key, d) {
+  const cfg = CITY_CFG[key]; if (!cfg) return 0;
+  const pr = BASE_PRICE * cfg.price * cfg.stands[d.stand || 0].mult * (1 + 0.2 * (d.recipe || 0)) * Math.pow(2, d.double || 0) * wlMult();
+  return 60 * pr / Math.max(Math.max(0.6, 3 * Math.pow(0.9, d.speed || 0)), Math.max(0.6, 5 * Math.pow(0.9, d.promo || 0)));
+}
+const BG_RATE = 0.8; // cities you are not in earn 80% of their rate while the game is open
+const CITY_FIELDS = ["money", "earned", "served", "stand", "recipe", "speed", "promo", "double"];
+// switch the city being played: park the current city's progress in save.cities, load the other one
+function switchCity(key) {
+  const park = {};
+  for (const f of CITY_FIELDS) park[f] = save[f];
+  save.cities[save.city] = park;
+  const d = save.cities[key] || {};
+  for (const f of CITY_FIELDS) save[f] = d[f] || 0;
+  delete save.cities[key];
+  save.city = key; CC = CITY_CFG[key]; STANDS = CC.stands; ASP = CC.asp;
+  customers = []; brew = null; coins = []; floats = []; bubbles = []; spawnT = 0;
+  layout(); standPop = 1;
+  toast = { t: 0, text: CITIES.find(c => c.key === key).name + "!" };
+  writeSave();
+}
+let world = null;
+const NODE_GAP = 300;
+function openWorld() { sfx.map(); world = { t: 0, scroll: 0, drag: null, v: 0, msg: null }; }
+function worldBox() { const x = 24, y = SAFE_T + 70, w = W - 48, h = L.barY - 16 - y; return { x, y, w, h, map: { x: x + 14, y: y + 124, w: w - 28, h: h - 138 } }; }
+function mapH() { return 260 + (CITIES.length - 1) * NODE_GAP + 200; }
+function nodePos(i, m, scroll) { // i = 0 at the bottom
+  const xs = [0.32, 0.68, 0.30, 0.70, 0.36];
+  return { x: m.x + m.w * xs[i % xs.length], y: m.y + m.h + scroll - 230 - i * NODE_GAP };
+}
+function maxScroll(m) { return Math.max(0, mapH() - m.h); }
+function worldDown(x, y) {
+  const b = worldBox();
+  if (hit(world.close || { x: -1, y: -1, w: 0, h: 0 }, x, y) || !hit(b, x, y)) { sfx.pop(); world = null; return; }
+  if (wlShow() && hit(wlBtnBox(), x, y)) { openWl(); return; }
+  if (hit(b.map, x, y)) world.drag = { x, y, s0: world.scroll, moved: 0, lastY: y, t: performance.now() };
+}
+cv.addEventListener("pointermove", e => {
+  if (!world || !world.drag) return;
+  const y = e.clientY / SC, d = world.drag, m = worldBox().map;
+  d.moved = Math.max(d.moved, Math.abs(y - d.y));
+  const now = performance.now(); world.v = (y - d.lastY) / Math.max(1, now - d.t) * 1000; d.lastY = y; d.t = now;
+  world.scroll = Math.max(0, Math.min(maxScroll(m), d.s0 + (y - d.y)));
+});
+cv.addEventListener("pointerup", e => {
+  if (!world || !world.drag) return;
+  const d = world.drag; world.drag = null;
+  if (d.moved > 12) return;
+  world.v = 0;
+  const m = worldBox().map, x = e.clientX / SC, y = e.clientY / SC;
+  const sc = world.scroll;
+  CITIES.forEach((c, i) => {
+    const p = nodePos(i, m, sc);
+    if (world && Math.hypot(x - p.x, y - p.y) < 90) {
+      if (c.key === save.city) { sfx.pop(); world.msg = { t: 0, text: "Kamu sedang di " + c.name + "!" }; }
+      else if (c.needStars) { sfx.no(); world.msg = { t: 0, text: save.wl.stars >= c.needStars ? "Kota rahasia, segera hadir!" : "Butuh " + c.needStars + " Bintang" }; } // 02D-2: message only, no save change
+      else if (cityOpen(c)) { sfx.travel(); world = null; if (c.mine) openMine(); else switchCity(c.key); }
+      else if (c.name !== "???" && !prevOpen(c)) { sfx.no(); world.msg = { t: 0, text: "Buka " + prevName(c) + " dulu!" }; }
+      else if (!playable(c) && cityCost(c)) { sfx.no(); world.msg = { t: 0, text: c.name + " segera hadir! (Buka: " + costText(cityCost(c)) + ")" }; }
+      else if (playable(c) && cityCost(c)) {
+        const k = cityCost(c), have = k.dia ? (save.diamonds || 0) >= k.dia : save.bank >= k.money;
+        if (!have) { sfx.no(); world.msg = { t: 0, text: "Butuh " + costText(k) + " untuk buka!" }; }
+        else if (world.ask === c.key) { // second tap: buy it
+          if (k.dia) { save.diamonds -= k.dia; diaPulse = 1; } else save.bank -= k.money;
+          save.unlocked.push(c.key); sfx.unlock(); world = null; if (c.mine) { save.mine.at = Date.now(); openMine(); writeSave(); } else switchCity(c.key);
+          toast = { t: 0, text: c.name + " terbuka!" };
+        } else { sfx.pop(); world.ask = c.key; world.msg = { t: 0, text: "Ketuk lagi untuk buka (" + costText(k) + ")" }; }
+      }
+      else { sfx.no(); world.msg = { t: 0, text: c.name === "???" ? "Kota rahasia, segera hadir!" : c.name + " segera hadir!" }; }
+    }
+  });
+});
+cv.addEventListener("wheel", e => { if (!world) return; const m = worldBox().map; world.scroll = Math.max(0, Math.min(maxScroll(m), world.scroll - e.deltaY)); }, { passive: true });
+
+// ---------- Waralaba (Phase 02B): button on the Dunia map, panel, reset ----------
+// PLACEHOLDER ART: the Waralaba button and the panel star are drawn in code until real art exists.
+let wlPanel = null, wlBusy = false;
+const WL_PREV = KEY + "-prev"; // backup of the full save written just before a reset; never read by the game (manual recovery only)
+const WL_MODAL = [0, 1e6, 3e6, 1e7, 3e7, 1e8]; // start bank per Modal Awal level (bought in 02C; level 0 = Rp 0)
+const wlShow = () => save.wl.n > 0 || save.unlocked.includes("surabaya");
+const wlSurStand = () => !save.unlocked.includes("surabaya") ? -1 : save.city === "surabaya" ? save.stand : ((save.cities.surabaya || {}).stand || 0);
+const wlNeed = () => save.wl.n ? 1 : 10; // first Waralaba needs +10 Bintang, later ones +1
+const wlCanReset = (g = wlGain()) => wlSurStand() >= 5 && g >= wlNeed() && !welcome && !adPanel && !adPend && !mine;
+const wlMultTxt = m => "x" + (m < 1000 ? m.toFixed(2).replace(".", ",") : fmt(m));
+function wlRate() { // Bintang per jam this run, unrounded (information only)
+  const raw = Math.max(0, 10 * Math.cbrt(save.wl.earn / 1e13) - save.wl.stars), hrs = Math.max(0.01, (Date.now() - save.wl.runAt) / 3.6e6);
+  return raw / hrs;
+}
+function wlTimeTxt(ms) { const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60); return h ? h + "j " + (m % 60) + "m" : m + "m"; }
+function wlBtnBox() { const m = worldBox().map; return { x: m.x + m.w - 162, y: m.y + m.h - 142, w: 150, h: 124 }; } // bottom-right: open sea when the map opens (scroll 0)
+// Waralaba panel box, in design units (974 tall). On screens too short for it (tablets) the whole panel is scaled
+// down uniformly about its top edge, so every row, button and tap target keeps its place. Phones: k = 1, unchanged.
+function wlBox() {
+  const w = 640, h = 974, top0 = SAFE_T + 40, avail = Math.max(1, H - top0 - 12), k = Math.min(1, avail / h);
+  const hh = h * k, top = Math.max(top0, Math.min(H / 2 - hh / 2, H - 12 - hh));
+  return { x: W / 2 - w / 2, y: top, w, h, k, top };
+}
+// screen position -> panel design position (taps)
+function wlToDesign(x, y, b) { return b && b.k < 1 ? { x: W / 2 + (x - W / 2) / b.k, y: b.top + (y - b.top) / b.k } : { x, y }; }
+function openWl() { sfx.pop(); wlPanel = { t: 0, step: 1, tab: 0, armAt: 0, scroll: world ? world.scroll : 0 }; world = null; }
+function closeWl() { sfx.pop(); const sc = wlPanel ? wlPanel.scroll : 0; wlPanel = null; world = { t: 1, scroll: sc, drag: null, v: 0, msg: null }; }
+function wlTap(x, y) {
+  const p = wlPanel, d = wlToDesign(x, y, p.box); x = d.x; y = d.y;
+  if (!p.box || hit(p.close, x, y) || !hit(p.box, x, y)) { closeWl(); return; }
+  for (let i = 0; i < 2; i++) if (p.tabs && hit(p.tabs[i], x, y)) { if (p.tab !== i) { sfx.pop(); p.tab = i; p.step = 1; } return; }
+  if (p.tab === 1) { // Permanen tab (Phase 02C)
+    for (const k of PERM) if (p.rows && p.rows[k] && hit(p.rows[k], x, y)) { wlBuyPerm(k); return; }
+    if (hit(p.no, x, y)) closeWl();
+    return;
+  }
+  if (p.step === 1) {
+    if (hit(p.go, x, y)) { if (wlCanReset()) { sfx.pop(); p.step = 2; p.armAt = performance.now(); } else sfx.no(); }
+    else if (hit(p.no, x, y)) closeWl();
+  } else {
+    if (hit(p.no, x, y)) { sfx.pop(); p.step = 1; }
+    else if (hit(p.go, x, y)) { if (performance.now() - p.armAt < 1000) { sfx.no(); return; } doWaralaba(); }
+  }
+}
+// the reset: one synchronous change, one save write (section 21.7 of PHASE_02_DESIGN.md)
+function doWaralaba() {
+  if (wlBusy || noSave || !wlCanReset()) { sfx.no(); return false; }
+  wlBusy = true; saveLock = true; // saving is off for the whole reset
+  try {
+    try { localStorage.setItem(WL_PREV, JSON.stringify(save)); } catch (e) { saveLock = false; sfx.no(); toast = { t: 0, text: "Gagal menyimpan cadangan" }; return false; } // nothing changed yet
+    for (const k of coins) if (!k.done) { k.done = true; if (k.v) { save.money += k.v; save.earned += k.v; lifeAdd("earned", k.v); if (!k.ns) wlAdd(k.v); } } // coins in flight land once
+    coins = [];
+    for (const f of diaFly) save.diamonds = (save.diamonds || 0) + (f.v ?? 1); // diamonds in flight land once
+    diaFly = [];
+    mineTick(); // mine stock: whole diamonds collected, the fraction (< 1) stays in the Gudang (D8)
+    const md = Math.floor(save.mine.stock);
+    if (md >= 1) { save.mine.stock -= md; save.diamonds = (save.diamonds || 0) + md; lifeAdd("mineDia", md); }
+    const w = save.wl, now = Date.now(), gain = wlGain();
+    if (w.n >= 1 && now > w.runAt) w.best = w.best > 0 ? Math.min(w.best, now - w.runAt) : now - w.runAt; // first run never recorded (D5)
+    const rPrev = w.rank; w.stars += gain; w.n += 1; w.runAt = now;
+    const rNew = rankOf(w.stars), gift = rankGifts(w.gift, rNew); // 02D-1: rank from Bintang; every skipped rank gift, never twice
+    if (gift > 0) { save.diamonds = (save.diamonds || 0) + gift; diaPulse = 1; }
+    w.gift = Math.max(w.gift, rNew); w.rank = rNew; if (rNew > rPrev) { w.pr = rNew; w.pd += gift; } // pending rank-up popup (survives reload)
+    for (const f of CITY_FIELDS) save[f] = 0;
+    save.cities = {}; save.city = "balikpapan"; CC = CITY_CFG.balikpapan; STANDS = CC.stands; ASP = CC.asp;
+    save.unlocked = ["balikpapan", "tambang"].concat(w.rank >= 2 ? ["yogyakarta"] : [], w.rank >= 4 ? ["surabaya"] : []); // rank shortcuts (02D): Rank 2 keeps Yogyakarta, Rank 4 keeps Surabaya
+    save.bank = WL_MODAL[Math.min(5, w.modal | 0)] || 0;
+    customers = []; brew = null; floats = []; bubbles = []; stars = []; spawnT = 0; sellerMake = 0;
+    fever = { v: 0, idle: 0, on: 0, flash: 0 };
+    layout(); standPop = 1;
+    wlPanel = null; world = null; sfx.unlock();
+    toast = { t: 0, text: "Waralaba! +" + fmt(gain) + " Bintang" };
+    saveLock = false; // saving back on only for the one reset write; a failed write counts as a failed reset
+    if (!writeSave()) throw new Error("main save write failed");
+    return true;
+  } catch (e) { wlFail(); return false; }
+  finally { wlBusy = false; }
+}
+// a reset that failed part-way: never save the half-changed memory; reload from the untouched save on disk
+function wlFail() {
+  noSave = true; saveLock = true;
+  wlPanel = null; world = null; sfx.no();
+  toast = { t: 0, text: "Waralaba gagal. Memuat ulang..." };
+  setTimeout(() => location.reload(), 1500);
+}
+function wlStar(cx, cy, r, fill) { // PLACEHOLDER ART: code-drawn gold star
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r * 0.45 : r; ctx.lineTo(cx + Math.cos(a) * k, cy + Math.sin(a) * k); }
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+}
+function drawWlBtn() { // PLACEHOLDER ART: Waralaba button on the Dunia map
+  const b = wlBtnBox(), can = wlCanReset(), pul = can && wlSuggest() ? 1 + Math.sin(time * 5) * 0.05 : 1;
+  ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.scale(pul, pul); ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
+  ctx.fillStyle = "#1e120a"; rr(b.x, b.y + 6, b.w, b.h, 24); ctx.fill();
+  ctx.fillStyle = can ? "#fff7d6" : "#d8cfbd"; rr(b.x, b.y, b.w, b.h, 24); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+  wlStar(b.x + b.w / 2, b.y + 48, 38, can ? "#ffd523" : "#b9ad96");
+  fitText("WARALABA", b.x + b.w / 2, b.y + b.h - 24, 26, b.w - 16, can ? "#e8483f" : "#7d6a52", "center", INK, can ? 5 : 0);
+  ctx.restore();
+  if (wlDot()) dotBadge(b.x + b.w - 8, b.y + 8);
+}
+function drawWl() {
+  const p = wlPanel; p.t += 1 / 60;
+  const b = wlBox(), a = Math.min(1, p.t / 0.18), x = b.x, y = b.y, w = b.w, cx = W / 2, mw = w - 60;
+  p.box = b;
+  ctx.save();
+  if (b.k < 1) { ctx.translate(W / 2, b.top); ctx.scale(b.k, b.k); ctx.translate(-W / 2, -b.top); } // tablets: scaled panel (02D tablet fix)
+  p.close = panelFrame(x, y, w, b.h, null, "", a);
+  wlStar(x + 90, y + 62, 44, "#ffd523");
+  text("Waralaba", x + 150, y + 62, 50, "#fff", "left", INK, 9);
+  const yc = y + 64; // content below the tab row
+  p.tabs = [{ x: x + 30, y: y + 122, w: w / 2 - 38, h: 54 }, { x: x + w / 2 + 8, y: y + 122, w: w / 2 - 38, h: 54 }];
+  ["Waralaba", "Permanen"].forEach((t, i) => { const r = p.tabs[i], on = p.tab === i;
+    ctx.fillStyle = on ? "#ffd523" : "#e8d9b0"; rr(r.x, r.y, r.w, r.h, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+    text(t, r.x + r.w / 2, r.y + r.h / 2 + 1, 28, on ? "#fff" : "#7d6a52", "center", INK, on ? 6 : 0);
+    if (i === 1 && wlDot()) dotBadge(r.x + r.w - 8, r.y + 6); });
+  if (p.tab === 1) { drawPerm(p, b, yc); ctx.restore(); return; }
+  const g = wlGain(), can = wlCanReset(g), st = save.wl.stars, mNow = wlMult(), mNext = (1 + 0.10 * (st + g)) * Math.pow(1.05, save.wl.rr);
+  const rk = save.wl.rank; // rank block (02D-3)
+  rankLine(rk, cx, yc + 150, 36, mw);
+  fitText(rk >= RANKS.length ? "Rank tertinggi!" : "Rank berikut: " + fmt(RANKS[rk].s) + " Bintang (" + RANKS[rk].t + ")", cx, yc + 196, 24, mw, rk >= RANKS.length ? "#3ab36c" : "#7d6a52");
+  text("Bintang kamu: " + fmt(st), cx, yc + 250, 40, INK);
+  text("+" + fmt(g) + " Bintang", cx, yc + 312, 48, "#3ab36c", "center", INK, 8);
+  fitText("Bonus penjualan: " + wlMultTxt(mNow) + "  >  " + wlMultTxt(mNext), cx, yc + 372, 30, mw, INK);
+  fitText("Bintang per jam: " + wlRate().toFixed(1).replace(".", ","), cx, yc + 416, 26, mw, "#7d6a52");
+  let line, col;
+  const ss = wlSurStand();
+  if (ss < 0) { line = "Buka Surabaya lagi, lalu capai Stand 6"; col = "#e8483f"; }
+  else if (ss < 5) { line = "Butuh Surabaya Stand 6 (sekarang Stand " + (ss + 1) + ")"; col = "#e8483f"; }
+  else if (g < wlNeed()) { line = "Butuh minimal +" + wlNeed() + " Bintang"; col = "#e8483f"; }
+  else if (!can) { line = "Tunggu sebentar..."; col = "#e8483f"; }
+  else if (wlSuggest(g)) { line = "Saatnya Waralaba!"; col = "#3ab36c"; }
+  else { line = "Saran: tunggu sampai +" + fmt(Math.ceil(Math.max(10, 0.25 * st))) + " Bintang"; col = "#7d6a52"; }
+  fitText(line, cx, yc + 470, 30, mw, col, "center", INK, col === "#3ab36c" ? 6 : 0);
+  ctx.fillStyle = "#e8d9b0"; ctx.fillRect(x + 30, yc + 506, w - 60, 4);
+  if (p.step === 1) {
+    text("Direset:", x + 34, yc + 546, 28, "#e8483f", "left");
+    fitText("Uang, stand, upgrade kota, World Bank,", x + 34, yc + 584, 24, mw, INK, "left");
+    fitText("kota lain kecuali Tambang (juga upgrade Surabaya)", x + 34, yc + 616, 24, mw, INK, "left");
+    text("Tetap:", x + 34, yc + 664, 28, "#3ab36c", "left");
+    fitText("Diamond, Tambang + isinya, Bintang,", x + 34, yc + 702, 24, mw, INK, "left");
+    fitText("Upgrade permanen, boost, misi, pencapaian", x + 34, yc + 734, 24, mw, INK, "left");
+    if (save.wl.best > 0) fitText("Run tercepat: " + wlTimeTxt(save.wl.best), cx, yc + 780, 24, mw, "#7d6a52");
+    p.go = { x: x + 40, y: y + b.h - 110, w: 300, h: 84 }; p.no = { x: x + w - 260, y: y + b.h - 110, w: 220, h: 84 };
+    drawBtnArt(can ? "green" : "brown", p.go.x, p.go.y, p.go.w, p.go.h);
+    fitText("WARALABA", p.go.x + p.go.w / 2, p.go.y + p.go.h / 2 - 3, 36, p.go.w - 30, "#fff", "center", INK, 7);
+    drawBtnArt("brown", p.no.x, p.no.y, p.no.w, p.no.h);
+    text("Tutup", p.no.x + p.no.w / 2, p.no.y + p.no.h / 2 - 3, 36, "#fff", "center", INK, 7);
+  } else {
+    text("Yakin?", cx, yc + 580, 52, "#e8483f", "center", INK, 9);
+    fitText("Semua kota mulai dari awal.", cx, yc + 650, 30, mw, INK);
+    fitText("Diamond, Tambang dan Bintang tetap aman.", cx, yc + 692, 26, mw, "#7d6a52");
+    p.go = { x: x + 40, y: y + b.h - 110, w: 330, h: 84 }; p.no = { x: x + w - 250, y: y + b.h - 110, w: 210, h: 84 };
+    const arm = Math.min(1, (performance.now() - p.armAt) / 1000);
+    drawBtnArt("red", p.go.x, p.go.y, p.go.w, p.go.h);
+    if (arm < 1) { ctx.fillStyle = "rgba(30,18,10,.45)"; rr(p.go.x + p.go.w * arm, p.go.y, p.go.w * (1 - arm), p.go.h, 20); ctx.fill(); }
+    fitText("Ya, Waralaba!", p.go.x + p.go.w / 2, p.go.y + p.go.h / 2 - 3, 34, p.go.w - 30, "#fff", "center", INK, 7);
+    drawBtnArt("brown", p.no.x, p.no.y, p.no.w, p.no.h);
+    text("Batal", p.no.x + p.no.w / 2, p.no.y + p.no.h / 2 - 3, 36, "#fff", "center", INK, 7);
+  }
+  ctx.restore();
+}
+// ---------- Phase 02C: permanent diamond upgrades (section 22 of PHASE_02_DESIGN.md) ----------
+const PERM = ["rr", "modal", "offline"];
+const SBY_UNLOCK = CITIES.find(c => c.key === "surabaya").unlockDia, SBY_RESEP_TARGET = 25; // 400; Resep target of the rebuild reserve (D5)
+const rrLv = () => Math.floor(save.wl.rr), mdLv = () => Math.min(5, Math.floor(save.wl.modal));
+function permCost(k) { // next level price in diamonds; null at MAX
+  if (k === "rr") return Math.round(1000 * Math.pow(1.35, rrLv())); // Resep Rahasia: no cap
+  if (k === "modal") return mdLv() >= 5 ? null : 500 * Math.pow(2, mdLv()); // Modal Awal: 500 .. 8,000, max 5
+  return isMax("offline") ? null : upCost("offline"); // Untung Offline (existing upgrade)
+}
+function wlBuyPerm(k) { // one tap = one level; affordability checked here, right before paying (D8)
+  if (!wlShow() || noSave || saveLock) { sfx.no(); return false; }
+  if (k === "offline") return buy("offline"); // same purchase as in the Upgrade panel
+  const c = permCost(k);
+  if (c == null || !((save.diamonds || 0) >= c)) { sfx.no(); return false; }
+  save.diamonds -= c; diaPulse = 1;
+  if (k === "rr") save.wl.rr = rrLv() + 1; else save.wl.modal = mdLv() + 1;
+  sfx.buy(); lifeAdd("ups"); writeSave(); return true; // counts once, for the "Beli upgrade" mission
+}
+const sbyOpen = () => save.unlocked.includes("surabaya");
+const sbyData = () => save.city === "surabaya" ? save : (save.cities.surabaya || {}); // Surabaya levels of this run
+function sbyNeed() { // diamonds the Surabaya rebuild still needs this run (D5)
+  const d = sbyData(), cf = CITY_CFG.surabaya.dia;
+  const sum = (c, from, to) => { let t = 0; for (let l = Math.max(0, Math.floor(from || 0)); l < to; l++) t += Math.round(c.base * Math.pow(c.grow, l)); return t; };
+  return (sbyOpen() ? 0 : SBY_UNLOCK) + sum(cf.speed, d.speed, UPG.speed.max) + sum(cf.promo, d.promo, UPG.promo.max) + sum(cf.recipe, d.recipe, SBY_RESEP_TARGET);
+}
+const diaIdle = () => Math.max(0, Math.floor(save.diamonds || 0) - sbyNeed()); // "Diamond menganggur" (information only)
+function wlSbyGate() { const d = sbyData(); return !sbyOpen() || ((d.speed || 0) >= UPG.speed.max && (d.promo || 0) >= UPG.promo.max); }
+function wlDot() { // red "!" (D3, D4, R1): Surabaya first; while locked keep 400 for its unlock
+  if (!wlShow() || !wlSbyGate()) return false;
+  const have = save.diamonds || 0, res = sbyOpen() ? 0 : SBY_UNLOCK;
+  return PERM.some(k => { const c = permCost(k); return c != null && have >= res + c; });
+}
+function dotBadge(bx, by) {
+  const sc = 1 + 0.12 * Math.sin(time * 6);
+  ctx.save(); ctx.translate(bx, by); ctx.scale(sc, sc);
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+  text("!", 0, 1, 24, "#fff"); ctx.restore();
+}
+function drawPermIcon(k, cx, cy) { // PLACEHOLDER ART: existing icons with a code-drawn mark
+  if (k === "offline") { drawIcon("offline", cx, cy); return; }
+  const im = k === "rr" ? IMG.icon_recipe : IMG.icon_bank;
+  if (ok(im)) { const f = Math.min(80 / im.naturalWidth, 80 / im.naturalHeight); ctx.drawImage(im, cx - im.naturalWidth * f / 2, cy - im.naturalHeight * f / 2, im.naturalWidth * f, im.naturalHeight * f); }
+  if (k === "rr") wlStar(cx + 28, cy - 28, 18, "#ffd523");
+  else text("Rp", cx, cy + 30, 22, "#2e9a49", "center", INK, 4);
+}
+function drawPerm(p, b, yc) {
+  const x = b.x, w = b.w, cx = W / 2, rowH = 124;
+  const di = IMG.diamond; let tx = cx;
+  ctx.font = "34px " + FONT; const label = "Diamond kamu: " + fmt(save.diamonds || 0), lw = ctx.measureText(label).width;
+  if (ok(di)) { const dh = 40, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, cx - lw / 2 - dw / 2 - 6, yc + 130 - dh / 2, dw, dh); tx = cx + dw / 2 + 6; }
+  text(label, tx, yc + 132, 34, "#2f8fd8", "center", INK, 6);
+  p.rows = {};
+  PERM.forEach((k, i) => {
+    const ry = yc + 172 + i * (rowH + 12), rx = x + 20, rw = w - 40, c = permCost(k), max = c == null, can = !max && (save.diamonds || 0) >= c;
+    ctx.fillStyle = "#f3e6bd"; rr(rx, ry, rw, rowH, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+    ctx.fillStyle = "#fff7d6"; rr(rx + 12, ry + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+    drawPermIcon(k, rx + 62, ry + 62);
+    if (can) dotBadge(rx + 104, ry + 18);
+    const name = k === "rr" ? "Resep Rahasia" : k === "modal" ? "Modal Awal" : UP_INFO.offline.name, lv = k === "rr" ? rrLv() : k === "modal" ? mdLv() : (save.offline || 0);
+    fitText(name, rx + 128, ry + 36, 30, rw - 128 - 290, INK, "left");
+    ctx.font = Math.min(30, 30) + "px " + FONT; const nw = Math.min(ctx.measureText(name).width, rw - 128 - 290);
+    ctx.fillStyle = "#3ab36c"; rr(rx + 138 + nw, ry + 20, 70, 32, 16); ctx.fill();
+    text("Lv " + lv, rx + 173 + nw, ry + 37, 20, "#fff");
+    const desc = k === "rr" ? "Penghasilan x1,05 per level (sekarang " + wlMultTxt(Math.pow(1.05, lv)) + ")"
+      : k === "modal" ? (max ? "Bank awal setelah Waralaba: " + rp(WL_MODAL[5]) : "Bank awal setelah Waralaba: " + rp(WL_MODAL[lv]) + " > " + rp(WL_MODAL[lv + 1]))
+      : UP_INFO.offline.desc();
+    fitText(desc, rx + 128, ry + 84, 21, rw - 128 - 212, "#7d6a52", "left");
+    const bt = { x: rx + rw - 196, y: ry + 22, w: 184, h: 80 }; p.rows[k] = bt;
+    drawBtnArt(max ? "brown" : can ? "green" : "red", bt.x, bt.y, bt.w, bt.h);
+    if (max) text("MAX!", bt.x + bt.w / 2, bt.y + bt.h / 2 - 2, 32, "#ffe9c2", "center", INK, 6);
+    else if (ok(di)) { const dh = 34, dw = dh * di.naturalWidth / di.naturalHeight; ctx.font = "30px " + FONT;
+      const tw = Math.min(ctx.measureText(fmt(c)).width, bt.w - 60 - dw), x0 = bt.x + bt.w / 2 - (dw + 6 + tw) / 2;
+      ctx.drawImage(di, x0, bt.y + bt.h / 2 - dh / 2 - 3, dw, dh); fitText(fmt(c), x0 + dw + 6, bt.y + bt.h / 2 - 2, 30, bt.w - 60 - dw, "#fff", "left", INK, 6); }
+    else fitText(fmt(c) + " Diamond", bt.x + bt.w / 2, bt.y + bt.h / 2 - 2, 26, bt.w - 20, "#fff", "center", INK, 6);
+  });
+  if (!wlSbyGate()) fitText("Tips: maksimalkan Kecepatan & Promosi Surabaya dulu", cx, yc + 618, 24, w - 60, "#7d6a52"); // D7: information only
+  p.no = { x: x + w / 2 - 110, y: b.y + b.h - 110, w: 220, h: 84 }; p.go = { x: -1, y: -1, w: 0, h: 0 };
+  drawBtnArt("brown", p.no.x, p.no.y, p.no.w, p.no.h);
+  text("Tutup", p.no.x + p.no.w / 2, p.no.y + p.no.h / 2 - 3, 36, "#fff", "center", INK, 7);
+}
+// one-time Resep Rahasia pointer after the first Waralaba (D9): information only, buys nothing
+let tipPanel = null;
+const wlTipDue = () => started && !noSave && save.wl.n >= 1 && !save.wl.tip && !tipPanel && !welcome && !adPanel && !adPend && !mine && !shop && !setPanel && !world && !wlPanel && !gpPanel && !tfPanel && !misPanel && !rkPanel && !save.wl.pr;
+function tipTap(x, y) { if (hit(tipPanel.btn, x, y)) { sfx.pop(); save.wl.tip = 1; tipPanel = null; writeSave(); } }
+function drawTip() {
+  ctx.fillStyle = "rgba(20,15,10,.6)"; ctx.fillRect(0, 0, W, H);
+  const w = 560, h = 380, x = W / 2 - w / 2, y = H / 2 - 220;
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 30); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  wlStar(x + 70, y + 62, 34, "#ffd523");
+  text("Resep Rahasia", W / 2 + 20, y + 62, 46, "#ffd523", "center", INK, 10);
+  fitText("Diamond untuk penghasilan", W / 2, y + 150, 32, w - 60, INK);
+  fitText("permanen x1,05 per level.", W / 2, y + 192, 32, w - 60, INK);
+  const b = tipPanel.btn = { x: W / 2 - 150, y: y + h - 110, w: 300, h: 84 };
+  drawBtnArt("green", b.x, b.y, b.w, b.h);
+  text("OK", W / 2, b.y + b.h / 2 - 3, 44, "#fff", "center", INK, 8);
+}
+// ---------- Ranks UI (Phase 02D-3) ----------
+// "Rank N · Title" centred on cx; shrinks to fit maxW. Rank 6: gold frame around the title (PLACEHOLDER ART, code-drawn)
+function rankLine(r, cx, cy, size, maxW, col = INK) {
+  const pre = "Rank " + r + " \u00b7 ", t = RANKS[r - 1].t, gold = r >= RANKS.length, pad = gold ? 12 : 0;
+  ctx.font = size + "px " + FONT; let wp = ctx.measureText(pre).width, wt = ctx.measureText(t).width, s = size;
+  if (wp + wt + 2 * pad > maxW) { s = Math.max(12, Math.floor(size * (maxW - 2 * pad) / (wp + wt))); ctx.font = s + "px " + FONT; wp = ctx.measureText(pre).width; wt = ctx.measureText(t).width; }
+  const x0 = cx - (wp + wt + 2 * pad) / 2, tx = x0 + wp + pad;
+  text(pre, x0, cy, s, col, "left");
+  if (gold) { const fh = s * 1.4; ctx.fillStyle = "#fff3b0"; rr(tx - pad, cy - fh / 2, wt + 2 * pad, fh, fh * 0.3); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = "#f0a500"; ctx.stroke(); }
+  text(t, tx, cy, s, col, "left");
+}
+// small fixed badge at the top-left of the Dunia map (never scrolls, not tappable)
+function drawRankBadge(m) {
+  const r = save.wl.rank, x = m.x + 12, y = m.y + 12, h = 46, maxW = m.w / 2 - 22 - 12 - 12; // ends left of the scroll arrow
+  ctx.font = "22px " + FONT; const w = Math.min(maxW, ctx.measureText("Rank " + r + " \u00b7 " + RANKS[r - 1].t).width + 36 + (r >= RANKS.length ? 24 : 0));
+  ctx.fillStyle = "#1e120a"; rr(x, y + 4, w, h, 23); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 23); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  rankLine(r, x + w / 2, y + h / 2 + 1, 22, w - 24);
+}
+// rank-up popup: information only (the gift was paid in the reset); wl.pr / wl.pd keep it across reloads
+let rkPanel = null;
+const rkDue = () => started && !noSave && save.wl.pr >= 2 && !rkPanel && !tipPanel && !welcome && !adPanel && !adPend && !mine && !shop && !setPanel && !world && !wlPanel && !gpPanel && !tfPanel && !misPanel;
+function rkTap(x, y) { if (hit(rkPanel.btn, x, y)) { sfx.pop(); save.wl.pr = 0; save.wl.pd = 0; rkPanel = null; writeSave(); } } // a failed write keeps pr on disk: shown again after reload
+function drawRank() {
+  rkPanel.t += 1 / 60;
+  const r = Math.min(save.wl.pr, save.wl.rank), d = save.wl.pd;
+  ctx.fillStyle = "rgba(20,15,10,.6)"; ctx.fillRect(0, 0, W, H);
+  const w = 580, h = 440, x = W / 2 - w / 2, y = H / 2 - 240;
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 30); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  wlStar(x + 70, y + 62, 34, "#ffd523");
+  text("Naik Rank!", W / 2 + 20, y + 62, 50, "#ffd523", "center", INK, 10);
+  rankLine(r, W / 2, y + 150, 38, w - 60);
+  if (d > 0) { // total gifts of every rank gained
+    const lab = "+" + fmt(d) + " Diamond"; ctx.font = "40px " + FONT; const tw = ctx.measureText(lab).width, di = IMG.diamond, dh = 44, dw = ok(di) ? dh * di.naturalWidth / di.naturalHeight : 0, sx = W / 2 - (tw + dw + 10) / 2;
+    if (ok(di)) ctx.drawImage(di, sx, y + 228 - dh / 2, dw, dh);
+    text(lab, sx + dw + 10, y + 228, 40, "#2f8fd8", "left", INK, 7);
+  } else fitText("Hadiah rank ini sudah diterima.", W / 2, y + 228, 28, w - 60, "#7d6a52"); // gift already paid earlier: no "+0 Diamond"
+  const b = rkPanel.btn = { x: W / 2 - 150, y: y + h - 110, w: 300, h: 84 };
+  drawBtnArt("green", b.x, b.y, b.w, b.h);
+  text("OK", W / 2, b.y + b.h / 2 - 3, 44, "#fff", "center", INK, 8);
+}
+function island(cx, cy, r, seed) { // wobbly island blob
+  ctx.beginPath();
+  for (let i = 0; i <= 24; i++) {
+    const a = i / 24 * Math.PI * 2, k = 1 + 0.13 * Math.sin(a * 3 + seed) + 0.08 * Math.sin(a * 5 + seed * 2);
+    const px = cx + Math.cos(a) * r * 1.35 * k, py = cy + Math.sin(a) * r * 0.8 * k;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+}
+// map message pill. With the Waralaba button shown it sits above the button and shrinks to fit the map, so its full text stays visible
+function worldMsgBox(t, m) {
+  ctx.font = "28px " + FONT; let size = 28, mw = ctx.measureText(t).width + 50;
+  if (!wlShow()) return { x: W / 2 - mw / 2, y: m.y + m.h - 80, w: mw, h: 56, size };
+  const max = m.w - 24; if (mw > max) { size = Math.floor(28 * (max - 50) / (mw - 50)); mw = max; }
+  return { x: W / 2 - mw / 2, y: wlBtnBox().y - 14 - 56, w: mw, h: 56, size };
+}
+function drawWorld() {
+  const wd = world; wd.t += 1 / 60;
+  const b = worldBox(), m = b.map;
+  if (!wd.drag && Math.abs(wd.v) > 5) { wd.scroll = Math.max(0, Math.min(maxScroll(m), wd.scroll + wd.v / 60)); wd.v *= 0.93; }
+  const a = Math.min(1, wd.t / 0.18);
+  ctx.save();
+  wd.close = panelFrame(b.x, b.y, b.w, b.h, IMG.icon_world, "Dunia", a);
+  { // World Bank balance beside the title
+    ctx.font = "50px " + FONT; const px = b.x + 186 + ctx.measureText("Dunia").width + 22, pr = b.x + b.w - 34, pw = pr - px, py = b.y + 36, ph = 54, bi = IMG.icon_bank;
+    ctx.fillStyle = "#1e120a"; rr(px, py + 5, pw, ph, 27); ctx.fill();
+    ctx.fillStyle = "#fff7d6"; rr(px, py, pw, ph, 27); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    let tx = px + 18;
+    if (ok(bi)) { const ih = 56, iw = ih * bi.naturalWidth / bi.naturalHeight; ctx.drawImage(bi, px + 4, py + ph / 2 - ih / 2 - 2, iw, ih); tx = px + 10 + iw; }
+    fitText(rp(save.bank), tx, py + ph / 2 + 1, 28, pr - 14 - tx, "#2e9a49", "left");
+  }
+  // map
+  ctx.save(); rr(m.x, m.y, m.w, m.h, 22); ctx.clip();
+  const sea = ctx.createLinearGradient(0, m.y, 0, m.y + m.h); sea.addColorStop(0, "#3aa8e8"); sea.addColorStop(1, "#7fd3f5");
+  ctx.fillStyle = sea; ctx.fillRect(m.x, m.y, m.w, m.h);
+  // waves
+  ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+  for (let k = 0; k < 40; k++) {
+    const wx = m.x + ((k * 137) % m.w), wy = m.y + m.h + wd.scroll - ((k * 211) % mapH()) + Math.sin(time * 1.5 + k) * 3;
+    if (wy < m.y - 10 || wy > m.y + m.h + 10) continue;
+    ctx.beginPath(); ctx.arc(wx, wy, 9, Math.PI * 1.1, Math.PI * 1.9); ctx.arc(wx + 17, wy, 9, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  }
+  // path between cities
+  ctx.setLineDash([4, 18]); ctx.lineWidth = 9; ctx.strokeStyle = "#fff7d6";
+  ctx.beginPath();
+  CITIES.forEach((c, i) => {
+    const p = nodePos(i, m, wd.scroll);
+    if (!i) ctx.moveTo(p.x, p.y); else { const q = nodePos(i - 1, m, wd.scroll); ctx.bezierCurveTo(q.x, q.y - NODE_GAP * 0.5, p.x, p.y + NODE_GAP * 0.5, p.x, p.y); }
+  });
+  ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = "butt";
+  // islands + city pins
+  CITIES.forEach((c, i) => {
+    const p = nodePos(i, m, wd.scroll);
+    if (p.y < m.y - 200 || p.y > m.y + m.h + 200) return;
+    const known = c.name !== "???", cur = c.key === save.city;
+    ctx.fillStyle = "#f6dc9a"; island(p.x, p.y + 30, 112, i * 1.7); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = known ? "#8fd14f" : "#a9b48f"; island(p.x, p.y + 26, 92, i * 1.7); ctx.fill();
+    // medallion
+    const bob = cur ? Math.sin(time * 3) * 4 : 0, r = 66;
+    ctx.fillStyle = "rgba(40,25,10,.3)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + 50, 62, 16, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = cur ? "#ffd523" : cityOpen(c) ? "#fff7d6" : "#d8cfbd"; ctx.beginPath(); ctx.arc(p.x, p.y - 20 + bob, r, 0, 7); ctx.fill();
+    ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+    const lg = IMG[c.icon] || IMG[c.logo];
+    const art = ok(lg) || c.mine;
+    if (c.mine && !ok(lg)) drawMineIcon(p.x, p.y - 22 + bob, r * 0.95);
+    if (ok(lg)) { const f = Math.min(r * 1.75 / lg.naturalWidth, r * 2.05 / lg.naturalHeight), lw = lg.naturalWidth * f, lh = lg.naturalHeight * f; ctx.drawImage(lg, p.x - lw / 2, p.y - 26 + bob - lh / 2, lw, lh); }
+    if (known && !cityOpen(c) && art) { // locked city with art: small padlock badge
+      const lx = p.x + 50, ly = p.y + 18 + bob;
+      ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(lx, ly - 7, 11, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = "#ffd523"; rr(lx - 17, ly - 7, 34, 27, 6); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(lx, ly + 5, 4, 0, 7); ctx.fill();
+    } else if (art) {}
+    else if (known || c.needStars) { // locked city: padlock (02D-2: City 4/5 too)
+      const lx = p.x, ly = p.y - 18 + bob;
+      ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(lx, ly - 10, 17, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = "#ffd523"; rr(lx - 27, ly - 10, 54, 42, 9); ctx.fill(); ctx.lineWidth = 5; ctx.stroke();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(lx, ly + 8, 6, 0, 7); ctx.fill();
+    } else text("?", p.x, p.y - 18 + bob, 70, "#a08f72", "center", INK, 0);
+    // opened city: its current money on a pill at the top of the medallion, on the island's outer side
+    if (cityOpen(c)) {
+      const mv = cur ? save.money : (save.cities[c.key] || {}).money || 0, label = c.mine ? fmt(save.mine.stock) + " / " + fmt(mineCap()) : rp(mv);
+      ctx.font = "22px " + FONT; const pw = ctx.measureText(label).width + 56, right = p.x > m.x + m.w / 2, px = right ? Math.min(m.x + m.w - 6 - pw, p.x + 52 - pw / 2) : Math.max(m.x + 6, p.x - 52 - pw / 2), py = p.y - 104 + bob;
+      ctx.fillStyle = "#1e120a"; rr(px, py + 4, pw, 38, 19); ctx.fill();
+      ctx.fillStyle = "#fff7d6"; rr(px, py, pw, 38, 19); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+      const pim = c.mine ? IMG.diamond : IMG.money;
+      if (ok(pim)) { const mh = 30, mw = mh * pim.naturalWidth / pim.naturalHeight; ctx.drawImage(pim, px + 22 - mw / 2, py + 19 - mh / 2, mw, mh); }
+      text(label, px + 40 + (pw - 56) / 2, py + 20, 22, c.mine ? "#2f8fd8" : "#2e9a49", "center", INK, 0);
+    }
+    // name plate
+    ctx.font = "30px " + FONT; const nw = Math.max(170, ctx.measureText(c.name).width + 50);
+    ctx.fillStyle = "#1e120a"; rr(p.x - nw / 2, p.y + 52, nw, 50, 25); ctx.fill();
+    ctx.fillStyle = cur ? "#3ab36c" : "#8a5a2e"; rr(p.x - nw / 2, p.y + 47, nw, 50, 25); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    text(c.name, p.x, p.y + 72, 30, "#fff", "center", INK, 6);
+    const un = cityCost(c);
+    const tag = cur ? "Sedang main" : cityOpen(c) ? (c.mine ? "Ketuk untuk masuk" : "Ketuk untuk main") : c.needStars ? (save.wl.stars >= c.needStars ? "Segera Hadir" : "Butuh " + c.needStars + " Bintang") : !known ? "Rahasia" : !prevOpen(c) ? "Terkunci" : un ? (playable(c) ? "" : "Segera · ") + "Buka: " + costText(un) : "Segera hadir";
+    ctx.font = "20px " + FONT; const tw = ctx.measureText(tag).width + 28;
+    ctx.fillStyle = cur ? "#ffd523" : "#fff7d6"; rr(p.x - tw / 2, p.y + 104, tw, 32, 16); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+    text(tag, p.x, p.y + 121, 20, cur ? INK : "#7d6a52");
+    if (c.island && known) text(c.island, p.x + (p.x < m.x + m.w / 2 ? 150 : -150), p.y - 20, 22, "rgba(255,255,255,.85)", "center", "rgba(30,60,90,.6)", 5);
+  });
+  // edge fades so it reads as scrollable
+  const ft = ctx.createLinearGradient(0, m.y, 0, m.y + 40); ft.addColorStop(0, "rgba(255,247,214,.9)"); ft.addColorStop(1, "rgba(255,247,214,0)");
+  ctx.fillStyle = ft; ctx.fillRect(m.x, m.y, m.w, 40);
+  ctx.restore();
+  ctx.lineWidth = 5; ctx.strokeStyle = INK; rr(m.x, m.y, m.w, m.h, 22); ctx.stroke();
+  // scroll hint arrow at the top while more map is above
+  if (wd.scroll < maxScroll(m) - 20) { const ay = m.y + 26 + Math.sin(time * 4) * 4; ctx.fillStyle = "#fff"; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(m.x + m.w / 2 - 22, ay + 12); ctx.lineTo(m.x + m.w / 2, ay - 10); ctx.lineTo(m.x + m.w / 2 + 22, ay + 12); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  // message
+  if (wd.msg) {
+    wd.msg.t += 1 / 60; const ma = Math.min(1, wd.msg.t / 0.12, (2 - wd.msg.t) / 0.3);
+    if (ma <= 0) wd.msg = null;
+    else { ctx.globalAlpha = ma; const q = worldMsgBox(wd.msg.text, m); ctx.fillStyle = "#3b2412"; rr(q.x, q.y, q.w, q.h, 28); ctx.fill(); text(wd.msg.text, W / 2, q.y + 28, q.size, "#fff"); ctx.globalAlpha = 1; }
+  }
+  if (wlShow()) { drawRankBadge(m); drawWlBtn(); } // on top of islands and map messages; the badge takes no taps (02D-3)
+  ctx.restore();
+}
+
+// ---------- Settings panel ----------
+let setPanel = null, setPress = 0;
+// ---------- rewarded ad bonus: every 2 min of play an offer appears (balance v2 2026-12-11: was 50 s, ads felt mandatory) ----------
+const AD = { every: 120, mins: 10, playT: +save.adT || 0, offer: false, last: 0 };
+if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; }
+if (!save.adKind || save.adKindV !== 3) { save.adKindV = 3; save.adKind = null; } // old saves: re-roll the waiting offer
+let adPanel = null, diaPulse = 0;
+const adReward = () => Math.round(perMin() * AD.mins);
+// each offer is one random reward (kept in the save so a reload shows the same one); timed boosts run 60 s
+const AD_KINDS = [
+  { k: "money", name: "Uang Instan",   desc: "Tonton iklan singkat dan dapat" },
+  { k: "tap",   name: "Ketukan x3",    desc: "Setiap ketukan dihitung 3x", badge: "x3", col: "#2f8fd8", secs: 120, img: "boost_tap" },
+  { k: "sell",  name: "Harga x2",      desc: "Harga jual per gelas x2",    badge: "x2", col: "#3ab36c", secs: 120, img: "icon_double" },
+  { k: "rush",  name: "Pembeli Ramai", desc: "Pembeli datang 2x lebih cepat", badge: "x2", col: "#f29b26", secs: 120 },
+  { k: "dia",   name: "Diamond x5",    desc: "Dapat diamond gratis", badge: "5", col: "#2f8fd8", img: "diamond_x5", dia: 5 },
+];
+const adKind = () => AD_KINDS.find(a => a.k === save.adKind) || AD_KINDS[0];
+function rollAdKind() { save.adKind = pick(AD_KINDS).k; writeSave(); }
+if (!save.adKind) rollAdKind();
+if (!save.boost) save.boost = {};
+const boostOn = k => (save.boost[k] || 0) > 0;
+const tapMult = () => boostOn("tap") ? 3 : 1;
+function updateBoosts(dt) { for (const k in save.boost) { save.boost[k] -= dt; if (save.boost[k] <= 0) delete save.boost[k]; } }
+function drawDiaFly() { // a paid diamond arcs into the HUD diamond pill
+  const di = IMG.diamond;
+  diaFly = diaFly.filter(f => {
+    f.t += 1 / 60; const k = Math.max(0, Math.min(1, f.t / 0.8)), e = k * k * (3 - 2 * k);
+    const tx = HUD.diaX || 60, ty = HUD.diaY || 300, x = f.x + (tx - f.x) * e, y = f.y + (ty - f.y) * e - Math.sin(k * Math.PI) * 160;
+    if (ok(di)) { const dh = 64 - 20 * k, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, x - dw / 2, y - dh / 2, dw, dh); }
+    if (k >= 1) { save.diamonds = (save.diamonds || 0) + (f.v ?? 1); diaPulse = 1; if (!(mine && f.city)) sfx.coin(); writeSave(); return false; }
+    return true;
+  });
+}
+function drawBoosts() {
+  let i = 0;
+  for (const a of AD_KINDS) {
+    const left = save.boost[a.k]; if (!(left > 0)) continue;
+    const w = 210, h = 46, x = W - w - 12, y = SAFE_T + 362 + i * 54; i++;
+    const blink = left < 5 ? 0.5 + 0.5 * Math.abs(Math.sin(time * 8)) : 1;
+    ctx.save(); ctx.globalAlpha = blink;
+    ctx.fillStyle = "rgba(40,26,12,.78)"; rr(x, y, w, h, 23); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = a.col; ctx.stroke();
+    const bi = a.img && IMG[a.img];
+    if (ok(bi)) { const bh = 40, bw = bh * bi.naturalWidth / bi.naturalHeight; ctx.drawImage(bi, x + 23 - bw / 2, y + 23 - bh / 2, bw, bh); }
+    else { ctx.fillStyle = a.col; ctx.beginPath(); ctx.arc(x + 23, y + 23, 19, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.stroke();
+    text(a.badge, x + 23, y + 22, 20, "#fff", "center", INK, 4); }
+    fitText(a.name, x + 48, y + 22, 20, 112, "#fff", "left", INK, 4);
+    text(Math.ceil(left) + "s", x + w - 14, y + 22, 20, "#ffe14d", "right", INK, 4);
+    ctx.restore();
+  }
+}
+function adIconBox() { return { x: W - 116, y: SAFE_T + 246, w: 104, h: 104 }; }
+const AD_WAIT = 90; // native ad: max seconds to wait for the SDK answer, then close with NO reward
+let adSeq = 0, adPend = 0; // each ad attempt gets an id; only the pending id can grant, once
+function updateAd(dt) {
+  if (adPanel && adPanel.play != null) {
+    adPanel.play -= dt;
+    if (adPanel.play <= 0) { if (adPanel.native) closeAd(); else giveAd(adPanel.adId); } // native timeout = no reward
+    return;
+  }
+  // count real time (not the capped frame dt, so slow phones are not slower), skip gaps over 1 s (app in background)
+  const now = performance.now(), real = AD.last ? Math.min(1, (now - AD.last) / 1000) : 0; AD.last = now;
+  if (!AD.offer && !adPanel) { AD.playT += real; save.adT = AD.playT; if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; save.adT = AD.every; rollAdKind(); sfx.bonus(); } }
+}
+function showRewardedAd() { // native SDK if present; web: short placeholder screen
+  const id = adPanel.adId = adPend = ++adSeq;
+  if (window.nativeShowRewardedAd) {
+    adPanel.native = true; adPanel.play = AD_WAIT;
+    let pr; try { pr = window.nativeShowRewardedAd(); } catch (e) { finishAd(id, false); return; }
+    Promise.resolve(pr).then(ok => finishAd(id, ok === true), () => finishAd(id, false));
+    return;
+  }
+  adPanel.play = 3;
+}
+function finishAd(id, ok) { // SDK answer: ignored if late (timed out / closed) or duplicate
+  if (!id || id !== adPend) return;
+  if (ok) giveAd(id); else closeAd();
+}
+function giveAd(id) {
+  if (!id || id !== adPend) return; // one reward per attempt
+  adPend = 0;
+  const a = adKind();
+  adPanel = null; AD.offer = false; AD.playT = 0; save.adT = 0;
+  if (a.k === "money") { earn(adReward(), W / 2, H / 2, true); sfx.welcome(); moneyPulse = 1; }
+  else if (a.dia) { save.diamonds = (save.diamonds || 0) + a.dia; diaPulse = 1; sfx.unlock(); toast = { t: 0, text: "+" + a.dia + " Diamond!" }; }
+  else { save.boost[a.k] = (save.boost[a.k] || 0) + a.secs; sfx.unlock(); toast = { t: 0, text: a.name + " " + a.secs + " detik!" }; }
+  writeSave();
+}
+function closeAd() { adPend = 0; adPanel = null; AD.offer = false; AD.playT = 0; save.adT = 0; writeSave(); }
+function adTap(x, y) {
+  const p = adPanel;
+  if (p.play != null) return;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); closeAd(); return; }
+  if (hit(p.btn, x, y)) { sfx.pop(); if (save.noAds) giveAd(adPend = ++adSeq); else showRewardedAd(); }
+}
+function drawAdIcon() {
+  if (!AD.offer || adPanel) return;
+  const b = adIconBox(), im = IMG.icon_ad, bob = Math.sin(time * 4) * 5, pul = 1 + Math.sin(time * 6) * 0.05;
+  ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2 + bob); ctx.scale(pul, pul);
+  ctx.fillStyle = "rgba(255,230,90," + (0.35 + Math.sin(time * 6) * 0.15) + ")"; ctx.beginPath(); ctx.arc(0, 0, 60, 0, 7); ctx.fill();
+  if (ok(im)) { const f = Math.min(100 / im.naturalWidth, 100 / im.naturalHeight); ctx.drawImage(im, -im.naturalWidth * f / 2, -im.naturalHeight * f / 2 - 6, im.naturalWidth * f, im.naturalHeight * f); }
+  ctx.fillStyle = "#e8483f"; rr(-50, 34, 100, 30, 15); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  text("BONUS", 0, 50, 20, "#fff", "center", INK, 4);
+  ctx.restore();
+}
+function drawAdPanel() {
+  const p = adPanel; p.t += 1 / 60;
+  if (p.play != null) { // placeholder ad screen
+    ctx.fillStyle = "rgba(10,8,6,.92)"; ctx.fillRect(0, 0, W, H);
+    text("IKLAN", W / 2, H / 2 - 40, 60, "#fff", "center", INK, 8);
+    text(p.native ? "Memuat..." : Math.ceil(p.play) + "", W / 2, H / 2 + 40, 44, "#ffe14d", "center", INK, 7);
+    return;
+  }
+  const a = Math.min(1, p.t / 0.18), w = 600, h = 470, x = W / 2 - w / 2, y = H / 2 - h / 2 - 60;
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.icon_ad, "Bonus!", a);
+  const ak = adKind();
+  fitText(ak.desc, W / 2, y + 160, 26, w - 80, "#7d6a52", "center");
+  ctx.fillStyle = "#f3e6bd"; rr(x + 40, y + 196, w - 80, 110, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+  if (ak.k === "money") {
+    const im = IMG.money;
+    if (ok(im)) { const ih = 80, iw = ih * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, x + 64, y + 211, iw, ih); }
+    fitText(rp(adReward()), W / 2 + 40, y + 252, 50, w - 260, "#3ab36c", "center", INK, 8);
+  } else {
+    const pul = 1 + Math.sin(time * 5) * 0.06;
+    ctx.save(); ctx.translate(x + 104, y + 251); ctx.scale(pul, pul);
+    const bi = ak.img && IMG[ak.img];
+    if (ok(bi)) { const bh = 110, bw = bh * bi.naturalWidth / bi.naturalHeight; ctx.drawImage(bi, -bw / 2, -bh / 2, bw, bh); ctx.restore(); }
+    else {
+    ctx.fillStyle = ak.col; ctx.beginPath(); ctx.arc(0, 0, 42, 0, 7); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+    text(ak.badge, 0, -2, 40, "#fff", "center", INK, 6); ctx.restore(); }
+    fitText(ak.name, W / 2 + 40, y + 236, 42, w - 260, ak.col, "center", INK, 7);
+    text(ak.secs ? ak.secs + " detik" : "+" + ak.dia + " diamond", W / 2 + 40, y + 280, 24, "#7d6a52", "center");
+  }
+  const b = { x: W / 2 - 150, y: y + 368, w: 300, h: 84 }; p.btn = b;
+  const bob = Math.sin(time * 5) * 2;
+  drawBtnArt("green", b.x, b.y + bob, b.w, b.h);
+  text(save.noAds ? "AMBIL" : "TONTON", b.x + b.w / 2, b.y + b.h / 2 - 2 + bob, 34, "#fff", "center", INK, 6);
+  ctx.restore();
+}
+// ---------- Gamepass panel: No Ads banner on top, top-up page comes later ----------
+let gpPanel = null;
+const NOADS_PRICE = "Rp 15.000";
+// top-up packs: instant money = mins x current money per minute
+const TOPUP = [
+  { id: "topup_1", name: "Tumpukan Uang", mins: 15,  price: "Rp 5.000" },
+  { id: "topup_2", name: "Brangkas Uang", mins: 25,  price: "Rp 7.000",  tag: "POPULER" },
+  { id: "topup_3", name: "Peti Uang",     mins: 50,  price: "Rp 10.000" },
+  { id: "topup_4", name: "Truck Uang",     mins: 100, price: "Rp 15.000", tag: "TERBAIK" },
+];
+const topupAmount = t => Math.round(perMin() * t.mins);
+const FREE_IAP = true; // TEST ONLY: purchases are free while no store is connected. Set false before release.
+function buyTopup(t) { // store payment not connected yet
+  if (window.nativePurchase) { window.nativePurchase(t.id).then(ok => { if (ok) { earn(topupAmount(t), W / 2, H / 2, true); sfx.welcome(); writeSave(); } }); return; }
+  if (FREE_IAP) { earn(topupAmount(t), W / 2, H / 2, true); sfx.welcome(); writeSave(); toast = { t: 0, text: "TES: Top Up gratis!" }; return; }
+  sfx.no(); toast = { t: 0, text: "Pembayaran segera hadir!" };
+}
+function buyNoAds() { // store payment not connected yet; when it is, a successful purchase sets save.noAds = 1
+  if (window.nativePurchase) { window.nativePurchase("no_ads").then(ok => { if (ok) { save.noAds = 1; writeSave(); sfx.big(); toast = { t: 0, text: "Tanpa Iklan aktif!" }; } }); return; }
+  if (FREE_IAP) { save.noAds = 1; writeSave(); sfx.big(); toast = { t: 0, text: "TES: Tanpa Iklan aktif!" }; return; }
+  sfx.no(); toast = { t: 0, text: "Pembayaran segera hadir!" };
+}
+function gpTap(x, y) {
+  const p = gpPanel;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); gpPanel = null; return; }
+  if (save.noAds) return;
+  if (hit(p.banner, x, y)) { p.press = 1; buyNoAds(); return; }
+  for (const tl of p.tiles || []) if (hit(tl.r, x, y)) { tl.t.press = 1; sfx.pop(); buyTopup(tl.t); return; }
+}
+function drawGamepass() {
+  const p = gpPanel; p.t += 1 / 60; p.press = Math.max(0, (p.press || 0) - 0.08);
+  const a = Math.min(1, p.t / 0.18), w = 650, bw = w - 40, bh = bw * 327 / 1000;
+  const tileH = 300, h = 126 + bh + 70 + tileH * 2 + 16 + 20, x = W / 2 - w / 2, y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.icon_gamepass, "Gamepass", a);
+  // No Ads banner stretched across the panel
+  const by = y + 124, bob = Math.sin(time * 3) * 2, sq = 1 - p.press * 0.03;
+  p.banner = { x: x + 20, y: by, w: bw, h: bh };
+  const im = IMG.banner_noads;
+  if (ok(im)) { ctx.save(); ctx.translate(W / 2, by + bh / 2 + bob); ctx.scale(sq, sq); ctx.drawImage(im, -bw / 2, -bh / 2, bw, bh); ctx.restore(); }
+  // price badge on the banner's top-right corner (green "DIMILIKI" once owned)
+  { const lab = save.noAds ? "DIMILIKI" : NOADS_PRICE, sc = save.noAds ? 1 : 1 + Math.sin(time * 5) * 0.05;
+    ctx.save(); ctx.translate(x + w - 100, by + 16 + bob); ctx.rotate(0.1); ctx.scale(sc, sc);
+    ctx.font = "26px " + FONT; const tw = ctx.measureText(lab).width + 34;
+    ctx.fillStyle = "#1e120a"; rr(-tw / 2, -21, tw, 46, 23); ctx.fill();
+    ctx.fillStyle = save.noAds ? "#3ab36c" : "#e8483f"; rr(-tw / 2, -24, tw, 46, 23); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.3)"; rr(-tw / 2 + 8, -20, tw - 16, 10, 5); ctx.fill();
+    text(lab, 0, -1, 26, "#fff", "center", INK, 5);
+    ctx.restore(); }
+  // top-up packs, 2x2 grid
+  const ty = by + bh + 12;
+  text("Top Up", W / 2, ty + 28, 34, INK);
+  const tw = (w - 40 - 16) / 2; p.tiles = [];
+  TOPUP.forEach((t, i) => {
+    t.press = Math.max(0, (t.press || 0) - 0.08);
+    const tx = x + 20 + (i % 2) * (tw + 16), tyy = ty + 58 + Math.floor(i / 2) * (tileH + 16), r = { x: tx, y: tyy, w: tw, h: tileH };
+    p.tiles.push({ t, r });
+    const best = t.tag === "TERBAIK", pop = t.tag === "POPULER";
+    ctx.save(); const sq = 1 - t.press * 0.04; ctx.translate(tx + tw / 2, tyy + tileH / 2); ctx.scale(sq, sq); ctx.translate(-(tx + tw / 2), -(tyy + tileH / 2));
+    ctx.fillStyle = best ? "#ffe9a8" : pop ? "#ffe0d6" : "#f3e6bd"; rr(tx, tyy, tw, tileH, 22); ctx.fill();
+    ctx.lineWidth = best || pop ? 5 : 3; ctx.strokeStyle = best ? "#f0a500" : pop ? "#e8483f" : "#d9c49a"; ctx.stroke();
+    const im = IMG[t.id];
+    if (ok(im)) { const f = Math.min(130 / im.naturalWidth, 130 / im.naturalHeight), iw = im.naturalWidth * f, ih = im.naturalHeight * f, bb = Math.sin(time * 3 + i) * 3; ctx.drawImage(im, tx + tw / 2 - iw / 2, tyy + 18 + bb, iw, ih); }
+    text(t.name, tx + tw / 2, tyy + 164, 26, INK);
+    fitText("+" + rp(topupAmount(t)), tx + tw / 2, tyy + 207, 30, tw - 24, "#3ab36c", "center", INK, 6);
+    drawBtnArt("green", tx + 18, tyy + tileH - 78, tw - 36, 64);
+    fitText(t.price, tx + tw / 2, tyy + tileH - 48, 27, tw - 80, "#fff", "center", INK, 6);
+    if (t.tag) { // corner ribbon
+      ctx.save(); ctx.translate(tx + tw - 18, tyy + 14); ctx.rotate(0.12);
+      ctx.font = "20px " + FONT; const lw = ctx.measureText(t.tag).width + 24;
+      ctx.fillStyle = best ? "#f0a500" : "#e8483f"; rr(-lw + 12, -16, lw, 34, 17); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+      text(t.tag, 12 - lw / 2, 1, 20, "#fff", "center", INK, 4); ctx.restore();
+    }
+    ctx.restore();
+  });
+  ctx.restore();
+}
+// ---------- Misi: daily reward (7-day cycle), daily missions, achievements (2026-12-11) ----------
+// Missed days never reset the daily cycle (the next reward just waits). Claims are once per calendar day;
+// moving the phone clock back blocks claims (save.seenT = latest time seen).
+const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+if (!save.life) { // lifetime stats; old saves start from what they already did
+  let served = save.served || 0, earned = save.earned || 0;
+  for (const k in save.cities) { served += save.cities[k].served || 0; earned += save.cities[k].earned || 0; }
+  save.life = { served, earned, taps: 0, fever: 0, rich: 0, mineDia: 0, ups: 0 };
+}
+if (!save.daily || typeof save.daily !== "object") save.daily = { n: 0, last: "" }; // n = rewards claimed, last = day of the last claim
+// 02D-4: a damaged container (null, array, wrong type) is left as it is until achRepair(), so a save made during
+// loading can never store it as a valid empty {} (which would make reached tiers claimable again)
+const achBad = save.ach !== undefined && (save.ach === null || typeof save.ach !== "object" || Array.isArray(save.ach));
+if (save.ach === undefined) save.ach = {}; // category -> tiers claimed (only a missing value starts empty)
+save.seenT = Math.max(+save.seenT || 0, Date.now());
+const clockBack = () => Date.now() < (save.seenT || 0) - 10 * 60e3;
+function lifeAdd(k, n = 1) { save.life[k] = (save.life[k] || 0) + n; if (save.mis) for (const m of save.mis.list) if (m.k === k && !m.done) m.got = Math.min(m.need, m.got + n); }
+// rewards: money = minutes of the current city's income, dia = diamonds, boost = an ad boost for secs
+function giveReward(r, x = W / 2, y = H / 2) {
+  if (r.money) { const v = Math.round(perMin() * r.money); save.money += v; save.earned += v; save.life.earned += v; wlAdd(v); moneyPulse = 1; floats.push({ x, y, t: 0, text: "+" + rp(v) }); }
+  if (r.dia) { save.diamonds = (save.diamonds || 0) + r.dia; diaPulse = 1; }
+  if (r.boost) save.boost[r.boost] = (save.boost[r.boost] || 0) + r.secs;
+  sfx.unlock(); writeSave();
+}
+const DAILY = [{ money: 10 }, { dia: 5 }, { money: 20 }, { boost: "sell", secs: 300 }, { dia: 10 }, { money: 45 }, { dia: 25 }];
+const dailyReady = () => save.daily.last !== dayKey() && !clockBack();
+function claimDaily() {
+  if (!dailyReady()) { sfx.no(); if (clockBack()) toast = { t: 0, text: "Jam HP mundur!" }; return false; }
+  giveReward(DAILY[save.daily.n % 7]); save.daily.n++; save.daily.last = dayKey(); writeSave(); return true;
+}
+// daily missions: 3 a day from the pool, picked by the date; the targets follow the current income
+const MIS_POOL = [
+  { k: "served", txt: n => "Layani " + fmt(n) + " pembeli", need: () => 150 },
+  { k: "taps", txt: n => "Ketuk " + fmt(n) + " kali", need: () => 600 },
+  { k: "fever", txt: n => "Aktifkan SUPER CEPAT " + n + "x", need: () => 2 },
+  { k: "ups", txt: n => "Beli " + n + " upgrade", need: () => 5 },
+  { k: "earned", txt: n => "Hasilkan " + rp(n), need: () => Math.max(1e5, Math.round(perMin() * 30)) },
+  { k: "rich", txt: n => "Layani " + n + " pembeli kaya", need: () => 2 },
+  { k: "mineDia", txt: n => "Ambil " + fmt(n) + " diamond Tambang", need: () => Math.max(10, Math.round(mineRate() * 60)), mine: true },
+];
+const MIS_REWARD = { money: 5, dia: 2 }, MIS_BONUS = { dia: 8 }; // money = minutes of income
+function misRoll() {
+  const key = dayKey(); if (save.mis && save.mis.day === key) return;
+  let h = 7; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const pool = MIS_POOL.filter(m => !m.mine || mineOpen()), list = [];
+  while (list.length < 3 && pool.length) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; const m = pool.splice(h % pool.length, 1)[0]; list.push({ k: m.k, need: m.need(), got: 0, done: 0 }); }
+  save.mis = { day: key, list, bonus: 0 };
+}
+const misTxt = m => MIS_POOL.find(p => p.k === m.k).txt(m.need);
+function claimMis(i) {
+  const m = save.mis && save.mis.list[i];
+  if (!m || m.done || m.got < m.need) { sfx.no(); return false; }
+  m.done = 1; giveReward(MIS_REWARD); return true;
+}
+const misAllDone = () => save.mis && save.mis.list.every(m => m.done);
+function claimMisBonus() { if (!misAllDone() || save.mis.bonus) { sfx.no(); return false; } save.mis.bonus = 1; giveReward(MIS_BONUS); return true; }
+// achievements: tiers per category, each tier pays diamonds once
+const ACH = [
+  { k: "served", name: "Pembeli", need: [100, 1e3, 1e4, 1e5, 1e6], dia: [2, 5, 10, 20, 50], txt: n => "Layani " + fmt(n) + " pembeli" }, // 1e6 tier: 02D-4
+  { k: "earned", name: "Juragan", need: [1e6, 1e9, 1e12, 1e15, 1e18, 1e21], dia: [2, 5, 10, 20, 25, 50], txt: n => "Hasilkan total " + rp(n) }, // 1e18, 1e21: 02D-4
+  { k: "city", name: "Penjelajah", need: [2, 3, 4], dia: [5, 10, 20], txt: n => "Buka " + CITIES[n - 1].name },
+  { k: "standMax", name: "Toko Impian", need: [1, 2, 3], dia: [5, 10, 15], txt: n => "Toko terbaik di " + n + " kota" },
+  { k: "fever", name: "Super Cepat", need: [10, 100, 1000], dia: [2, 5, 15], txt: n => "SUPER CEPAT " + fmt(n) + "x" },
+  { k: "rich", name: "Sultan", need: [10, 100, 1000], dia: [3, 10, 20], txt: n => "Layani " + fmt(n) + " pembeli kaya" },
+  { k: "lantai", name: "Penambang", need: [2, 3], dia: [5, 10], txt: n => "Buka Lantai " + n + " Tambang" },
+  { k: "mineDia", name: "Diamond", need: [100, 1e3, 1e4, 1e5, 1e6], dia: [5, 10, 20, 25, 50], txt: n => "Ambil " + fmt(n) + " diamond Tambang" }, // mine collections, not diamonds owned; 1e5, 1e6: 02D-4
+  { k: "daily", name: "Setia", need: [7, 30], dia: [10, 25], txt: n => "Ambil hadiah harian " + n + "x" },
+  { k: "wl", name: "Waralaba", need: [1, 3, 5, 10, 20], dia: [5, 10, 15, 25, 40], txt: n => "Waralaba " + n + "x" }, // 02D-4: number of Waralaba done (last category)
+];
+// tiers are counted by position: new tiers only ever go at the end of a list, so old claim counts keep their meaning
+function achVal(k) {
+  if (k === "wl") return Math.floor(save.wl.n) || 0;
+  if (k === "city") return save.unlocked.length;
+  if (k === "lantai") return save.mine.sh.filter(v => v > 0).length;
+  if (k === "daily") return save.daily.n;
+  if (k === "standMax") { let n = save.stand >= STANDS.length - 1 ? 1 : 0; for (const c in save.cities) if (CITY_CFG[c] && (save.cities[c].stand || 0) >= CITY_CFG[c].stands.length - 1) n++; return n; }
+  return save.life[k] || 0;
+}
+const achTier = a => save.ach[a.k] || 0;
+const achReady = a => achTier(a) < a.need.length && achVal(a.k) >= a.need[achTier(a)];
+// claim (02D-4): tier and diamonds change together and are saved in ONE write. A failed write turns saving off
+// (the 02B Waralaba safeguard), so no autosave can store the claim later, and the game reloads from the untouched save.
+function claimAch(a) {
+  if (noSave || saveLock || !achReady(a)) { sfx.no(); return false; }
+  const tier = achTier(a) + 1, dia = (save.diamonds || 0) + a.dia[tier - 1]; // prepare
+  save.ach[a.k] = tier; save.diamonds = dia; // apply both, nothing in between can fail
+  if (!writeSave()) { achFail(); return false; }
+  try { diaPulse = 1; sfx.unlock(); } catch (e) {} // effects only after the save: they can never undo the claim
+  return true;
+}
+function achFail() {
+  noSave = true; saveLock = true; misPanel = null;
+  try { sfx.no(); } catch (e) {}
+  toast = { t: 0, text: "Gagal menyimpan. Memuat ulang..." };
+  setTimeout(() => location.reload(), 1500);
+}
+// save repair (02D-4), run once after loading: claim counts are whole numbers 0..tiers. A damaged value becomes the
+// number of tiers already reached in a row (no payout, no save); if progress cannot be read, the category counts as done.
+function achRepair(bad) {
+  if (bad) save.ach = {}; // damaged container: replaced here, then every category gets its reached tiers below
+  const unreadable = k => (k === "mineDia" && save.life.mineDia !== undefined && !(Number.isFinite(save.life.mineDia) && save.life.mineDia >= 0)) || (k === "lantai" && !Array.isArray(save.mine.sh));
+  for (const a of ACH) {
+    const n = a.need.length, v = save.ach[a.k];
+    if (!bad && v === undefined) continue; // never claimed (also the new "wl" key on old saves)
+    if (!bad && Number.isInteger(v) && v >= 0) { if (v > n) save.ach[a.k] = n; continue; } // valid; kept even if progress went down
+    let r = 0;
+    try { if (unreadable(a.k)) r = n; else { const val = achVal(a.k); while (r < n && val >= a.need[r]) r++; } } catch (e) { r = n; }
+    save.ach[a.k] = r;
+  }
+}
+const misCount = () => (dailyReady() ? 1 : 0) + (save.mis ? save.mis.list.filter(m => !m.done && m.got >= m.need).length + (misAllDone() && !save.mis.bonus ? 1 : 0) : 0) + ACH.filter(achReady).length;
+
+let misPanel = null;
+function misIconBox() { return { x: 14, y: (HUD.diaY || SAFE_T + 300) + 40, w: 104, h: 104 }; }
+function openMisi(tab) { sfx.pop(); misRoll(); misPanel = { t: 0, tab: tab || (dailyReady() ? 0 : 1), btns: [], scroll: 0, v: 0, drag: null, list: [] }; }
+function misTap(x, y) {
+  const p = misPanel;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); misPanel = null; return; }
+  for (const b of p.btns) if (hit(b.r, x, y)) { b.f(); return; }
+  // Prestasi list (02D-4): a touch in the list starts a drag; a claim happens on finger-up only if it was a tap
+  // a touch while the list still slides only stops it (stop-only): no claim from this gesture, even if it is a tap
+  if (p.tab === 2 && p.view && hit(p.view, x, y)) { const stop = Math.abs(p.v) > 5; p.v = 0; p.drag = { y, s0: p.scroll, moved: 0, lastY: y, t: performance.now(), stop }; }
+}
+const achMaxScroll = p => p.view ? Math.max(0, p.content - p.view.h) : 0;
+cv.addEventListener("pointermove", e => {
+  const p = misPanel; if (!p || !p.drag) return;
+  const y = e.clientY / SC, d = p.drag;
+  d.moved = Math.max(d.moved, Math.abs(y - d.y));
+  const now = performance.now(); p.v = (y - d.lastY) / Math.max(1, now - d.t) * 1000; d.lastY = y; d.t = now;
+  p.scroll = Math.max(0, Math.min(achMaxScroll(p), d.s0 - (y - d.y)));
+});
+cv.addEventListener("pointerup", e => {
+  const p = misPanel; if (!p || !p.drag) return;
+  const d = p.drag; p.drag = null;
+  if (d.stop || d.moved > 12) return; // a stop-only touch or a scroll, never a claim
+  p.v = 0;
+  const x = e.clientX / SC, y = e.clientY / SC;
+  if (p.tab !== 2 || !p.view || !hit(p.view, x, y)) return; // only the visible part of the list
+  for (const b of p.list) if (hit(b.r, x, y)) { b.f(); return; }
+});
+cv.addEventListener("pointercancel", () => { const p = misPanel; if (p) { p.drag = null; p.v = 0; } }); // cancelled touch: no drag left active, no claim
+cv.addEventListener("wheel", e => { const p = misPanel; if (!p || p.tab !== 2) return; p.scroll = Math.max(0, Math.min(achMaxScroll(p), p.scroll + e.deltaY)); }, { passive: true });
+function drawMisIcon() {
+  const b = misIconBox(), im = IMG.diamond_x10, n = misCount(), bob = n ? Math.sin(time * 4 + 1) * 4 : 0;
+  ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2 + bob);
+  ctx.fillStyle = "#1e120a"; ctx.beginPath(); ctx.arc(0, 5, 46, 0, 7); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; ctx.beginPath(); ctx.arc(0, 0, 46, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  if (ok(im)) { const f = Math.min(78 / im.naturalWidth, 70 / im.naturalHeight); ctx.drawImage(im, -im.naturalWidth * f / 2, -im.naturalHeight * f / 2 - 6, im.naturalWidth * f, im.naturalHeight * f); }
+  ctx.fillStyle = "#3ab36c"; rr(-46, 30, 92, 30, 15); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  text("MISI", 0, 46, 20, "#fff", "center", INK, 4);
+  if (n) { const sc = 1 + 0.12 * Math.sin(time * 6); ctx.translate(36, -36); ctx.scale(sc, sc); ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke(); text(n > 9 ? "9+" : "" + n, 0, 1, 22, "#fff"); }
+  ctx.restore();
+}
+function rewardLine(r, x, y, size, align = "left") { // "+Rp X  ◆ 3" etc.
+  const parts = [];
+  if (r.money) parts.push({ s: "+" + rp(perMin() * r.money), c: "#3ab36c" });
+  if (r.boost) parts.push({ s: "Harga x2 " + Math.round(r.secs / 60) + " mnt", c: "#d9720f" });
+  if (r.dia) parts.push({ s: "+" + r.dia, c: "#2f8fd8", dia: 1 });
+  ctx.font = size + "px " + FONT;
+  const di = IMG.diamond, dw = ok(di) ? size * 1.1 * di.naturalWidth / di.naturalHeight : 0;
+  const ws = parts.map(p => ctx.measureText(p.s).width + (p.dia ? dw + 4 : 0)), tot = ws.reduce((a, b) => a + b, 0) + 14 * (parts.length - 1);
+  let cx = align === "center" ? x - tot / 2 : x;
+  parts.forEach((p, i) => {
+    if (p.dia && ok(di)) { ctx.drawImage(di, cx, y - size * 0.6, dw, size * 1.1); cx += dw + 4; }
+    text(p.s, cx, y, size, p.c, "left", INK, 5); cx += ctx.measureText(p.s).width + 14;
+  });
+}
+function bar(x, y, w, h, k) {
+  ctx.fillStyle = "#e3d3a6"; rr(x, y, w, h, h / 2); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  if (k > 0) { ctx.fillStyle = k >= 1 ? "#3ab36c" : "#ffd523"; rr(x + 3, y + 3, Math.max(h - 6, (w - 6) * Math.min(1, k)), h - 6, (h - 6) / 2); ctx.fill(); }
+}
+function smallBtn(p, kind, label, x, y, w, h, f) {
+  drawBtnArt(kind, x, y, w, h); fitText(label, x + w / 2, y + h / 2 - 2, 26, w - 30, kind === "brown" ? "#ffe9c2" : "#fff", "center", INK, 5);
+  if (f) p.btns.push({ r: { x, y, w, h }, f });
+}
+function drawMisi() {
+  const p = misPanel; p.t += 1 / 60; p.btns = [];
+  misRoll();
+  const a = Math.min(1, p.t / 0.18), w = 650, x = W / 2 - w / 2, y = SAFE_T + 70, h = Math.min([790, 860, 1150][p.tab], L.barY - 20 - y); // height fits the tab
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.diamond_x10, "Misi", a);
+  // tabs
+  const tabs = ["Harian", "Misi", "Prestasi"], tw = (w - 40 - 20) / 3, ty = y + 122;
+  tabs.forEach((s, i) => {
+    const tx = x + 20 + i * (tw + 10), on = p.tab === i, cnt = i === 0 ? (dailyReady() ? 1 : 0) : i === 1 ? (save.mis ? save.mis.list.filter(m => !m.done && m.got >= m.need).length + (misAllDone() && !save.mis.bonus ? 1 : 0) : 0) : ACH.filter(achReady).length;
+    ctx.fillStyle = on ? "#ffd523" : "#e8d9ad"; rr(tx, ty, tw, 58, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+    text(s, tx + tw / 2, ty + 30, 28, on ? "#fff" : "#7d6a52", "center", on ? INK : undefined, on ? 6 : 0);
+    if (cnt) { ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(tx + tw - 8, ty + 4, 14, 0, 7); ctx.fill(); ctx.lineWidth = 3; ctx.stroke(); text("" + cnt, tx + tw - 8, ty + 5, 18, "#fff"); }
+    p.btns.push({ r: { x: tx, y: ty, w: tw, h: 58 }, f: () => { if (p.tab !== i) { sfx.toggle(); p.tab = i; } } });
+  });
+  const cy = ty + 78, ch = y + h - 20 - cy, cx = x + 20, cw = w - 40;
+  if (p.tab === 0) { // daily: 7 tiles (4 + 3), the next one glows
+    const cur = save.daily.n % 7, ready = dailyReady(), gap = 10, tw2 = (cw - gap * 3) / 4, th = Math.min(200, (ch - 190) / 2);
+    DAILY.forEach((r, i) => {
+      const row = i < 4 ? 0 : 1, col = i < 4 ? i : i - 4, tx = row ? cx + (cw - (tw2 * 3 + gap * 2)) / 2 + col * (tw2 + gap) : cx + col * (tw2 + gap), tyy = cy + row * (th + gap);
+      const done = i < cur, now = i === cur;
+      ctx.fillStyle = done ? "#d8e9c4" : now ? "#fff3a0" : "#f3e6bd"; rr(tx, tyy, tw2, th, 18); ctx.fill();
+      ctx.lineWidth = now ? 5 : 3; ctx.strokeStyle = now ? (ready ? "#f0a500" : INK) : "#d9c49a"; ctx.stroke();
+      text("Hari " + (i + 1), tx + tw2 / 2, tyy + 24, 22, now ? INK : "#7d6a52");
+      const im = r.dia ? (r.dia === 10 ? IMG.diamond_x10 : r.dia === 5 ? IMG.diamond_x5 : IMG.diamond) : r.boost ? IMG.icon_double : IMG.money, s2 = th - 84;
+      if (ok(im)) { const f = Math.min(s2 / im.naturalWidth, s2 / im.naturalHeight), iw = im.naturalWidth * f, ih = im.naturalHeight * f; ctx.globalAlpha = done ? 0.45 : 1; ctx.drawImage(im, tx + tw2 / 2 - iw / 2, tyy + 42 + (s2 - ih) / 2, iw, ih); ctx.globalAlpha = 1; }
+      fitText(r.money ? rp(perMin() * r.money) : r.dia ? r.dia + " Diamond" : "Harga x2 5mnt", tx + tw2 / 2, tyy + th - 22, 20, tw2 - 12, r.dia ? "#2f8fd8" : r.boost ? "#d9720f" : "#3ab36c", "center", INK, 4);
+      if (done) { ctx.strokeStyle = "#3ab36c"; ctx.lineWidth = 10; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(tx + tw2 / 2 - 26, tyy + th / 2); ctx.lineTo(tx + tw2 / 2 - 6, tyy + th / 2 + 20); ctx.lineTo(tx + tw2 / 2 + 30, tyy + th / 2 - 22); ctx.stroke(); ctx.lineCap = "butt"; }
+    });
+    const by = cy + th * 2 + gap + 26;
+    if (ready) smallBtn(p, "green", "AMBIL HADIAH", W / 2 - 170, by, 340, 84, claimDaily);
+    else { const left = Math.max(0, (new Date(new Date().setHours(24, 0, 0, 0)) - Date.now()) / 1000);
+      smallBtn(p, "brown", clockBack() ? "Jam HP mundur" : "Lagi dalam " + Math.floor(left / 3600) + "j " + Math.floor(left % 3600 / 60) + "m", W / 2 - 170, by, 340, 84, null); }
+    fitText("Absen sehari? Tenang, hadiahmu tidak hangus.", W / 2, by + 118, 22, cw, "#7d6a52", "center");
+  } else if (p.tab === 1) { // daily missions
+    const rh = Math.min(150, (ch - 150) / 3);
+    (save.mis ? save.mis.list : []).forEach((m, i) => {
+      const ry = cy + i * (rh + 10);
+      ctx.fillStyle = m.done ? "#d8e9c4" : "#f3e6bd"; rr(cx, ry, cw, rh, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+      fitText(misTxt(m), cx + 18, ry + 30, 26, cw - 230, INK, "left");
+      bar(cx + 18, ry + 52, cw - 236, 26, m.got / m.need);
+      fitText(fmt(m.got) + " / " + fmt(m.need), cx + 18 + (cw - 236) / 2, ry + 65, 18, cw - 250, "#fff", "center", INK, 4);
+      rewardLine(MIS_REWARD, cx + 18, ry + rh - 26, 22);
+      const can = !m.done && m.got >= m.need;
+      smallBtn(p, m.done ? "brown" : can ? "green" : "red", m.done ? "SELESAI" : can ? "KLAIM" : "Belum", cx + cw - 196, ry + rh / 2 - 38, 182, 76, can ? () => claimMis(i) : null);
+    });
+    const ry = cy + 3 * (rh + 10) + 4, done = misAllDone();
+    ctx.fillStyle = "#fff0c4"; rr(cx, ry, cw, 104, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#f0a500"; ctx.stroke();
+    fitText("Selesaikan semua misi", cx + 18, ry + 32, 26, cw - 230, INK, "left");
+    rewardLine(MIS_BONUS, cx + 18, ry + 74, 24);
+    smallBtn(p, save.mis && save.mis.bonus ? "brown" : done ? "green" : "red", save.mis && save.mis.bonus ? "SELESAI" : done ? "KLAIM" : "Belum", cx + cw - 196, ry + 14, 182, 76, done && !save.mis.bonus ? claimMisBonus : null);
+    fitText("Misi baru setiap hari", W / 2, ry + 138, 22, cw, "#7d6a52", "center");
+  } else { // achievements: the next tier of each category; fixed rows in a scrolling list (02D-4)
+    const rh = 104, gap = 8, bh = 88, view = { x: cx, y: cy, w: cw, h: ch };
+    p.view = view; p.content = ACH.length * rh + (ACH.length - 1) * gap; p.list = [];
+    const maxS = achMaxScroll(p);
+    if (!p.drag && Math.abs(p.v) > 5) { p.scroll -= p.v / 60; p.v *= 0.93; } // momentum, like the mine list
+    p.scroll = Math.max(0, Math.min(maxS, p.scroll || 0));
+    ctx.save(); ctx.beginPath(); ctx.rect(cx - 4, cy, cw + 8, ch); ctx.clip();
+    ACH.forEach((ac, i) => {
+      const ry = cy + i * (rh + gap) - p.scroll;
+      if (ry + rh < cy || ry > cy + ch) return; // outside the list area
+      const tier = achTier(ac), all = tier >= ac.need.length, can = achReady(ac);
+      ctx.fillStyle = all ? "#d8e9c4" : can ? "#fff3a0" : "#f3e6bd"; rr(cx, ry, cw, rh, 18); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+      // stars = tiers done
+      for (let s = 0; s < ac.need.length; s++) text("★", cx + 20 + s * 22, ry + 28, 22, s < tier ? "#f0a500" : "#d9c49a", "center");
+      fitText(ac.name, cx + 20 + ac.need.length * 22 + 8, ry + 29, 24, 220, INK, "left");
+      const n = ac.need[Math.min(tier, ac.need.length - 1)];
+      fitText(all ? "Semua selesai!" : ac.txt(n), cx + 18, ry + rh - 28, 20, cw - 230, "#7d6a52", "left");
+      if (!all) { bar(cx + 300, ry + 18, cw - 300 - 212, 24, achVal(ac.k) / n); }
+      const bx = cx + cw - 196, by = ry + (rh - bh) / 2;
+      if (all) smallBtn(p, "brown", "SELESAI", bx, by, 182, bh, null);
+      else { const lab = "+" + ac.dia[tier]; smallBtn(p, can ? "green" : "red", lab, bx, by, 182, bh, null); // taps go through p.list (finger-up)
+        if (can) p.list.push({ r: { x: bx, y: by, w: 182, h: bh }, f: () => claimAch(ac) });
+        if (ok(IMG.diamond)) { const di = IMG.diamond, dh = 30, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, bx + 24, ry + rh / 2 - 17, dw, dh); } }
+    });
+    ctx.restore();
+    if (maxS > 0) { // thin scrollbar in the panel colours, only when the list is longer than the area
+      const th = Math.max(40, ch * ch / p.content), tyb = cy + (ch - th) * p.scroll / maxS;
+      ctx.fillStyle = "#e3d3a6"; rr(cx + cw + 5, cy, 8, ch, 4); ctx.fill();
+      ctx.fillStyle = "#d9c49a"; rr(cx + cw + 5, tyb, 8, th, 4); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#7d6a52"; ctx.stroke();
+    }
+  }
+  if (p.tab !== 2) { p.view = null; p.drag = null; }
+  ctx.restore();
+}
+// ---------- Transfer Uang via the World Bank ----------
+// SETOR: city -> World Bank, only 0.01% arrives (tax). AMBIL: World Bank -> the city you are in, 100%.
+const DIA_RATE = 500e9; // Tukar: Rp 500M = 1 diamond (from the current city's money)
+const diaRate = () => save.wl.n > 0 ? Math.max(DIA_RATE, 60 * perMin()) : DIA_RATE; // after the first Waralaba: at least 1 hour of income
+const TRANSFER_TAX = 0.0001, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
+let tfPanel = null;
+if (save.bank == null) save.bank = 0;
+const cityIcon = c => ok(IMG[c.logo]) ? IMG[c.logo] : IMG[c.icon];
+function openTransfer() { sfx.pop(); tfPanel = { t: 0, mode: "in", pct: 3, press: 0, shake: 0 }; }
+const tfAmount = p => Math.floor((p.mode === "in" ? save.money : save.bank) * TRANSFER_PCTS[p.pct]);
+const tfGot = (p, amt) => p.mode === "in" ? Math.floor(amt * TRANSFER_TAX) : amt;
+function tfTap(x, y) {
+  const p = tfPanel;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); tfPanel = null; return; }
+  for (const [b, all] of [[p.ex1, false], [p.exMax, true]]) if (b && hit(b, x, y)) {
+    const rate = diaRate(), n = all ? Math.floor(save.money / rate) : (save.money >= rate ? 1 : 0);
+    if (n <= 0) { sfx.no(); p.exShake = 1; return; }
+    save.money -= n * rate; save.diamonds = (save.diamonds || 0) + n; moneyPulse = 1; diaPulse = 1;
+    sfx.unlock(); toast = { t: 0, text: "+" + fmt(n) + " Diamond!" }; writeSave(); return;
+  }
+  for (const m of p.modes || []) if (hit(m.r, x, y)) { if (p.mode !== m.k) { sfx.toggle(); p.mode = m.k; } return; }
+  for (const c of p.chips || []) if (hit(c.r, x, y)) { sfx.toggle(); p.pct = c.i; return; }
+  if (p.send && hit(p.send, x, y)) {
+    const amt = tfAmount(p), got = tfGot(p, amt);
+    if (amt <= 0 || got <= 0) { sfx.no(); p.shake = 1; return; }
+    if (p.mode === "in") { save.money -= amt; save.bank += got; toast = { t: 0, text: "Masuk World Bank +" + rp(got) + "!" }; }
+    else { save.bank -= amt; save.money += got; toast = { t: 0, text: "Diambil +" + rp(got) + "!" }; }
+    moneyPulse = 1; sfx.transfer(); p.press = 1; writeSave();
+  }
+}
+// code-drawn icon until there is art: money bundle with a curved arrow
+function drawTransferIcon(cx, cy, s) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+  const mi = IMG.money;
+  if (ok(mi)) { const h = 80, w = h * mi.naturalWidth / mi.naturalHeight; ctx.drawImage(mi, -w / 2 - 12, -h / 2 + 12, w, h); }
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const [lw, col] of [[22, INK], [12, "#3ab36c"]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.arc(8, 20, 52, Math.PI * 1.15, Math.PI * 1.75); ctx.stroke();
+    const ax = 8 + Math.cos(Math.PI * 1.75) * 52, ay = 20 + Math.sin(Math.PI * 1.75) * 52;
+    ctx.beginPath(); ctx.moveTo(ax - 24, ay - 6); ctx.lineTo(ax + 6, ay + 4); ctx.lineTo(ax + 2, ay + 32); ctx.stroke();
+  }
+  ctx.lineCap = "butt"; ctx.lineJoin = "miter";
+  ctx.restore();
+}
+function drawTransfer() {
+  const p = tfPanel; p.t += 1 / 60; p.press = Math.max(0, p.press - 0.08); p.shake = Math.max(0, p.shake - 0.05);
+  const cur = CITIES.find(c => c.key === save.city), rowH = 104;
+  const a = Math.min(1, p.t / 0.18), w = 640, h = 935, x = W / 2 - w / 2;
+  const y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.icon_bank, "Transfer Uang", a);
+  if (!ok(IMG.icon_bank)) drawTransferIcon(x + 92, y + 62, 0.95);
+  // Tukar: money -> diamonds
+  let ry = y + 126;
+  p.exShake = Math.max(0, (p.exShake || 0) - 0.05);
+  text("Tukar Diamond", x + 28, ry + 16, 26, "#a8784a", "left");
+  {
+    const rx = x + 20, rw = w - 40, ry2 = ry + 34, di = IMG.diamond, rate = diaRate(), can = Math.floor(save.money / rate);
+    ctx.fillStyle = "#dff2ff"; rr(rx, ry2, rw, 104, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#8cc8ee"; ctx.stroke();
+    if (ok(di)) { const ih = 74, iw = ih * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, rx + 56 - iw / 2, ry2 + 52 - ih / 2, iw, ih); }
+    fitText("Rp " + fmt(rate) + " = 1 Diamond", rx + 112, ry2 + 34, 28, 250, INK, "left");
+    fitText(can > 0 ? "Bisa tukar " + fmt(can) : "Butuh Rp " + fmt(rate), rx + 112, ry2 + 74, 24, 250, can > 0 ? "#2f8fd8" : "#a8784a", "left");
+    const sx = Math.sin(p.exShake * 40) * p.exShake * 8;
+    const b1 = { x: rx + rw - 236, y: ry2 + 16, w: 104, h: 72 }, b2 = { x: rx + rw - 120, y: ry2 + 16, w: 104, h: 72 };
+    p.ex1 = b1; p.exMax = b2;
+    for (const [b, t] of [[b1, "x1"], [b2, "MAX"]]) { drawBtnArt(can > 0 ? "green" : "red", b.x + sx, b.y, b.w, b.h); text(t, b.x + b.w / 2 + sx, b.y + b.h / 2 - 2, 28, "#fff", "center", INK, 5); }
+  }
+  ry += 34 + 104 + 18;
+  const row = (ic, name, rx, ry, rw, money, tag, bg, edge) => {
+    ctx.fillStyle = bg; rr(rx, ry, rw, rowH, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = edge; ctx.stroke();
+    if (ok(ic)) { const f = Math.min(80 / ic.naturalWidth, 84 / ic.naturalHeight), iw = ic.naturalWidth * f, ih = ic.naturalHeight * f; ctx.drawImage(ic, rx + 56 - iw / 2, ry + rowH / 2 - ih / 2, iw, ih); }
+    fitText(name, rx + 112, ry + 34, 30, rw - 290, INK, "left");
+    fitText(rp(money), rx + 112, ry + 74, 28, rw - 290, "#2e9a49", "left");
+    if (tag) {
+      ctx.font = "22px " + FONT; const tw = ctx.measureText(tag[0]).width + 28;
+      ctx.fillStyle = tag[1]; rr(rx + rw - tw - 16, ry + rowH / 2 - 20, tw, 40, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+      text(tag[0], rx + rw - tw / 2 - 16, ry + rowH / 2, 22, "#fff", "center", INK, 5);
+    }
+  };
+  const taxTxt = "Sampai " + String(+(TRANSFER_TAX * 100).toFixed(4)).replace(".", ",") + "%";
+  text("Kota kamu", x + 28, ry + 16, 26, "#a8784a", "left");
+  row(cityIcon(cur), cur.name, x + 20, ry + 34, w - 40, save.money, null, "#f3e6bd", "#d9c49a");
+  ry += 34 + rowH + 12;
+  row(IMG.icon_bank, "World Bank", x + 20, ry, w - 40, save.bank, p.mode === "in" ? [taxTxt, "#e8483f"] : ["Sampai 100%", "#3ab36c"], "#e2f0ff", "#8cc8ee");
+  ry += rowH + 18;
+  // mode: SETOR (city -> bank, taxed) / AMBIL (bank -> city, free)
+  p.modes = [];
+  const mw = (w - 40 - 12) / 2;
+  [["in", "SETOR ke Bank"], ["out", "AMBIL dari Bank"]].forEach(([k, t], i) => {
+    const r = { x: x + 20 + i * (mw + 12), y: ry, w: mw, h: 66 }, sel = p.mode === k;
+    p.modes.push({ k, r });
+    ctx.fillStyle = "#1e120a"; rr(r.x, r.y + 5, r.w, r.h, 18); ctx.fill();
+    ctx.fillStyle = sel ? (k === "in" ? "#f29b26" : "#3ab36c") : "#fff7d6"; rr(r.x, r.y, r.w, r.h, 18); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    fitText(t, r.x + r.w / 2, r.y + 34, 28, r.w - 24, sel ? "#fff" : "#a8784a", "center", sel ? INK : null, sel ? 5 : 0);
+  });
+  ry += 84;
+  // how much: chips (share of the city's money when depositing, of the bank when taking)
+  p.chips = [];
+  const cw = (w - 40 - 3 * 12) / 4;
+  TRANSFER_PCTS.forEach((v, i) => {
+    const r = { x: x + 20 + i * (cw + 12), y: ry, w: cw, h: 66 }, sel = p.pct === i;
+    p.chips.push({ i, r });
+    ctx.fillStyle = "#1e120a"; rr(r.x, r.y + 5, r.w, r.h, 18); ctx.fill();
+    ctx.fillStyle = sel ? "#ffd523" : "#fff7d6"; rr(r.x, r.y, r.w, r.h, 18); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    text(v === 1 ? "SEMUA" : Math.round(v * 100) + "%", r.x + r.w / 2, r.y + 34, 28, sel ? INK : "#a8784a");
+  });
+  ry += 90;
+  // summary
+  const amt = tfAmount(p), got = tfGot(p, amt);
+  ctx.fillStyle = "#f3e6bd"; rr(x + 20, ry, w - 40, 92, 20); ctx.fill();
+  text(p.mode === "in" ? "Dari kota" : "Dari bank", x + 44, ry + 28, 24, "#a8784a", "left"); fitText(rp(amt), x + 44, ry + 64, 32, w / 2 - 90, "#e8483f", "left", INK, 0);
+  ctx.fillStyle = "#ffd523"; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath();
+  ctx.moveTo(W / 2 - 22, ry + 38); ctx.lineTo(W / 2, ry + 38); ctx.lineTo(W / 2, ry + 26); ctx.lineTo(W / 2 + 24, ry + 46); ctx.lineTo(W / 2, ry + 66); ctx.lineTo(W / 2, ry + 54); ctx.lineTo(W / 2 - 22, ry + 54); ctx.closePath(); ctx.fill(); ctx.stroke();
+  text("Sampai", x + w - 44, ry + 28, 24, "#a8784a", "right"); fitText(rp(got), x + w - 44, ry + 64, 32, w / 2 - 90, "#2e9a49", "right", INK, 0);
+  ry += 110;
+  // button
+  const can = amt > 0 && got > 0, sq = 1 - p.press * 0.05, sx = Math.sin(p.shake * 40) * p.shake * 8;
+  const b = { x: W / 2 - 160, y: ry, w: 320, h: 84 }; p.send = b;
+  ctx.save(); ctx.translate(W / 2 + sx, ry + 42); ctx.scale(sq, sq); ctx.translate(-W / 2, -(ry + 42));
+  drawBtnArt(can ? "green" : "red", b.x, b.y, b.w, b.h);
+  text(p.mode === "in" ? "SETOR" : "AMBIL", W / 2, ry + 40, 38, "#fff", "center", INK, 8);
+  ctx.restore();
+  ctx.restore();
+}
+function panelFrame(x, y, w, h, icon, title, a) {
+  const pop = 0.85 + 0.15 * (1 - Math.pow(1 - a, 3));
+  ctx.fillStyle = "rgba(20,15,10," + 0.6 * a + ")"; ctx.fillRect(0, 0, W, H);
+  ctx.translate(W / 2, y + h / 2); ctx.scale(pop, pop); ctx.translate(-W / 2, -(y + h / 2));
+  ctx.fillStyle = "#1e120a"; rr(x, y + 8, w, h, 32); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 32); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = "#ffd523"; rr(x + 14, y + 14, w - 28, 96, 22); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+  if (ok(icon)) { const ih = 112, iw = ih * icon.naturalWidth / icon.naturalHeight; ctx.drawImage(icon, x + 30, y + 6, iw, ih); }
+  text(title, x + 186, y + 62, 50, "#fff", "left", INK, 9);
+  const c = { x: x + w - 58, y: y - 18, w: 64, h: 64 };
+  ctx.fillStyle = "#1e120a"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 36, 30, 0, 7); ctx.fill();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 32, 30, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.beginPath();
+  ctx.moveTo(c.x + 21, c.y + 21); ctx.lineTo(c.x + 43, c.y + 43); ctx.moveTo(c.x + 43, c.y + 21); ctx.lineTo(c.x + 21, c.y + 43); ctx.stroke(); ctx.lineCap = "butt";
+  return c;
+}
+function settingsTap(x, y) {
+  const p = setPanel;
+  if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); setPanel = null; return; }
+  if (hit(p.sound, x, y)) { save.mute = save.mute ? 0 : 1; writeSave(); sfx.toggle(); musicSync(); }
+  if (hit(p.reset, x, y)) {
+    if (p.ask > 0) { // second tap: wipe progress (keep the sound setting) and restart
+      const mute = save.mute; noSave = true;
+      try { localStorage.setItem(KEY, JSON.stringify({ mute })); } catch (e) {}
+      location.reload();
+    } else { p.ask = 3; sfx.no(); }
+  }
+}
+function drawSettings() {
+  const p = setPanel; p.t += 1 / 60;
+  if (p.ask > 0) p.ask -= 1 / 60;
+  const a = Math.min(1, p.t / 0.18), w = 600, h = 424, x = W / 2 - w / 2, y = H / 2 - h / 2 - 60;
+  p.box = { x, y, w, h };
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, IMG.icon_settings, "Pengaturan", a);
+  // sound row
+  const rx = x + 20, ry = y + 128, rw = w - 40, rh = 124;
+  ctx.fillStyle = "#f3e6bd"; rr(rx, ry, rw, rh, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+  // speaker icon
+  const sx = rx + 62, sy = ry + 62;
+  ctx.fillStyle = "#fff7d6"; rr(rx + 12, ry + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+  const vi = IMG.icon_volume;
+  if (ok(vi)) {
+    const f = Math.min(84 / vi.naturalWidth, 84 / vi.naturalHeight), vw = vi.naturalWidth * f, vh = vi.naturalHeight * f;
+    ctx.globalAlpha = save.mute ? 0.45 : 1; ctx.drawImage(vi, sx - vw / 2, sy - vh / 2, vw, vh); ctx.globalAlpha = 1;
+    if (save.mute) { ctx.lineCap = "round"; ctx.strokeStyle = INK; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(sx - 30, sy - 30); ctx.lineTo(sx + 30, sy + 30); ctx.stroke(); ctx.strokeStyle = "#e8483f"; ctx.lineWidth = 7; ctx.stroke(); ctx.lineCap = "butt"; }
+  } else {
+  ctx.fillStyle = "#ffd523"; ctx.beginPath(); ctx.moveTo(sx - 26, sy - 12); ctx.lineTo(sx - 12, sy - 12); ctx.lineTo(sx + 6, sy - 28); ctx.lineTo(sx + 6, sy + 28); ctx.lineTo(sx - 12, sy + 12); ctx.lineTo(sx - 26, sy + 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 4.5; ctx.beginPath();
+  if (save.mute) { ctx.strokeStyle = "#e8483f"; ctx.moveTo(sx + 14, sy - 12); ctx.lineTo(sx + 32, sy + 12); ctx.moveTo(sx + 32, sy - 12); ctx.lineTo(sx + 14, sy + 12); }
+  else { ctx.arc(sx + 6, sy, 14, -0.8, 0.8); ctx.moveTo(sx + 6 + 24 * Math.cos(-0.8), sy + 24 * Math.sin(-0.8)); ctx.arc(sx + 6, sy, 24, -0.8, 0.8); }
+  ctx.stroke();
+  }
+  text("Suara", rx + 128, ry + 42, 34, INK, "left");
+  text(save.mute ? "Semua suara mati" : "Musik & suara menyala", rx + 128, ry + 84, 21, "#7d6a52", "left");
+  const b = { x: rx + rw - 196, y: ry + 22, w: 184, h: 80 }; p.sound = b;
+  drawBtnArt(save.mute ? "red" : "green", b.x, b.y, b.w, b.h);
+  text(save.mute ? "MATI" : "NYALA", b.x + b.w / 2, b.y + b.h / 2 - 2, 32, "#fff", "center", INK, 6);
+  // reset progress row (two taps: RESET, then YAKIN? within 3 s)
+  const qy = ry + rh + 20, ask = p.ask > 0;
+  ctx.fillStyle = "#f3e6bd"; rr(rx, qy, rw, rh, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+  ctx.fillStyle = "#fff7d6"; rr(rx + 12, qy + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+  const cx = rx + 62, cy = qy + 62; // circular arrow icon
+  ctx.lineWidth = 9; ctx.strokeStyle = "#e8483f"; ctx.beginPath(); ctx.arc(cx, cy, 26, -0.5, Math.PI * 1.5); ctx.stroke();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.moveTo(cx + 8, cy - 40); ctx.lineTo(cx + 30, cy - 24); ctx.lineTo(cx + 6, cy - 12); ctx.closePath(); ctx.fill();
+  text("Ulang Dari Awal", rx + 128, qy + 42, 30, INK, "left");
+  text(ask ? "Ketuk lagi untuk hapus!" : "Hapus semua progres", rx + 128, qy + 84, 21, ask ? "#e8483f" : "#7d6a52", "left");
+  const rb = { x: rx + rw - 196, y: qy + 22, w: 184, h: 80 }; p.reset = rb;
+  const sh = ask ? Math.sin(p.t * 40) * 3 * Math.min(1, p.ask) : 0;
+  drawBtnArt("red", rb.x + sh, rb.y, rb.w, rb.h);
+  text(ask ? "YAKIN?" : "RESET", rb.x + rb.w / 2 + sh, rb.y + rb.h / 2 - 2, 32, "#fff", "center", INK, 6);
+  ctx.restore();
+}
+
+function drawIcon(k, x, y) {
+  if (k === "offline") { const im = IMG.money; if (ok(im)) { const f = Math.min(92 / im.naturalWidth, 84 / im.naturalHeight); ctx.drawImage(im, x - im.naturalWidth * f / 2, y - im.naturalHeight * f / 2, im.naturalWidth * f, im.naturalHeight * f); } return; }
+  if (k === "double" && !ok(IMG.icon_double)) { // fallback "x2" price tag until the art loads
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.12);
+    ctx.fillStyle = "#3ab36c"; rr(-40, -30, 80, 60, 14); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = "#fff7d6"; ctx.beginPath(); ctx.arc(-28, -18, 5, 0, 7); ctx.fill(); ctx.stroke();
+    text("x2", 4, 2, 40, "#ffe14d", "center", INK, 7);
+    ctx.restore(); return;
+  }
+  const art = IMG["icon_" + k];
+  if (ok(art)) { const f = Math.min(92 / art.naturalWidth, 92 / art.naturalHeight); ctx.drawImage(art, x - art.naturalWidth * f / 2, y - art.naturalHeight * f / 2, art.naturalWidth * f, art.naturalHeight * f); return; }
+  ctx.lineWidth = 3.5; ctx.strokeStyle = INK;
+  if (k === "stand") {
+    const im = IMG.icon_toko;
+    if (ok(im)) { const h = 62, w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, x - w / 2, y - h / 2, w, h); }
+  } else if (k === "recipe") drawLemon(x, y, 22);
+  else if (k === "speed") {
+    ctx.fillStyle = "#ffd523"; ctx.beginPath(); ctx.moveTo(x + 6, y - 28); ctx.lineTo(x - 16, y + 4); ctx.lineTo(x - 1, y + 4); ctx.lineTo(x - 8, y + 28); ctx.lineTo(x + 16, y - 6); ctx.lineTo(x + 1, y - 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else {
+    ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.moveTo(x - 20, y - 8); ctx.lineTo(x + 14, y - 24); ctx.lineTo(x + 14, y + 20); ctx.lineTo(x - 20, y + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff7d6"; rr(x - 26, y - 10, 10, 18, 3); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 20, y - 10); ctx.lineTo(x + 27, y - 14); ctx.moveTo(x + 21, y); ctx.lineTo(x + 29, y); ctx.moveTo(x + 20, y + 10); ctx.lineTo(x + 27, y + 14); ctx.stroke();
+  }
+}
+
+const UP_KEYS = ["stand", "recipe", "speed", "promo", "double", "offline"];
+const anyBuyable = () => UP_KEYS.some(k => k !== "offline" && !isMax(k) && canPay(k, upCost(k))); // no badge for Untung Offline (diamonds may be saved for Surabaya)
+function drawBar() {
+  ctx.fillStyle = "#3b2412"; ctx.fillRect(0, L.barY, W, L.barH);
+  ctx.fillStyle = "#8fd14f"; ctx.fillRect(0, L.barY, W, 6);
+  for (const b of BTN) {
+    b.press = Math.max(0, b.press - 0.08);
+    const up = b.k === "upgrade" || b.k === "world" || b.k === "gamepass" || b.k === "transfer", dy = b.press * 4;
+    ctx.fillStyle = "#1e120a"; rr(b.x, b.y + 6, b.w, b.h, 18); ctx.fill();
+    ctx.fillStyle = up ? "#ffd523" : "#6b4a2c"; rr(b.x, b.y + dy, b.w, b.h, 18); ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    if (up) {
+      ctx.fillStyle = "rgba(255,255,255,.3)"; rr(b.x + 6, b.y + dy + 6, b.w - 12, 14, 7); ctx.fill();
+      const im = b.k === "world" ? IMG.icon_world : b.k === "gamepass" ? IMG.icon_gamepass : b.k === "transfer" ? IMG.icon_bank : IMG.icon_toko;
+      if (b.k === "transfer" && !ok(im)) drawTransferIcon(b.x + b.w / 2, b.y + dy + 48, 0.62);
+      else if (ok(im)) { const h = 70, w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, b.x + b.w / 2 - w / 2, b.y + dy + 12, w, h); }
+      text(b.k === "world" ? "Dunia" : b.k === "gamepass" ? "Gamepass" : b.k === "transfer" ? "Transfer" : "Upgrade", b.x + b.w / 2, b.y + dy + 102, 24, "#fff", "center", INK, 6);
+      if ((b.k === "upgrade" && anyBuyable()) || (b.k === "world" && wlDot())) { // "!" badge: Upgrade when something can be bought; Dunia for permanent upgrades (02C)
+        const bx = b.x + b.w - 10, by = b.y + dy + 8, sc = 1 + 0.12 * Math.sin(time * 6);
+        ctx.save(); ctx.translate(bx, by); ctx.scale(sc, sc);
+        ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.lineWidth = 3.5; ctx.stroke();
+        text("!", 0, 1, 24, "#fff"); ctx.restore();
+      }
+    } else {
+      text("?", b.x + b.w / 2, b.y + dy + 56, 48, "#a8845e");
+      text("Segera", b.x + b.w / 2, b.y + dy + 102, 22, "#c9a77e");
+    }
+  }
+}
+
+function drawStandAndSeller() {
+  const r = standRect(), st = STANDS[save.stand], im = standImg(save.stand);
+  const pop = 1 + Math.sin(standPop * Math.PI) * 0.08 * standPop;
+  const sh = shake > 0 ? Math.sin(time * 70) * shake * 3 : 0;
+  ctx.save();
+  ctx.translate(L.cx + sh, L.ground); ctx.scale(pop, 2 - pop); ctx.translate(-L.cx, -L.ground);
+  ctx.fillStyle = "rgba(60,40,20,.28)"; ctx.beginPath(); ctx.ellipse(L.cx, L.ground - 4, r.w * 0.46, 16, 0, 0, 7); ctx.fill();
+  if (ok(im)) ctx.drawImage(im, r.x, r.y, r.w, r.h);
+  // seller stands in the opening, clipped at the counter top
+  const sim = sellerMake > 0 ? IMG.seller_make : IMG.seller_idle;
+  if (ok(sim)) {
+    const aw = r.y + r.h * st.aw, ct = r.y + r.h * st.ct;
+    const sh2 = PERSON, top = ct - sh2 * (st.show || 0.45), sw2 = sh2 * sim.naturalWidth / sim.naturalHeight;
+    const sx = r.x + r.w * st.sx, breathe = sellerMake > 0 ? Math.sin(time * 18) * 1.5 : Math.sin(time * 2.2) * 1.2;
+    ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, ct - r.y + 2); ctx.clip();
+    ctx.drawImage(sim, sx - sw2 / 2, top + breathe, sw2, sh2);
+    ctx.restore();
+    // brew progress: cup filling above the seller
+    if (brew) {
+      const p = Math.min(1, brew.t / brewTime()), cx = sx + sw2 * 0.55, cy = top - 6;
+      ctx.lineWidth = 4; ctx.strokeStyle = INK;
+      ctx.fillStyle = "#fffdf0"; ctx.beginPath(); ctx.moveTo(cx - 22, cy - 26); ctx.lineTo(cx + 22, cy - 26); ctx.lineTo(cx + 16, cy + 26); ctx.lineTo(cx - 16, cy + 26); ctx.closePath(); ctx.fill();
+      ctx.save(); ctx.clip(); ctx.fillStyle = "#ffd523"; ctx.fillRect(cx - 30, cy + 26 - 52 * p, 60, 52 * p); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(cx - 22, cy - 26); ctx.lineTo(cx + 22, cy - 26); ctx.lineTo(cx + 16, cy + 26); ctx.lineTo(cx - 16, cy + 26); ctx.closePath(); ctx.stroke();
+    }
+    L.sellerX = sx; L.sellerTop = top;
+  }
+  ctx.restore();
+}
+
+function drawHint() {
+  if (save.hint || !brew) return;
+  const x = L.sellerX || L.cx, y = (L.sellerTop || L.ground - 300) + 40 + Math.sin(time * 8) * 8;
+  text("KETUK!", x - 110, y - 40, 34, "#fff", "center", INK, 8);
+  ctx.save(); ctx.translate(x - 110, y + 10); ctx.rotate(-0.3);
+  ctx.fillStyle = "#fff7d6"; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+  rr(-12, -30, 24, 46, 12); ctx.fill(); ctx.stroke(); rr(-24, 6, 48, 40, 14); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0);
+  ctx.fillStyle = "#2f8fd8"; ctx.fillRect(0, 0, W, H);
+  if (ok(IMG[CC.bg])) ctx.drawImage(IMG[CC.bg], L.bgX, L.bgY, L.bgW, L.bgH);
+
+  if (!started) return drawTitle();
+  if (mine) {
+    drawMine(); drawDiaFly();
+    if (mine && mine.pop) drawMinePop();
+    drawToast();
+    if (welcome) drawWelcome();
+    return;
+  }
+
+  drawStandAndSeller();
+  const people = customers.slice().sort((a, b) => a.y - b.y);
+  for (const c of people) drawBuyer(c);
+  for (const b of bubbles) drawBubble(b);
+  drawHint();
+  for (const s of stars) {
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.r); ctx.globalAlpha = Math.max(0, 1 - s.t / s.life);
+    ctx.fillStyle = s.col;
+    if (s.drop) { ctx.beginPath(); ctx.arc(0, 0, s.sz / 2, 0, 7); ctx.fill(); }
+    else { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, rr2 = i % 2 ? s.sz * 0.45 : s.sz; ctx.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  for (const f of floats) {
+    ctx.globalAlpha = Math.max(0, 1 - f.t / 1.3);
+    text(f.text, f.x, f.y - f.t * 70, 30, "#ffe14d", "center", INK, 7);
+    ctx.globalAlpha = 1;
+  }
+  for (const k of coins) drawCoin(k.x, k.y, 14);
+  drawHud();
+  drawFever();
+  drawAdIcon();
+  drawMisIcon();
+  drawBoosts();
+  drawDiaFly();
+  drawFeverLogo();
+  drawBar();
+  if (shop) drawShop();
+  if (setPanel) drawSettings();
+  if (world) drawWorld();
+  if (wlPanel) drawWl();
+  if (gpPanel) drawGamepass();
+  if (tfPanel) drawTransfer();
+  if (misPanel) drawMisi();
+  if (adPanel) drawAdPanel();
+  if (rkPanel) drawRank();
+  if (tipPanel) drawTip();
+  drawToast();
+  if (welcome) drawWelcome();
+}
+function drawToast() {
+  if (!toast) return;
+  const a = Math.min(1, toast.t / 0.15, (1.8 - toast.t) / 0.3), y = mine ? H / 2 : L.ground - 440;
+  ctx.globalAlpha = Math.max(0, a); text(toast.text, W / 2, y, 46, "#fff", "center", INK, 10); ctx.globalAlpha = 1;
+}
+
+// ---------- Upgrade panel (stand, recipe, speed, promo) ----------
+let shop = null;
+const UP_INFO = {
+  stand: { name: "Toko", desc: () => isMax("stand") ? "Toko terbaik!" : "Jadi " + STANDS[save.stand + 1].name + " (harga x1,5)" },
+  recipe: { name: "Resep", desc: () => "Harga per gelas +20%" + gainTxt("recipe") },
+  speed: { name: "Kecepatan", desc: () => brewTime() <= spawnTime() && !isMax("speed") ? "10% lebih cepat (naikkan Promosi dulu!)" : "Bikin lemonade 10% lebih cepat" + gainTxt("speed") },
+  promo: { name: "Promosi", desc: () => spawnTime() < brewTime() && !isMax("promo") ? "10% lebih sering (naikkan Kecepatan dulu!)" : "Pembeli datang 10% lebih sering" + gainTxt("promo") },
+  double: { name: "x2 Harga Jual", desc: () => "Harga per gelas x2" + gainTxt("double") },
+  offline: { name: "Untung Offline", desc: () => "Uang saat offline " + Math.round(offlineRate() * 100) + "%" + (isMax("offline") ? "" : ", naik ke " + Math.round(offlineRate() * 100 + 5) + "% (semua kota)") },
+};
+// extra money per minute the next level gives (shown in the Upgrade panel so players see what helps)
+function gainTxt(k) { if (isMax(k)) return ""; const b = perMin(); save[k]++; const a = perMin(); save[k]--; return a > b ? " (+" + rp(a - b) + "/mnt)" : ""; }
+function openShop() { sfx.pop(); shop = { t: 0, rows: [], shake: {} }; }
+function shopTap(x, y) {
+  const s = shop;
+  if (hit(s.close, x, y) || !hit(s.box, x, y)) { sfx.pop(); shop = null; return; }
+  for (const r of s.rows) if (hit(r.btn, x, y)) {
+    if (isMax(r.k)) return;
+    if (buy(r.k)) { r.flash = 1; if (r.k === "stand") shop = null; }
+    else s.shake[r.k] = 0.4;
+    return;
+  }
+}
+function drawShop() {
+  const s = shop; s.t += 1 / 60;
+  for (const k in s.shake) s.shake[k] = Math.max(0, s.shake[k] - 1 / 60);
+  const a = Math.min(1, s.t / 0.18), pop = 0.85 + 0.15 * (1 - Math.pow(1 - a, 3));
+  ctx.fillStyle = "rgba(20,15,10," + 0.6 * a + ")"; ctx.fillRect(0, 0, W, H);
+  const rowH = 124, w = 650, h = 132 + UP_KEYS.length * (rowH + 12) + 12, x = W / 2 - w / 2;
+  const y = Math.max(SAFE_T + 70, Math.min(H / 2 - h / 2 - 30, L.barY - h - 20));
+  s.box = { x, y, w, h };
+  ctx.save(); ctx.translate(W / 2, y + h / 2); ctx.scale(pop, pop); ctx.translate(-W / 2, -(y + h / 2));
+  ctx.fillStyle = "#1e120a"; rr(x, y + 8, w, h, 32); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 32); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  // header
+  ctx.fillStyle = "#ffd523"; rr(x + 14, y + 14, w - 28, 96, 22); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+  const ic = IMG.icon_toko;
+  if (ok(ic)) { const ih = 118, iw = ih * ic.naturalWidth / ic.naturalHeight; ctx.drawImage(ic, x + 28, y + 2, iw, ih); }
+  text("Upgrade", x + 186, y + 62, 50, "#fff", "left", INK, 9);
+  if (wlShow()) { // "Diamond menganggur" pill (02C, D5/D6): information only
+    ctx.font = "50px " + FONT; const px = x + 186 + ctx.measureText("Upgrade").width + 22, pr = x + w - 40, pw = pr - px, py = y + 30, ph = 66, di = IMG.diamond;
+    ctx.fillStyle = "#1e120a"; rr(px, py + 5, pw, ph, 26); ctx.fill();
+    ctx.fillStyle = "#fff7d6"; rr(px, py, pw, ph, 26); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    let tx = px + 14; if (ok(di)) { const dh = 34, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, px + 10, py + ph / 2 - dh / 2, dw, dh); tx = px + 16 + dw; }
+    fitText("Diamond menganggur", tx, py + 20, 17, pr - 12 - tx, "#7d6a52", "left");
+    fitText(fmt(diaIdle()), tx, py + 46, 26, pr - 12 - tx, "#2f8fd8", "left", INK, 0);
+  }
+  // close
+  const c = { x: x + w - 58, y: y - 18, w: 64, h: 64 }; s.close = c;
+  ctx.fillStyle = "#1e120a"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 36, 30, 0, 7); ctx.fill();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 32, 30, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.beginPath();
+  ctx.moveTo(c.x + 21, c.y + 21); ctx.lineTo(c.x + 43, c.y + 43); ctx.moveTo(c.x + 43, c.y + 21); ctx.lineTo(c.x + 21, c.y + 43); ctx.stroke(); ctx.lineCap = "butt";
+  // rows
+  s.rows = s.rows.length ? s.rows : UP_KEYS.map(k => ({ k, flash: 0 }));
+  s.rows.forEach((r, i) => {
+    const ry = y + 126 + i * (rowH + 12), rx = x + 20, rw = w - 40;
+    r.flash = Math.max(0, r.flash - 1 / 30);
+    const max = isMax(r.k), cost = upCost(r.k), can = !max && canPay(r.k, cost);
+    ctx.fillStyle = r.flash > 0 ? "#fff3a0" : "#f3e6bd"; rr(rx, ry, rw, rowH, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+    // icon tile
+    ctx.fillStyle = "#fff7d6"; rr(rx + 12, ry + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+    if (r.k === "stand") {
+      const im = standImg(Math.min(STANDS.length - 1, save.stand + (max ? 0 : 1)));
+      if (ok(im)) { const f = Math.min(84 / im.naturalWidth, 84 / im.naturalHeight); ctx.drawImage(im, rx + 62 - im.naturalWidth * f / 2, ry + 62 - im.naturalHeight * f / 2, im.naturalWidth * f, im.naturalHeight * f); }
+    } else drawIcon(r.k, rx + 62, ry + 62);
+    // name, level, effect
+    const lv = r.k === "stand" ? save.stand + 1 : save[r.k];
+    text(UP_INFO[r.k].name, rx + 128, ry + 36, 32, INK, "left");
+    ctx.font = "32px " + FONT; const nw = ctx.measureText(UP_INFO[r.k].name).width;
+    ctx.fillStyle = "#3ab36c"; rr(rx + 138 + nw, ry + 20, 70, 32, 16); ctx.fill();
+    text("Lv " + lv, rx + 173 + nw, ry + 37, 20, "#fff");
+    fitText(UP_INFO[r.k].desc(), rx + 128, ry + 84, 21, rw - 128 - 212, "#7d6a52", "left");
+    // buy button
+    const sh = s.shake[r.k] > 0 ? Math.sin(s.shake[r.k] * 60) * 6 : 0;
+    const bob = can ? Math.sin(time * 5 + i) * 1.5 : 0;
+    const b = { x: rx + rw - 196 + sh, y: ry + 22 + bob, w: 184, h: 80 }; r.btn = b;
+    drawBtnArt(max ? "brown" : can ? "green" : "red", b.x, b.y, b.w, b.h);
+    if (max) text("MAX!", b.x + b.w / 2, b.y + b.h / 2 - 2, 32, "#ffe9c2", "center", INK, 6);
+    else if (upDia(r.k) && ok(IMG.diamond)) { // diamond price: icon + number
+      const di = IMG.diamond, dh = 34, dw = dh * di.naturalWidth / di.naturalHeight; ctx.font = "30px " + FONT;
+      const tw = Math.min(ctx.measureText(fmt(cost)).width, b.w - 60 - dw), x0 = b.x + b.w / 2 - (dw + 6 + tw) / 2;
+      ctx.drawImage(di, x0, b.y + b.h / 2 - dh / 2 - 3, dw, dh);
+      fitText(fmt(cost), x0 + dw + 6, b.y + b.h / 2 - 2, 30, b.w - 60 - dw, "#fff", "left", INK, 6);
+    } else fitText((upDia(r.k) ? fmt(cost) + " Diamond" : rp(cost)), b.x + b.w / 2, b.y + b.h / 2 - 2, 30, b.w - 40, "#fff", "center", INK, 6);
+  });
+  ctx.restore();
+}
+
+function drawTitle() {
+  ctx.fillStyle = "rgba(20,50,90,.35)"; ctx.fillRect(0, 0, W, H);
+  const y = H * 0.36, b = Math.sin(time * 2.5) * 6;
+  if (ok(IMG.logo)) {
+    const lw = Math.min(620, W - 60), lh = lw * IMG.logo.naturalHeight / IMG.logo.naturalWidth, sc = 1 + Math.sin(time * 2.5) * 0.015;
+    ctx.save(); ctx.translate(W / 2, y + 20 + b); ctx.scale(sc, sc); ctx.drawImage(IMG.logo, -lw / 2, -lh / 2, lw, lh); ctx.restore();
+  } // no old code-drawn title: only the logo picture
+  if (loaded < total) {
+    const w = 360, p = loaded / total;
+    ctx.fillStyle = "#fff7d6"; rr(W / 2 - w / 2, H * 0.68, w, 34, 17); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = "#3ab36c"; rr(W / 2 - w / 2 + 5, H * 0.68 + 5, (w - 10) * p, 24, 12); ctx.fill();
+  } else {
+    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 4);
+    text("Ketuk untuk mulai", W / 2, H * 0.7, 44, "#fff", "center", INK, 10);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawWelcome() {
+  ctx.fillStyle = "rgba(20,15,10,.6)"; ctx.fillRect(0, 0, W, H);
+  const w = 560, h = 380, x = W / 2 - w / 2, y = H / 2 - 220;
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 30); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  text("Selamat datang!", W / 2, y + 60, 48, "#ffd523", "center", INK, 10);
+  text("Tokomu jualan " + awayText(welcome.mins), W / 2, y + 130, 30, INK);
+  text("waktu kamu pergi.", W / 2, y + 168, 30, INK);
+  if (ok(IMG.money)) ctx.drawImage(IMG.money, W / 2 - 230, y + 196, 112, 88); else drawCoin(W / 2 - 170, y + 240, 26);
+  text(rp(welcome.amount), W / 2 + 40, y + 240, 54, "#3ab36c", "center", INK, 9);
+  const b = welcome.btn;
+  drawBtnArt("green", b.x, b.y, b.w, b.h);
+  text("Ambil", W / 2, b.y + b.h / 2 - 3, 44, "#fff", "center", INK, 8);
+}
+
+// ---------- Tambang: diamond mine (placeholder art drawn in code until the user's art arrives) ----------
+// Robots dig in each Lantai, the Lift carries it up, the Gudang stores diamonds (also while away) up to its cap.
+// Production = min(total of the Lantai, Lift). Upgrades are paid from the World Bank (save.bank), prices /10,000 to match the 0.01% deposit tax.
+const MINE = {
+  unlock: 1e6, // Rp 1Jt from the World Bank, on the Dunia map (needs Yogyakarta open; Surabaya needs Tambang open)
+  max: 50, grow: 1.15, // levels 1-50; values grow by the same factor every level from the Lv 1 value to the Lv 50 value; costs x1.15 per level (balance v2: was x1.1, maxed in days)
+  shafts: [ { rate: 0.2, top: 1.5, open: 0, up: 1e5 }, { rate: 0.5, top: 3, open: 2e6, up: 4e5 }, { rate: 1.2, top: 6, open: 1.5e7, up: 1.5e6 } ], // deeper = richer (balance v2: was 0.2/0.1/0.1 to 10 each, flooded diamonds)
+  lift: { rate: 0.25, top: 10.5, up: 1.5e5 }, // Lv 50 carries all 3 maxed Lantai (1.5+3+6)
+  wh: { cap: 60, top: 8000, up: 1e5 }, // Lv 50 holds ~12 h of full production (10.5/min)
+};
+if (!save.mine) save.mine = { sh: [1, 0, 0], lift: 1, wh: 1, stock: 0, at: Date.now() };
+achRepair(achBad); // 02D-4: every progress source is loaded by now
+const mineOpen = () => save.unlocked.includes("tambang");
+const mineCurve = (a, b, lv) => a * Math.pow(b / a, (Math.min(lv, MINE.max) - 1) / (MINE.max - 1));
+const shV = (i, lv) => lv ? mineCurve(MINE.shafts[i].rate, MINE.shafts[i].top, lv) : 0;
+const liftV = lv => mineCurve(MINE.lift.rate, MINE.lift.top, lv);
+const whV = lv => Math.round(mineCurve(MINE.wh.cap, MINE.wh.top, lv));
+const liftAnimK = () => Math.min(3, liftV(save.mine.lift) / MINE.lift.rate); // animation speed only (the real rate can be x120)
+const digRate = () => save.mine.sh.reduce((s, lv, i) => s + shV(i, lv), 0);
+const mineRate = () => Math.min(digRate(), liftV(save.mine.lift)); // diamonds per minute
+const mineCap = () => whV(save.mine.wh);
+const dec = (v, n = 2) => v.toFixed(n).replace(".", ",");
+// wall-clock accrual: the same formula covers play time and time away (capped by the Gudang)
+function mineTick() {
+  const m = save.mine, now = Date.now();
+  if (!mineOpen()) { m.at = now; return; }
+  const mins = Math.max(0, (now - (m.at || now)) / 60000); m.at = now;
+  if (m.stock < mineCap()) m.stock = Math.min(mineCap(), m.stock + mineRate() * mins);
+}
+function mineCost(k) { // cost of the next level (or of opening a Lantai); null at max
+  const m = save.mine;
+  if (k[0] === "s") { const i = +k[2], lv = m.sh[i]; if (!lv) return MINE.shafts[i].open; return lv >= MINE.max ? null : Math.round(MINE.shafts[i].up * Math.pow(MINE.grow, lv - 1)); }
+  return m[k] >= MINE.max ? null : Math.round(MINE[k].up * Math.pow(MINE.grow, m[k] - 1));
+}
+function mineBuy(k) {
+  const c = mineCost(k);
+  if (c == null) { sfx.no(); return false; }
+  if (save.bank < c) { sfx.no(); if (mine && mine.pop) mine.pop.shake = 1; return false; }
+  mineTick(); save.bank -= c;
+  if (k[0] === "s") { const i = +k[2]; save.mine.sh[i]++; if (save.mine.sh[i] === 1) { sfx.big(); toast = { t: 0, text: "Lantai " + (i + 1) + " terbuka!" }; } else sfx.buy(); }
+  else { save.mine[k]++; sfx.buy(); }
+  lifeAdd("ups"); writeSave(); return true;
+}
+function mineCollect() {
+  mineTick();
+  const n = Math.floor(save.mine.stock);
+  if (n < 1) { sfx.no(); toast = { t: 0, text: "Gudang masih kosong" }; return; }
+  save.mine.stock -= n; lifeAdd("mineDia", n);
+  const k = Math.min(n, 10), g = mine.gudang;
+  for (let i = 0; i < k; i++) diaFly.push({ x: g.x + Math.random() * g.w, y: g.y + Math.random() * g.h, t: -i * 0.07, v: Math.floor(n / k) + (i < n % k ? 1 : 0) });
+  sfx.mineCollect(); toast = { t: 0, text: "+" + fmt(n) + " Diamond!" };
+}
+
+let mine = null;
+function openMine() { mineTick(); mine = { t: 0, scroll: 0, drag: null, v: 0, btns: [], pop: null, snd: {} }; } // snd: last animation state per Lantai / lift, for sounds
+const MINE_SURF = 330, MINE_ROW = 236, MINE_SKY = 190; // MINE_SKY: extra sky above the surface so the Martapura mountains show
+const mineTop = () => SAFE_T + 120;
+const mineMaxScroll = () => ok(IMG.mine_layout) ? Math.max(0, LAY_H() - (H - mineTop())) : Math.max(0, MINE_SKY + MINE_SURF + MINE.shafts.length * MINE_ROW + 40 - (H - mineTop()));
+
+function mineDown(x, y) {
+  const p = mine.pop;
+  if (p) {
+    if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); mine.pop = null; return; }
+    if (p.btn && hit(p.btn, x, y)) mineBuy(p.k);
+    return;
+  }
+  mine.drag = { y, s0: mine.scroll, moved: 0, lastY: y, t: performance.now() };
+}
+cv.addEventListener("pointermove", e => {
+  if (!mine || !mine.drag) return;
+  const y = e.clientY / SC, d = mine.drag;
+  d.moved = Math.max(d.moved, Math.abs(y - d.y));
+  const now = performance.now(); mine.v = (y - d.lastY) / Math.max(1, now - d.t) * 1000; d.lastY = y; d.t = now;
+  mine.scroll = Math.max(0, Math.min(mineMaxScroll(), d.s0 - (y - d.y)));
+});
+cv.addEventListener("pointerup", e => {
+  if (!mine || !mine.drag) return;
+  const d = mine.drag; mine.drag = null;
+  if (d.moved > 12) return;
+  mine.v = 0;
+  const x = e.clientX / SC, y = e.clientY / SC;
+  for (const b of mine.btns) if (hit(b.r, x, y)) { b.act(); return; }
+});
+cv.addEventListener("wheel", e => { if (!mine || mine.pop) return; mine.scroll = Math.max(0, Math.min(mineMaxScroll(), mine.scroll + e.deltaY)); }, { passive: true });
+
+// placeholder map icon: crossed pickaxe + diamond
+function drawMineIcon(x, y, r) {
+  ctx.save(); ctx.translate(x, y); ctx.lineCap = "round";
+  for (const s of [-1, 1]) {
+    ctx.save(); ctx.rotate(s * 0.7);
+    ctx.strokeStyle = INK; ctx.lineWidth = r * 0.2; ctx.beginPath(); ctx.moveTo(0, r * 0.75); ctx.lineTo(0, -r * 0.55); ctx.stroke();
+    ctx.strokeStyle = "#a0622d"; ctx.lineWidth = r * 0.12; ctx.stroke();
+    ctx.fillStyle = "#b9c3cc"; ctx.strokeStyle = INK; ctx.lineWidth = r * 0.06;
+    ctx.beginPath(); ctx.moveTo(-r * 0.5, -r * 0.42); ctx.quadraticCurveTo(0, -r * 0.82, r * 0.5, -r * 0.42); ctx.quadraticCurveTo(0, -r * 0.6, -r * 0.5, -r * 0.42); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  const di = IMG.diamond;
+  if (ok(di)) { const dh = r * 0.95, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, -dw / 2, -dh * 0.35, dw, dh); }
+  ctx.restore();
+}
+function drawRockAt(im, cx, bottom, h) { const w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, cx - w / 2, bottom - h, w, h); }
+function mineBtn(r, act) { mine.btns.push({ r, act }); }
+function lvButton(x, y, w, h, lv, k) { // level badge that opens the upgrade popup; green when the next level is affordable
+  const c = mineCost(k), can = c != null && save.bank >= c;
+  drawBtnArt(c == null ? "brown" : can ? "green" : "brown", x, y, w, h);
+  fitText(c == null ? "Lv " + lv + " MAX" : "Lv " + lv + "  ▲", x + w / 2, y + h / 2 - 2, 28, w - 30, "#fff", "center", INK, 6);
+  mineBtn({ x, y, w, h }, () => { sfx.pop(); mine.pop = { k, t: 0, shake: 0 }; });
+}
+// the user's lift art: a fixed frame (winch, pillars, lanterns, base) and a cage that rides a rope down the shaft.
+// Each trip stops at every open Lantai to load diamonds, then rides back up and unloads at the top. Faster with a better Lift.
+const LIFT_W = 230, LIFT_SRC = 1118, LIFT_CAGE_SRC = 486, LIFT_ROPE = [566, 234], LIFT_CAGE_TOP = 455, LIFT_ARROWS = [[886, 659], [886, 706]], LIFT_COIL = [502, 62, 682, 178];
+function liftPlan(m, o, k) { // stops (cage top y, relative to o) and timings for one round trip
+  const s = LIFT_W / LIFT_SRC, ch = LCG_H(), top = 282 - 971 * s + LIFT_CAGE_TOP * s, stops = [top];
+  m.sh.forEach((lv, i) => { if (lv) stops.push(MINE_SURF + i * MINE_ROW + 196 - ch); });
+  const v = 300 * k, seg = []; let T = 0;
+  const path = stops.concat([top]);
+  for (let i = 0; i < path.length - 1; i++) {
+    const wait = i === 0 ? 1.1 / Math.sqrt(k) : 0.8 / Math.sqrt(k);
+    seg.push({ a: path[i], b: path[i], t0: T, t1: T + wait, stop: i }); T += wait;
+    const d = Math.abs(path[i + 1] - path[i]), mv = Math.max(0.5, d / v);
+    seg.push({ a: path[i], b: path[i + 1], t0: T, t1: T + mv, stop: -1, leg: i }); T += mv;
+  }
+  return { seg, T, n: stops.length - 1 };
+}
+function LCG_H() { const c = IMG.mine_cage; return LIFT_W / LIFT_SRC * LIFT_CAGE_SRC * c.naturalHeight / c.naturalWidth; }
+function drawLift(m, o, LC, deepest, t, LF, LCG) {
+  const s = LIFT_W / LIFT_SRC, fh = LIFT_W * LF.naturalHeight / LF.naturalWidth, fx = LC - LIFT_ROPE[0] * s, fyTop = o + 282 - fh;
+  const k = liftAnimK(), plan = liftPlan(m, o, k), tt = t % plan.T;
+  let cyRel = plan.seg[0].a, dir = 0, loaded = 0;
+  for (const g of plan.seg) if (tt >= g.t0 && tt < g.t1) {
+    const f = (tt - g.t0) / (g.t1 - g.t0), e = 0.5 - 0.5 * Math.cos(f * Math.PI);
+    cyRel = g.a + (g.b - g.a) * e;
+    if (g.stop >= 0) loaded = g.stop === 0 ? 0 : g.stop; // unloads at the top, picks up one load per Lantai
+    else { dir = Math.sign(g.b - g.a); loaded = g.leg; }
+    break;
+  }
+  const cw = LIFT_CAGE_SRC * s, ch = LCG_H(), cTop = o + cyRel, ropeY = fyTop + LIFT_ROPE[1] * s;
+  // warm shaft glow inside the frame
+  const gx0 = LC - 52, gl = ctx.createLinearGradient(0, ropeY, 0, o + 270);
+  gl.addColorStop(0, "rgba(255,170,60,.10)"); gl.addColorStop(1, "rgba(255,150,40,.32)");
+  ctx.fillStyle = gl; ctx.fillRect(gx0, ropeY, 104, o + 270 - ropeY);
+  // rope
+  ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(LC, ropeY); ctx.lineTo(LC, cTop + 12); ctx.stroke();
+  ctx.strokeStyle = "#7d7a8c"; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.save(); ctx.setLineDash([4, 5]); ctx.lineDashOffset = -cyRel; ctx.strokeStyle = "#c9c6d6"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+  // cage (behind the frame's base stones, so it sinks into the ground)
+  ctx.drawImage(LCG, LC - cw / 2, cTop, cw, ch);
+  if (loaded > 0 && ok(IMG.diamond)) {
+    const di = IMG.diamond, dh = 18, dw = dh * di.naturalWidth / di.naturalHeight;
+    for (let q = 0; q < Math.min(loaded, 3); q++) ctx.drawImage(di, LC - dw / 2 + (q - (Math.min(loaded, 3) - 1) / 2) * 20, cTop + ch - 26 - dh + Math.sin(t * 3 + q) * 1, dw, dh);
+  }
+  ctx.drawImage(LF, fx, fyTop, LIFT_W, fh);
+  // winch drum: rope bands slide while the cage moves
+  const [c0, c1, c2, c3] = LIFT_COIL.map(v => v * s);
+  ctx.save(); ctx.beginPath(); ctx.rect(fx + c0, fyTop + c1, c2 - c0, c3 - c1); ctx.clip();
+  ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = 3;
+  const off = (cyRel * 0.35) % 9;
+  for (let x = fx + c0 - 9 + ((off + 9) % 9); x < fx + c2; x += 9) { ctx.beginPath(); ctx.moveTo(x, fyTop + c1); ctx.lineTo(x + 4, fyTop + c3); ctx.stroke(); }
+  ctx.restore();
+  // up / down lights on the right pillar
+  const lit = dir < 0 ? 0 : dir > 0 ? 1 : -1;
+  if (lit >= 0) {
+    const [ax, ay] = LIFT_ARROWS[lit], pulse = 0.55 + 0.45 * Math.sin(t * 10);
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = pulse;
+    const rg = ctx.createRadialGradient(fx + ax * s, fyTop + ay * s, 0, fx + ax * s, fyTop + ay * s, 13);
+    rg.addColorStop(0, lit ? "rgba(255,80,60,.95)" : "rgba(90,255,90,.95)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rg; ctx.fillRect(fx + ax * s - 14, fyTop + ay * s - 14, 28, 28); ctx.restore();
+  }
+}
+// Tambang scene from the user's full layout picture (src-art/mine_layout.png, 956x1645): sky, lift frame, Gudang, shaft and 3 Lantai
+// are all painted; the cage, rope, robots and the UI are drawn on top at the picture's positions (LAY_* in source px).
+const LAY = { w: 956, h: 1645, ground: 588, pin: [110, 410], shaft: 110, floor0: 899, floorGap: 302, tunL: 180, tunR: 940, tunH: 222, gud: [575, 410, 930, 588] };
+const LAY_H = () => LAY.h * W / LAY.w;
+function liftRun(stops, k, t) { // round trip through the stops (cage top y), waits at each; returns {y, dir, loaded}
+  const v = 300 * k, path = stops.concat([stops[0]]); let T = 0; const seg = [];
+  for (let i = 0; i < path.length - 1; i++) {
+    const wait = (i === 0 ? 1.1 : 0.8) / Math.sqrt(k);
+    seg.push({ a: path[i], b: path[i], t0: T, t1: T + wait, stop: i }); T += wait;
+    const mv = Math.max(0.5, Math.abs(path[i + 1] - path[i]) / v);
+    seg.push({ a: path[i], b: path[i + 1], t0: T, t1: T + mv, leg: i }); T += mv;
+  }
+  const tt = t % T;
+  for (const g of seg) if (tt >= g.t0 && tt < g.t1) {
+    const f = (tt - g.t0) / (g.t1 - g.t0), e = 0.5 - 0.5 * Math.cos(f * Math.PI);
+    return { y: g.a + (g.b - g.a) * e, dir: g.stop >= 0 ? 0 : Math.sign(g.b - g.a), loaded: g.stop >= 0 ? g.stop : g.leg };
+  }
+  return { y: stops[0], dir: 0, loaded: 0 };
+}
+// the user's miner robot: 8 poses packed in miner.webp ([x, y, w, h, head centre x]; feet at the bottom of each frame)
+// 1 idle, 2 pick up, 3 pick strike (with its own rock), 4 basket walk (faces left), 5 cart push, 6 rest + drink, 7 cheer with diamond, 8 map
+const MINER_FR = [[0, 0, 164, 236, 85], [168, 0, 205, 234, 107], [377, 0, 285, 234, 101], [666, 0, 217, 229, 83], [887, 0, 252, 247, 80], [1143, 0, 192, 226, 79], [1339, 0, 186, 242, 88], [1529, 0, 185, 246, 81]];
+function minerPose(n, x, feet, sc, flip, dy = 0) {
+  const f = MINER_FR[n - 1], im = IMG.miner;
+  ctx.save(); ctx.translate(x, feet + dy); if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(im, f[0], f[1], f[2], f[3], -f[4] * sc, -f[3] * sc, f[2] * sc, f[3] * sc);
+  ctx.restore();
+}
+function drawMiner(i, lv, F, t, xDig, xLift) { // one Lantai's robot: digs, cheers, hauls diamonds to the lift and back, rests now and then
+  const sc = 0.53, tt = t * (1 + 0.02 * (lv - 1)) + i * 3.7, D = xDig - xLift, wt = D / 120;
+  const seq = [["dig", 3.2], ["cheer", 1.1], ["dig", 3.2], ["haul", wt], ["drop", 0.6], ["back", wt], ["dig", 3.2], ["rest", 2.2], ["dig", 3.2], ["map", 1.8], ["dig", 3.2], ["haul2", wt], ["drop", 0.6], ["back", wt]];
+  const T = seq.reduce((a, q) => a + q[1], 0); let u = tt % T, k = 0;
+  while (u >= seq[k][1]) { u -= seq[k][1]; k++; }
+  const [st, d] = seq[k], f = u / d;
+  // sounds on state changes (only for a Lantai on screen; the first frame after opening only records the state)
+  if (mine && mine.snd) {
+    const strike = st === "dig" && (u % 0.8) / 0.8 > 0.55, cyc = st === "dig" ? k * 10 + Math.floor(u / 0.8) : -1, pv = mine.snd[i];
+    if (pv && F > mineTop() && F - 120 < H) {
+      if (strike && !(pv.strike && pv.cyc === cyc)) { sfx.mineHit(); if (cyc % 2) sfx.mineBreak(); }
+      if (st !== pv.st) { if (st === "haul" || st === "haul2") sfx.mineCart(); else if (st === "drop") sfx.mineDrop(); }
+    }
+    mine.snd[i] = { st, strike, cyc };
+  }
+  // soft shadow
+  const sx = st === "haul" || st === "haul2" ? xDig - D * f : st === "back" ? xLift + D * f : st === "drop" ? xLift : xDig;
+  ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(sx, F + 2, 40, 9, 0, 0, 7); ctx.fill();
+  if (st === "dig") {
+    const c = (u % 0.8) / 0.8, strike = c > 0.55;
+    minerPose(strike ? 3 : 2, xDig + (strike ? 6 : 0), F, sc, false, strike ? 1 : -Math.sin(c / 0.55 * Math.PI) * 3);
+    if (strike) { // chips fly off the rock
+      const g = (c - 0.55) / 0.45;
+      for (let q = 0; q < 5; q++) {
+        const ang = -0.3 - q * 0.45, r = 10 + g * 34;
+        ctx.globalAlpha = 1 - g; ctx.fillStyle = q % 2 ? "#7fe0ff" : "#ffe14d";
+        ctx.beginPath(); ctx.arc(xDig + 70 + Math.cos(ang) * r, F - 22 + Math.sin(ang) * r + g * g * 14, 3.5 - g * 2, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  } else if (st === "cheer") minerPose(7, xDig, F, sc, false, -Math.abs(Math.sin(f * Math.PI * 2)) * 10);
+  else if (st === "haul") minerPose(4, xDig - D * f, F, sc, false, -Math.abs(Math.sin(f * wt * 9)) * 4);
+  else if (st === "haul2") minerPose(5, xDig - D * f, F, sc, true, -Math.abs(Math.sin(f * wt * 9)) * 2);
+  else if (st === "drop") {
+    minerPose(1, xLift, F, sc, false, -Math.sin(f * Math.PI) * 6);
+    const di = IMG.diamond; if (ok(di)) { const dh = 20, dw = dh * di.naturalWidth / di.naturalHeight; ctx.globalAlpha = 1 - f; ctx.drawImage(di, xLift - 40 - f * 20 - dw / 2, F - 80 - f * 30, dw, dh); ctx.globalAlpha = 1; }
+  } else if (st === "back") minerPose(1, xLift + D * f, F, sc, false, -Math.abs(Math.sin(f * wt * 9)) * 5);
+  else if (st === "rest") minerPose(6, xDig, F, sc, false);
+  else minerPose(8, xDig, F, sc, false, Math.sin(u * 3) * 1.5);
+}
+function drawMineScene(mn, m, top, t) {
+  const L = IMG.mine_layout, K = W / LAY.w, lh = LAY_H(), n = MINE.shafts.length, di = IMG.diamond;
+  const y0 = lh < H - top ? H - lh : top - mn.scroll, X = v => v * K, Y = v => y0 + v * K;
+  if (y0 > top) { ctx.fillStyle = "#11a0fd"; ctx.fillRect(0, top, W, y0 - top + 1); }
+  ctx.drawImage(L, 0, y0, W, lh);
+  // production line (in the sky)
+  const rate = mineRate(), slowLift = digRate() > liftV(m.lift) + 1e-9;
+  ctx.font = "26px " + FONT; const pl = "Produksi: " + dec(rate) + " Diamond / menit", pw = ctx.measureText(pl).width + 40;
+  ctx.fillStyle = "rgba(30,18,10,.55)"; rr(W / 2 - pw / 2, y0 + 70, pw, 42, 21); ctx.fill();
+  text(pl, W / 2, y0 + 92, 26, "#fff", "center", INK, 5);
+  if (slowLift) text("Lift terlalu lambat!", W / 2, y0 + 130, 24, "#ffe14d", "center", INK, 5);
+  // Gudang (painted) + its level and label
+  const [g0, g1, g2, g3] = LAY.gud;
+  mn.gudang = { x: X(g0) + 20, y: Y(g1) + 10, w: X(g2 - g0) - 40, h: X(g3 - g1) - 30 };
+  text("GUDANG", X((g0 + g2) / 2), Y(g1) + 2, 26, "#fff", "center", INK, 6);
+  lvButton(W - 150, Y(g1) - 82, 140, 50, m.wh, "wh");
+  // stock pill + AMBIL between the lift and the Gudang
+  const full = m.stock >= mineCap() - 1e-6, PX = 210, PW = 210, py = Y(LAY.ground) - 156;
+  ctx.fillStyle = "#1e120a"; rr(PX, py + 4, PW, 50, 25); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(PX, py, PW, 50, 25); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  if (ok(di)) { const dh = 40, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, PX + 22 - dw / 2, py + 25 - dh / 2, dw, dh); }
+  fitText(fmt(m.stock) + " / " + fmt(mineCap()), PX + 24 + PW / 2, py + 26, 28, PW - 56, full && Math.sin(t * 8) > 0 ? "#e8483f" : "#2f8fd8", "center");
+  if (full) text("PENUH!", PX + PW / 2, py - 14, 22, "#e8483f", "center", "#fff", 5);
+  const ab = { x: PX + 4, y: py + 64, w: PW - 8, h: 66 };
+  drawBtnArt(m.stock >= 1 ? "green" : "brown", ab.x, ab.y, ab.w, ab.h); text("AMBIL", ab.x + ab.w / 2, ab.y + ab.h / 2 - 3, 34, "#fff", "center", INK, 7);
+  mineBtn(ab, mineCollect);
+  // Lantai: robots, labels, levels; closed ones are darkened with a Buka button
+  for (let i = 0; i < n; i++) {
+    const F = Y(LAY.floor0 + i * LAY.floorGap), T0 = F - X(LAY.tunH), lv = m.sh[i], tx = X(LAY.tunL), tw = X(LAY.tunR - LAY.tunL);
+    if (T0 > H + 20 || F < top - 20) continue;
+    if (lv) {
+      if (ok(IMG.miner)) drawMiner(i, lv, F + 2, t, X(640), X(250));;
+      text("Lantai " + (i + 1), tx + 24, T0 + 44, 30, "#fff", "left", INK, 6);
+      text(dec(shV(i, lv)) + " / menit", tx + 24, T0 + 78, 22, "#ffe14d", "left", INK, 5);
+      lvButton(tx + 20, T0 + 100, 150, 52, lv, "sh" + i);
+    } else {
+      ctx.fillStyle = "rgba(10,6,3,.6)"; rr(tx + 4, T0 - 4, tw - 10, F - T0 + 20, 18); ctx.fill();
+      const prev = !i || m.sh[i - 1];
+      text("Lantai " + (i + 1), tx + tw / 2, T0 + 44, 34, "#fff", "center", INK, 7);
+      if (prev) {
+        const c = mineCost("sh" + i), ok2 = save.bank >= c, b = { x: tx + tw / 2 - 150, y: T0 + 84, w: 300, h: 70 };
+        drawBtnArt(ok2 ? "green" : "red", b.x, b.y, b.w, b.h);
+        fitText("Buka " + rp(c), b.x + b.w / 2, b.y + b.h / 2 - 3, 30, b.w - 40, "#fff", "center", INK, 6);
+        mineBtn(b, () => mineBuy("sh" + i));
+      } else text("Buka Lantai " + i + " dulu", tx + tw / 2, T0 + 112, 26, "#d8cfbd", "center", INK, 5);
+    }
+  }
+  // cage on its steel rope: rides down to every open Lantai and back up (faster with a better Lift)
+  const CG = IMG.mine_cage2, RP = IMG.mine_rope;
+  if (ok(CG)) {
+    const cw = 84, ch = cw * CG.naturalHeight / CG.naturalWidth, cx = X(LAY.shaft), pinY = Y(LAY.pin[1]);
+    const stops = [X(LAY.ground) - ch]; m.sh.forEach((lv, i) => { if (lv) stops.push(X(LAY.floor0 + i * LAY.floorGap) - ch); });
+    const run = liftRun(stops, liftAnimK(), t), cTop = y0 + run.y;
+    if (mn.snd) { // winch when the cage leaves the top, clunk at every stop
+      const pv = mn.snd.lift;
+      if (pv != null) { if (pv === 0 && run.dir !== 0 && run.loaded === 0) sfx.mineLift(); else if (pv !== 0 && run.dir === 0) sfx.mineStop(); }
+      mn.snd.lift = run.dir;
+    }
+    // rope: the user's twisted steel strip repeated from the cage up to the frame pin, so it moves with the cage
+    const s = cw / 513, rw = 46 * s, rh = 66 * s, ropeTop = pinY, ropeBot = cTop + 2;
+    if (ok(RP) && ropeBot > ropeTop) {
+      ctx.save(); ctx.beginPath(); ctx.rect(cx - rw, ropeTop, rw * 2, ropeBot - ropeTop); ctx.clip();
+      for (let yy = ropeBot - rh; yy > ropeTop - rh; yy -= rh) ctx.drawImage(RP, cx - rw / 2, yy, rw, rh + 0.5);
+      ctx.restore();
+    } else { ctx.strokeStyle = "#8a8796"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx, ropeTop); ctx.lineTo(cx, ropeBot); ctx.stroke(); }
+    ctx.drawImage(CG, cx - cw / 2, cTop, cw, ch);
+    if (run.loaded > 0 && ok(di)) {
+      const k2 = Math.min(run.loaded, 3), dh = 16, dw = dh * di.naturalWidth / di.naturalHeight;
+      for (let q = 0; q < k2; q++) ctx.drawImage(di, cx - dw / 2 + (q - (k2 - 1) / 2) * 17, cTop + ch - 14 - dh, dw, dh);
+    }
+  }
+  // lift label + level
+  text("LIFT", X(LAY.shaft), Y(LAY.pin[1]) - 108, 26, "#fff", "center", INK, 6);
+  lvButton(X(LAY.shaft) - 75, Y(LAY.pin[1]) - 94, 150, 50, m.lift, "lift");
+}
+function drawMine() {
+  const mn = mine, m = save.mine; mn.t += 1 / 60; mn.btns = [];
+  mineTick();
+  if (!mn.drag && Math.abs(mn.v) > 5) { mn.scroll = Math.max(0, Math.min(mineMaxScroll(), mn.scroll - mn.v / 60)); mn.v *= 0.93; }
+  mn.scroll = Math.min(mn.scroll, mineMaxScroll());
+  const top = mineTop(), o = top - mn.scroll + MINE_SKY, t = time, n = MINE.shafts.length;
+  const bottom = o + MINE_SURF + n * MINE_ROW;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, top, W, H - top); ctx.clip();
+  if (ok(IMG.mine_layout)) drawMineScene(mn, m, top, t);
+  else {
+  const bgm = IMG.bg_martapura;
+  if (ok(bgm)) { // the user's Martapura art: its grass line (source y 978) sits on the mine's ground line; the soil band repeats below it
+    const k = W / bgm.naturalWidth, y0 = o + 256 - 978 * k, ih = bgm.naturalHeight * k;
+    ctx.fillStyle = "#1aa6ef"; ctx.fillRect(0, top, W, Math.max(0, y0 - top + 2));
+    ctx.drawImage(bgm, 0, y0, W, ih);
+    const s0 = 1100, sh = bgm.naturalHeight - s0, th = sh * k;
+    for (let ty = y0 + ih; ty < Math.max(H, bottom + 60); ty += th) ctx.drawImage(bgm, 0, s0, bgm.naturalWidth, sh, 0, ty, W, th + 1);
+  } else {
+    // sky + hills
+    const sky = ctx.createLinearGradient(0, o, 0, o + 260); sky.addColorStop(0, "#5fb8ea"); sky.addColorStop(1, "#cdeefc");
+    ctx.fillStyle = sky; ctx.fillRect(0, o - 600, W, 860);
+    ctx.fillStyle = "#fff4b0"; ctx.beginPath(); ctx.arc(600, o + 70, 34, 0, 7); ctx.fill();
+    ctx.fillStyle = "#7cbf4a"; ctx.beginPath(); ctx.ellipse(170, o + 268, 260, 90, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "#5ea83a"; ctx.beginPath(); ctx.ellipse(560, o + 268, 300, 110, 0, Math.PI, 0); ctx.fill();
+    // soil
+    const soil = ctx.createLinearGradient(0, o + 260, 0, bottom); soil.addColorStop(0, "#9a6638"); soil.addColorStop(1, "#4e2f18");
+    ctx.fillStyle = soil; ctx.fillRect(0, o + 260, W, Math.max(H, bottom - o));
+    ctx.fillStyle = "rgba(255,255,255,.07)";
+    for (let k = 0; k < 60; k++) { const sx = (k * 157) % W, sy = o + 300 + (k * 263) % (bottom - o - 300 + 60); ctx.beginPath(); ctx.ellipse(sx, sy, 10 + k % 4 * 4, 6 + k % 3 * 2, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = "#6cc13c"; ctx.fillRect(0, o + 256, W, 18); ctx.fillStyle = "#4f9a2b"; ctx.fillRect(0, o + 272, W, 6);
+  }
+  // production line
+  const rate = mineRate(), slowLift = digRate() > liftV(m.lift) + 1e-9;
+  ctx.font = "26px " + FONT; const pl = "Produksi: " + dec(rate) + " Diamond / menit", pw = ctx.measureText(pl).width + 40;
+  ctx.fillStyle = "rgba(30,18,10,.55)"; rr(W / 2 - pw / 2 + 40, o + 14, pw, 42, 21); ctx.fill();
+  text(pl, W / 2 + 40, o + 36, 26, "#fff", "center", INK, 5);
+  if (slowLift) text("Lift terlalu lambat!", W / 2 + 10, o + 72, 22, "#ffe14d", "center", INK, 5);
+  // gudang (warehouse)
+  const wide = ok(IMG.mine_shed) || ok(IMG.mine_lift), gx = wide ? 438 : 400, gy = o + 116, gw = wide ? 256 : 290, gh = 146; mn.gudang = { x: gx + 40, y: gy + 30, w: gw - 80, h: gh - 60 };
+  const fill = Math.min(1, m.stock / mineCap()), di = IMG.diamond, GA = IMG.mine_gudang;
+  if (ok(GA)) { // the user's warehouse art (crop of src-art/mine_gudang.png: 1399 px wide, origin at source 200,136)
+    const aw = 284, ah = aw * GA.naturalHeight / GA.naturalWidth, ax = W - aw - 2, ay = o + 268 - ah, q = aw / 1399;
+    mn.gudang = { x: ax + 20, y: ay + 20, w: aw - 40, h: ah - 40 };
+    ctx.drawImage(GA, ax, ay, aw, ah);
+    // stock fills up as diamonds on the crate and barrel tops
+    const spots = [[790, 603], [830, 603], [745, 603], [935, 588], [810, 585], [960, 586], [770, 585], [948, 570]];
+    for (let k = 0; k < Math.ceil(fill * spots.length); k++) if (ok(di)) { const dh = 20, dw = dh * di.naturalWidth / di.naturalHeight, [sx, sy] = spots[k]; ctx.drawImage(di, ax + (sx - 200) * q - dw / 2, ay + (sy - 136) * q - dh + 2, dw, dh); }
+    text("GUDANG", ax + aw * 0.5, ay + 28, 26, "#fff", "center", INK, 6);
+    lvButton(W - 150, ay - 56, 140, 50, m.wh, "wh");
+  } else {
+  ctx.lineWidth = 5; ctx.strokeStyle = INK;
+  ctx.fillStyle = "#fff0c8"; rr(gx, gy, gw, gh, 10); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.moveTo(gx - 16, gy + 6); ctx.lineTo(gx + gw / 2, gy - 44); ctx.lineTo(gx + gw + 16, gy + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#5a3a1e"; rr(gx + 92, gy + 56, 106, 90, 8); ctx.fill(); ctx.stroke();
+  for (let k = 0; k < Math.ceil(fill * 9); k++) if (ok(di)) { const dh = 26, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, gx + 100 + (k % 3) * 30, gy + 112 - Math.floor(k / 3) * 22, dw, dh); }
+  text("GUDANG", gx + gw / 2, gy + 26, 26, "#8a5a2e");
+  lvButton(gx + gw - 128, gy - 58, 132, 50, m.wh, "wh");
+  }
+  // stock pill + AMBIL
+  const full = m.stock >= mineCap() - 1e-6, shed = IMG.mine_shed, hasShed = ok(shed) || ok(IMG.mine_lift);
+  const PX = hasShed ? 256 : 170, PW = hasShed ? 172 : 214; // the shed over the lift takes the left side
+  ctx.fillStyle = "#1e120a"; rr(PX, o + 120, PW, 50, 25); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(PX, o + 116, PW, 50, 25); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  if (ok(di)) { const dh = 40, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, PX + 22 - dw / 2, o + 141 - dh / 2, dw, dh); }
+  fitText(fmt(m.stock) + " / " + fmt(mineCap()), PX + 24 + PW / 2, o + 142, 28, PW - 56, full && Math.sin(t * 8) > 0 ? "#e8483f" : "#2f8fd8", "center");
+  if (full) text("PENUH!", PX + PW / 2, o + 104, 22, "#e8483f", "center", "#fff", 5);
+  const can = m.stock >= 1, ab = { x: PX + 4, y: o + 182, w: PW - 8, h: 66 };
+  drawBtnArt(can ? "green" : "brown", ab.x, ab.y, ab.w, ab.h); text("AMBIL", ab.x + ab.w / 2, ab.y + ab.h / 2 - 3, 34, "#fff", "center", INK, 7);
+  mineBtn(ab, mineCollect);
+  // lift column
+  const deepest = m.sh.reduce((d, lv, i) => lv ? i : d, 0), lx = 28, lw = 112, LC = lx + lw / 2;
+  const LF = IMG.mine_lift, LCG = IMG.mine_cage, hasLift = ok(LF) && ok(LCG);
+  const colTop = hasLift ? o + 262 : hasShed ? o + 230 : o + 150;
+  ctx.fillStyle = "#2a1a0e"; ctx.fillRect(lx, colTop, lw, bottom - colTop - 20);
+  ctx.strokeStyle = "#7a5a3a"; ctx.lineWidth = 5; for (const rx of [lx + 12, lx + lw - 12]) { ctx.beginPath(); ctx.moveTo(rx, colTop); ctx.lineTo(rx, bottom - 20); ctx.stroke(); }
+  if (hasLift) drawLift(m, o, LC, deepest, t, LF, LCG);
+  else {
+  // tower + wheel (code-drawn; the user's lift art replaces it)
+  const wy = ok(shed) ? o + 200 : o + 124;
+  if (!ok(shed)) {
+  ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(lx + 4, o + 262); ctx.lineTo(lx + lw / 2, o + 120); ctx.lineTo(lx + lw - 4, o + 262); ctx.stroke();
+  ctx.strokeStyle = "#8a5a2e"; ctx.lineWidth = 4; ctx.stroke();
+  ctx.save(); ctx.translate(lx + lw / 2, wy); ctx.rotate(t * 2);
+  ctx.fillStyle = "#c7ced6"; ctx.beginPath(); ctx.arc(0, 0, 24, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+  for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(22, 0); ctx.stroke(); }
+  ctx.restore();
+  }
+  // cage: travels between the surface and the deepest open Lantai (faster with a better lift)
+  const yTop = o + 196, yBot = o + MINE_SURF + deepest * MINE_ROW + 120, per = 9 / liftAnimK();
+  const ph = (t % per) / per, tri = ph < 0.5 ? ph * 2 : 2 - ph * 2, cy = yTop + (yBot - yTop) * (0.5 - 0.5 * Math.cos(tri * Math.PI));
+  ctx.strokeStyle = "#ddd"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(lx + lw / 2, wy); ctx.lineTo(lx + lw / 2, cy - 34); ctx.stroke();
+  ctx.fillStyle = "#8a9099"; rr(lx + 14, cy - 34, lw - 28, 76, 8); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = "#3a2414"; rr(lx + 22, cy - 24, lw - 44, 56, 6); ctx.fill();
+  if (ph > 0.5 && ok(di)) { const dh = 26, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, lx + lw / 2 - dw / 2, cy - 2, dw, dh); }
+  if (ok(shed)) { // dirt mound under the shed so it stands on the ground (also hides the cage as it passes the ground line)
+    const mx0 = -20, mx1 = lx + lw / 2 + 16 + 160, my = o + 258, mb = o + 312;
+    ctx.fillStyle = "#b65e2a"; ctx.beginPath(); ctx.moveTo(mx0, mb);
+    ctx.lineTo(mx0, my + 6); ctx.quadraticCurveTo((mx0 + mx1) / 2, my - 8, mx1, my + 6); ctx.quadraticCurveTo(mx1 + 26, (my + mb) / 2, mx1 - 6, mb);
+    ctx.quadraticCurveTo((mx0 + mx1) / 2, mb + 14, mx0, mb); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#d9813c"; ctx.beginPath(); ctx.moveTo(mx0, my + 6); ctx.quadraticCurveTo((mx0 + mx1) / 2, my - 8, mx1, my + 6); ctx.quadraticCurveTo((mx0 + mx1) / 2, my + 10, mx0, my + 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(90,40,15,.35)";
+    for (let k = 0; k < 9; k++) { ctx.beginPath(); ctx.ellipse(mx0 + 30 + k * 31, my + 30 + (k % 3) * 8, 7 + k % 2 * 3, 4, 0, 0, 7); ctx.fill(); }
+  }
+  if (ok(shed)) { const sw = 300, sh = sw * shed.naturalHeight / shed.naturalWidth; ctx.drawImage(shed, lx + lw / 2 + 16 - sw / 2, o + 274 - sh, sw, sh); }
+  }
+  // lift label + level button on the surface
+  text("LIFT", 85, o + 8, 26, "#fff", "center", INK, 6);
+  // Lantai rows
+  for (let i = 0; i < n; i++) {
+    const ry = o + MINE_SURF + i * MINE_ROW, lv = m.sh[i], tx = 160, tw = W - tx - 16;
+    if (ry > H + 20 || ry + MINE_ROW < top - 20) continue;
+    const cave = IMG.mine_cave, fy = ok(cave) ? ry + 190 : ry + 200; // fy = floor line under the robot
+    if (ok(cave)) { // the user's cave art, cropped to the tunnel (its lanterns and beams replace the code-drawn ones)
+      ctx.fillStyle = "#262b45"; ctx.fillRect(lx + lw, ry + 120, tx - lx - lw + 8, 88);
+      ctx.save(); rr(tx, ry + 16, tw, 200, 18); ctx.clip(); ctx.drawImage(cave, tx, ry + 16, tw, 200); ctx.restore();
+      rr(tx, ry + 16, tw, 200, 18); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+      const wall = IMG["rock" + [4, 8, 3][i % 3]];
+      if (ok(wall)) { ctx.save(); rr(tx, ry + 16, tw, 200, 18); ctx.clip(); drawRockAt(wall, W - 62, fy + 6, 176); ctx.restore(); }
+      else {
+        ctx.fillStyle = "#4a5378"; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W - 18, ry + 20);
+        for (let k = 0; k <= 6; k++) ctx.lineTo(W - 104 + Math.sin(k * 2.3 + i) * 14, ry + 20 + k * 29);
+        ctx.lineTo(W - 18, ry + 194); ctx.closePath(); ctx.fill(); ctx.stroke();
+        for (let k = 0; k < 5; k++) { ctx.fillStyle = "#5fc8ff"; ctx.save(); ctx.translate(W - 66 + Math.sin(k * 3.1 + i) * 20, ry + 44 + k * 30); ctx.rotate(0.78); ctx.fillRect(-6, -6, 12, 12); ctx.strokeStyle = "#1d5f8a"; ctx.lineWidth = 2; ctx.strokeRect(-6, -6, 12, 12); ctx.restore(); }
+      }
+    } else {
+      ctx.fillStyle = "#2b190c"; rr(tx, ry + 16, tw, 200, 18); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = "#3a2414"; rr(tx + 8, ry + 24, tw - 16, 184, 14); ctx.fill();
+      ctx.fillStyle = "#4e3320"; ctx.fillRect(tx + 8, ry + 186, tw - 16, 22);
+      // connector to the lift
+      ctx.fillStyle = "#3a2414"; ctx.fillRect(lx + lw, ry + 120, tx - lx - lw + 8, 88);
+      // support beams
+      ctx.fillStyle = "#8a5a2e"; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+      for (const bx of [tx + 150, tx + 330]) { ctx.fillRect(bx, ry + 30, 14, 160); ctx.strokeRect(bx, ry + 30, 14, 160); }
+      ctx.fillRect(tx + 140, ry + 26, 214, 14); ctx.strokeRect(tx + 140, ry + 26, 214, 14);
+      // rock wall with diamonds
+      ctx.fillStyle = "#7d5a3c"; ctx.beginPath(); ctx.moveTo(W - 16, ry + 24);
+      for (let k = 0; k <= 6; k++) ctx.lineTo(W - 110 + Math.sin(k * 2.3 + i) * 16, ry + 24 + k * 31);
+      ctx.lineTo(W - 16, ry + 210); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (let k = 0; k < 5; k++) { ctx.fillStyle = "#5fc8ff"; ctx.save(); ctx.translate(W - 70 + Math.sin(k * 3.1 + i) * 22, ry + 50 + k * 32); ctx.rotate(0.78); ctx.fillRect(-6, -6, 12, 12); ctx.strokeStyle = "#1d5f8a"; ctx.lineWidth = 2; ctx.strokeRect(-6, -6, 12, 12); ctx.restore(); }
+      // lamp
+      const lamp = 0.75 + 0.25 * Math.sin(t * 2 + i);
+      ctx.fillStyle = "rgba(255,230,140," + 0.12 * lamp + ")"; ctx.beginPath(); ctx.arc(tx + 250, ry + 56, 90, 0, 7); ctx.fill();
+      ctx.fillStyle = "#ffe48a"; ctx.beginPath(); ctx.arc(tx + 250, ry + 52, 9, 0, 7); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    }
+    if (lv) {
+      // ore pile by the lift
+      const f = 0.35 + 0.45 * Math.abs(Math.sin(t * 0.25 + i * 1.3));
+      const pr = IMG["rock" + (f < 0.5 ? 1 : f < 0.65 ? 5 : 2)];
+      if (ok(pr)) drawRockAt(pr, tx + 62, fy + 4, f < 0.5 ? 50 : f < 0.65 ? 58 : 70); // pile grows: small, medium, big rock
+      else {
+        ctx.fillStyle = "#5a3d28"; ctx.beginPath(); ctx.ellipse(tx + 56, fy - 10, 46, 34 * f + 8, 0, Math.PI, 0); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+        for (let k = 0; k < 4; k++) { ctx.fillStyle = "#5fc8ff"; ctx.beginPath(); ctx.arc(tx + 30 + k * 17, fy - 14 - (k % 2) * 12 * f, 4, 0, 7); ctx.fill(); }
+      }
+      if (ok(IMG.miner)) drawMiner(i, lv, fy, t, W - 190, tx + 60);
+      text("Lantai " + (i + 1), tx + 24, ry + 52, 30, "#fff", "left", INK, 6);
+      text(dec(shV(i, lv)) + " / menit", tx + 24, ry + 88, 22, "#ffe14d", "left", INK, 5);
+      lvButton(tx + 120, ry + 122, 160, 56, lv, "sh" + i);
+    } else {
+      ctx.fillStyle = "rgba(10,6,3,.55)"; rr(tx + 8, ry + 24, tw - 16, 184, 14); ctx.fill();
+      const prev = !i || m.sh[i - 1];
+      text("Lantai " + (i + 1), tx + tw / 2, ry + 62, 34, "#fff", "center", INK, 7);
+      if (prev) {
+        const c = mineCost("sh" + i), ok2 = save.bank >= c, b = { x: tx + tw / 2 - 150, y: ry + 104, w: 300, h: 70 };
+        drawBtnArt(ok2 ? "green" : "red", b.x, b.y, b.w, b.h);
+        fitText("Buka " + rp(c), b.x + b.w / 2, b.y + b.h / 2 - 3, 30, b.w - 40, "#fff", "center", INK, 6);
+        mineBtn(b, () => mineBuy("sh" + i));
+      } else text("Buka Lantai " + i + " dulu", tx + tw / 2, ry + 130, 26, "#d8cfbd", "center", INK, 5);
+    }
+  }
+  lvButton(10, o + 24, 150, 50, m.lift, "lift");
+  }
+  ctx.restore();
+  // header
+  ctx.fillStyle = "#4a2c16"; ctx.fillRect(0, 0, W, top); ctx.fillStyle = "#ffd523"; ctx.fillRect(0, top - 6, W, 6);
+  const bb = { x: 14, y: SAFE_T + 22, w: 76, h: 76 };
+  ctx.fillStyle = "#1e120a"; ctx.beginPath(); ctx.arc(bb.x + 38, bb.y + 42, 34, 0, 7); ctx.fill();
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(bb.x + 38, bb.y + 38, 34, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 8; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.moveTo(bb.x + 46, bb.y + 22); ctx.lineTo(bb.x + 28, bb.y + 38); ctx.lineTo(bb.x + 46, bb.y + 54); ctx.stroke(); ctx.lineCap = "butt";
+  mineBtn(bb, () => { sfx.pop(); mine = null; });
+  text("Tambang", 250, SAFE_T + 44, 42, "#fff", "center", INK, 8);
+  // World Bank balance (pays for every Tambang upgrade)
+  const mx = 108, my = SAFE_T + 70, mw = 290;
+  ctx.fillStyle = "#1e120a"; rr(mx, my + 4, mw, 40, 20); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(mx, my, mw, 40, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  let tx0 = mx + 16;
+  if (ok(IMG.icon_bank)) { const h2 = 36, w2 = h2 * IMG.icon_bank.naturalWidth / IMG.icon_bank.naturalHeight; ctx.drawImage(IMG.icon_bank, mx + 10, my + 20 - h2 / 2, w2, h2); tx0 = mx + 18 + w2; }
+  fitText(rp(save.bank), tx0, my + 21, 26, mx + mw - 14 - tx0, "#2e9a49", "left");
+  // diamonds
+  const dx = 430, dy = SAFE_T + 30, dw2 = 270, dh2 = 56;
+  ctx.fillStyle = "#1e120a"; rr(dx, dy + 5, dw2, dh2, 28); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(dx, dy, dw2, dh2, 28); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  const ds = 1 + diaPulse * 0.25;
+  if (ok(IMG.diamond)) { const h2 = 46 * ds, w2 = h2 * IMG.diamond.naturalWidth / IMG.diamond.naturalHeight; ctx.drawImage(IMG.diamond, dx + 34 - w2 / 2, dy + dh2 / 2 - h2 / 2, w2, h2); }
+  fitText(fmt(save.diamonds || 0), dx + 66, dy + dh2 / 2 + 1, 32, dw2 - 84, "#2f8fd8", "left");
+  HUD.diaX = dx + 34; HUD.diaY = dy + dh2 / 2;
+  diaPulse = Math.max(0, diaPulse - 0.05);
+  // scroll hint
+  if (mn.scroll < mineMaxScroll() - 20) { const ay = H - 40 + Math.sin(t * 4) * 4; ctx.fillStyle = "#fff"; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(W / 2 - 22, ay - 12); ctx.lineTo(W / 2, ay + 10); ctx.lineTo(W / 2 + 22, ay - 12); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+}
+const MINE_INFO = {
+  lift: { title: "Lift", stat: "Angkut", val: lv => dec(liftV(lv)) + " / menit", desc: "Lift membawa lebih banyak diamond ke atas" },
+  wh: { title: "Gudang", stat: "Daya tampung", val: lv => fmt(whV(lv)) + " Diamond", desc: "Gudang menyimpan lebih banyak saat kamu pergi" },
+};
+function drawMinePop() {
+  const p = mine.pop; p.t += 1 / 60; p.shake = Math.max(0, p.shake - 0.06);
+  const a = Math.min(1, p.t / 0.18), k = p.k, sh = k[0] === "s", i = sh ? +k[2] : 0;
+  const info = sh ? { title: "Lantai " + (i + 1), stat: "Kecepatan gali", val: lv => dec(shV(i, lv)) + " / menit", desc: "Robot menggali lebih cepat (maks 10 / menit)" } : MINE_INFO[k];
+  const lv = sh ? save.mine.sh[i] : save.mine[k], c = mineCost(k);
+  const w = 620, h = 520, x = (W - w) / 2, y = H / 2 - h / 2;
+  ctx.save();
+  p.close = panelFrame(x, y, w, h, null, info.title, a); p.box = { x, y, w, h };
+  drawMineIcon(x + 100, y + 62, 46);
+  text(info.desc, W / 2, y + 160, 26, INK);
+  ctx.fillStyle = "#f3e3b8"; rr(x + 40, y + 200, w - 80, 150, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  text("Level " + lv + (c == null ? " (MAX)" : "  →  " + (lv + 1)), W / 2, y + 236, 30, "#8a5a2e");
+  text(info.stat, W / 2, y + 276, 22, "#a8784a");
+  text(info.val(lv) + (c == null ? "" : "  →  " + info.val(lv + 1)), W / 2, y + 314, 30, "#2e9a49");
+  const bw = 340, bh = 86, sx = Math.sin(p.t * 50) * 10 * p.shake, b = { x: W / 2 - bw / 2 + sx, y: y + 380, w: bw, h: bh };
+  drawBtnArt(c == null ? "brown" : save.bank >= c ? "green" : "red", b.x, b.y, bw, bh);
+  fitText(c == null ? "MAX!" : rp(c), b.x + bw / 2, b.y + bh / 2 - 3, 36, bw - 50, "#fff", "center", INK, 7);
+  p.btn = { x: W / 2 - bw / 2, y: b.y, w: bw, h: bh };
+  ctx.restore();
+}
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt); draw(); musicSync();
+  requestAnimationFrame(frame);
+}
+resize();
+(document.fonts && document.fonts.load ? document.fonts.load("40px 'Lilita One'").catch(() => {}) : Promise.resolve()).then(() => requestAnimationFrame(frame));
+}
+</script>
+</body>
+</html>
