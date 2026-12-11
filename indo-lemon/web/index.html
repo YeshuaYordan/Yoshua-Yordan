@@ -128,9 +128,21 @@ if (!save.unlocked) save.unlocked = ["balikpapan"];
 if (!save.cities) save.cities = {}; // progress of the cities you are not in
 // Waralaba data (Phase 02A foundation): Bintang earnings and multiplier. Old saves start at 0 (no past earnings counted).
 if (!save.wl || typeof save.wl !== "object" || Array.isArray(save.wl)) save.wl = {};
+// Ranks (Phase 02D-1): Bintang needed, provisional title, one-time diamond gift
+const RANKS = [{ s: 0, t: "Pedagang Kaki Lima", d: 0 }, { s: 10, t: "Juragan Lemon", d: 50 }, { s: 30, t: "Pengusaha", d: 100 }, { s: 60, t: "Bos Waralaba", d: 150 }, { s: 100, t: "Konglomerat", d: 250 }, { s: 200, t: "Sultan Lemon", d: 400 }];
+function rankOf(st) { let r = 1; for (let i = 1; i < RANKS.length; i++) if (st >= RANKS[i].s) r = i + 1; return r; }
+function rankGifts(from, to) { let t = 0; for (let r = from + 1; r <= to; r++) t += RANKS[r - 1].d; return t; } // gifts of ranks from+1 .. to
 { const w = save.wl, num = (v, d) => { v = +v; return isFinite(v) && v >= 0 ? v : d; };
   for (const k of ["stars", "n", "earn", "rr", "modal", "best", "tip"]) w[k] = num(w[k], 0);
-  w.rank = Math.max(1, num(w.rank, 1)); w.runAt = num(w.runAt, Date.now()); }
+  // Ranks (Phase 02D-1): rank always comes from Bintang; gift = highest rank whose gift is paid (never goes down)
+  w.rank = rankOf(w.stars); w.runAt = num(w.runAt, Date.now());
+  const g = w.gift;
+  w.gift = !("gift" in w) ? 1 : typeof g === "number" && Number.isInteger(g) && g >= 1 && g <= RANKS.length ? g : w.rank; // missing (old save): rank 1; corrupted: no payout
+  // pending rank-up popup (02D-3): pr = whole rank 1-6, never above the current rank; Rank 1 is no rank-up; pd = whole diamonds, at most the gifts up to pr
+  w.pr = typeof w.pr === "number" && Number.isInteger(w.pr) && w.pr >= 1 && w.pr <= RANKS.length ? Math.min(w.pr, w.rank) : 0; if (w.pr < 2) w.pr = 0;
+  w.pd = w.pr && typeof w.pd === "number" && Number.isInteger(w.pd) && w.pd >= 0 ? Math.min(w.pd, rankGifts(1, w.pr)) : 0;
+  if (w.gift < w.rank) { const pay = rankGifts(w.gift, w.rank); save.diamonds = (save.diamonds || 0) + pay; w.gift = w.rank; if (pay > 0) { w.pr = w.rank; w.pd += pay; } } // old saves: missing gifts once; never touches unlocked/city/cities
+}
 let seenRef = +save.seenT || 0; // latest clock seen before this load: offline Bintang credit starts from here, never earlier
 const wlMult = () => (1 + 0.10 * save.wl.stars) * Math.pow(1.05, save.wl.rr); // income multiplier M (1 until Waralaba exists)
 function wlAdd(v) { if (v > 0 && isFinite(v)) save.wl.earn += v; } // Bintang earnings: real income only (no top-ups, no instant ad money)
@@ -394,6 +406,8 @@ function update(dt) {
   time += dt;
   mineTick(); // the mine runs on real time, also while away (capped by the Gudang)
   if (!started || welcome) return;
+  if (rkDue()) rkPanel = { t: 0 }; // rank-up popup (02D-3) comes before the pointer
+  if (wlTipDue()) tipPanel = { t: 0 }; // one-time Resep Rahasia pointer (02C)
   updateAd(dt);
   // other opened cities keep selling while the game is open (not offline: only the last city played earns offline)
   for (const k in save.cities) { const d = save.cities[k], v = perMinFor(k, d) / 60 * dt * BG_RATE; d.money = (d.money || 0) + v; d.earned = (d.earned || 0) + v; wlAdd(v); }
@@ -475,6 +489,8 @@ cv.addEventListener("pointerdown", e => {
   const x = e.clientX / SC, y = e.clientY / SC;
   if (!started) { if (loaded >= total) start(); return; }
   if (welcome) { if (hit(welcome.btn, x, y)) collectWelcome(); return; }
+  if (rkPanel) { if (rkPanel.btn) rkTap(x, y); return; }
+  if (tipPanel) { if (tipPanel.btn) tipTap(x, y); return; }
   if (adPanel) { adTap(x, y); return; }
   if (mine) { mineDown(x, y); return; }
   if (wlPanel) { wlTap(x, y); return; }
@@ -711,7 +727,7 @@ const CITIES = [
   { key: "balikpapan", name: "Balikpapan", island: "Kalimantan", logo: "city_balikpapan", icon: "map_balikpapan", open: true },
   { key: "yogyakarta", name: "Yogyakarta", island: "Jawa", icon: "map_yogyakarta", open: true },
   { key: "tambang", name: "Tambang", island: "Martapura", mine: true, unlockMoney: 1e6 },
-  { key: "surabaya", name: "Surabaya", island: "Jawa", icon: "map_surabaya", open: true, unlockDia: 400 }, { key: "c4", name: "???" }, { key: "c5", name: "???" },
+  { key: "surabaya", name: "Surabaya", island: "Jawa", icon: "map_surabaya", open: true, unlockDia: 400 }, { key: "c4", name: "???", needStars: RANKS[2].s }, { key: "c5", name: "???", needStars: RANKS[4].s }, // 02D-2: locked placeholders, never openable
 ];
 const cityOpen = c => save.unlocked.includes(c.key);
 // unlock rules: a city can only be bought once the city before it is open; price in money (CITY_CFG.unlock) or diamonds (unlockDia)
@@ -776,6 +792,7 @@ cv.addEventListener("pointerup", e => {
     const p = nodePos(i, m, sc);
     if (world && Math.hypot(x - p.x, y - p.y) < 90) {
       if (c.key === save.city) { sfx.pop(); world.msg = { t: 0, text: "Kamu sedang di " + c.name + "!" }; }
+      else if (c.needStars) { sfx.no(); world.msg = { t: 0, text: save.wl.stars >= c.needStars ? "Kota rahasia, segera hadir!" : "Butuh " + c.needStars + " Bintang" }; } // 02D-2: message only, no save change
       else if (cityOpen(c)) { sfx.travel(); world = null; if (c.mine) openMine(); else switchCity(c.key); }
       else if (c.name !== "???" && !prevOpen(c)) { sfx.no(); world.msg = { t: 0, text: "Buka " + prevName(c) + " dulu!" }; }
       else if (!playable(c) && cityCost(c)) { sfx.no(); world.msg = { t: 0, text: c.name + " segera hadir! (Buka: " + costText(cityCost(c)) + ")" }; }
@@ -803,19 +820,33 @@ const wlShow = () => save.wl.n > 0 || save.unlocked.includes("surabaya");
 const wlSurStand = () => !save.unlocked.includes("surabaya") ? -1 : save.city === "surabaya" ? save.stand : ((save.cities.surabaya || {}).stand || 0);
 const wlNeed = () => save.wl.n ? 1 : 10; // first Waralaba needs +10 Bintang, later ones +1
 const wlCanReset = (g = wlGain()) => wlSurStand() >= 5 && g >= wlNeed() && !welcome && !adPanel && !adPend && !mine;
-const wlMultTxt = m => "x" + (m < 1000 ? m.toFixed(2) : fmt(m));
+const wlMultTxt = m => "x" + (m < 1000 ? m.toFixed(2).replace(".", ",") : fmt(m));
 function wlRate() { // Bintang per jam this run, unrounded (information only)
   const raw = Math.max(0, 10 * Math.cbrt(save.wl.earn / 1e13) - save.wl.stars), hrs = Math.max(0.01, (Date.now() - save.wl.runAt) / 3.6e6);
   return raw / hrs;
 }
 function wlTimeTxt(ms) { const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60); return h ? h + "j " + (m % 60) + "m" : m + "m"; }
 function wlBtnBox() { const m = worldBox().map; return { x: m.x + m.w - 162, y: m.y + m.h - 142, w: 150, h: 124 }; } // bottom-right: open sea when the map opens (scroll 0)
-function wlBox() { const w = 640, h = 830; return { x: W / 2 - w / 2, y: Math.max(SAFE_T + 40, H / 2 - h / 2), w, h }; }
-function openWl() { sfx.pop(); wlPanel = { t: 0, step: 1, armAt: 0, scroll: world ? world.scroll : 0 }; world = null; }
+// Waralaba panel box, in design units (974 tall). On screens too short for it (tablets) the whole panel is scaled
+// down uniformly about its top edge, so every row, button and tap target keeps its place. Phones: k = 1, unchanged.
+function wlBox() {
+  const w = 640, h = 974, top0 = SAFE_T + 40, avail = Math.max(1, H - top0 - 12), k = Math.min(1, avail / h);
+  const hh = h * k, top = Math.max(top0, Math.min(H / 2 - hh / 2, H - 12 - hh));
+  return { x: W / 2 - w / 2, y: top, w, h, k, top };
+}
+// screen position -> panel design position (taps)
+function wlToDesign(x, y, b) { return b && b.k < 1 ? { x: W / 2 + (x - W / 2) / b.k, y: b.top + (y - b.top) / b.k } : { x, y }; }
+function openWl() { sfx.pop(); wlPanel = { t: 0, step: 1, tab: 0, armAt: 0, scroll: world ? world.scroll : 0 }; world = null; }
 function closeWl() { sfx.pop(); const sc = wlPanel ? wlPanel.scroll : 0; wlPanel = null; world = { t: 1, scroll: sc, drag: null, v: 0, msg: null }; }
 function wlTap(x, y) {
-  const p = wlPanel;
+  const p = wlPanel, d = wlToDesign(x, y, p.box); x = d.x; y = d.y;
   if (!p.box || hit(p.close, x, y) || !hit(p.box, x, y)) { closeWl(); return; }
+  for (let i = 0; i < 2; i++) if (p.tabs && hit(p.tabs[i], x, y)) { if (p.tab !== i) { sfx.pop(); p.tab = i; p.step = 1; } return; }
+  if (p.tab === 1) { // Permanen tab (Phase 02C)
+    for (const k of PERM) if (p.rows && p.rows[k] && hit(p.rows[k], x, y)) { wlBuyPerm(k); return; }
+    if (hit(p.no, x, y)) closeWl();
+    return;
+  }
   if (p.step === 1) {
     if (hit(p.go, x, y)) { if (wlCanReset()) { sfx.pop(); p.step = 2; p.armAt = performance.now(); } else sfx.no(); }
     else if (hit(p.no, x, y)) closeWl();
@@ -839,10 +870,13 @@ function doWaralaba() {
     if (md >= 1) { save.mine.stock -= md; save.diamonds = (save.diamonds || 0) + md; lifeAdd("mineDia", md); }
     const w = save.wl, now = Date.now(), gain = wlGain();
     if (w.n >= 1 && now > w.runAt) w.best = w.best > 0 ? Math.min(w.best, now - w.runAt) : now - w.runAt; // first run never recorded (D5)
-    w.stars += gain; w.n += 1; w.runAt = now;
+    const rPrev = w.rank; w.stars += gain; w.n += 1; w.runAt = now;
+    const rNew = rankOf(w.stars), gift = rankGifts(w.gift, rNew); // 02D-1: rank from Bintang; every skipped rank gift, never twice
+    if (gift > 0) { save.diamonds = (save.diamonds || 0) + gift; diaPulse = 1; }
+    w.gift = Math.max(w.gift, rNew); w.rank = rNew; if (rNew > rPrev) { w.pr = rNew; w.pd += gift; } // pending rank-up popup (survives reload)
     for (const f of CITY_FIELDS) save[f] = 0;
     save.cities = {}; save.city = "balikpapan"; CC = CITY_CFG.balikpapan; STANDS = CC.stands; ASP = CC.asp;
-    save.unlocked = ["balikpapan", "tambang"].concat(w.rank >= 2 ? ["yogyakarta"] : [], w.rank >= 4 ? ["surabaya"] : []); // rank shortcuts arrive in 02D
+    save.unlocked = ["balikpapan", "tambang"].concat(w.rank >= 2 ? ["yogyakarta"] : [], w.rank >= 4 ? ["surabaya"] : []); // rank shortcuts (02D): Rank 2 keeps Yogyakarta, Rank 4 keeps Surabaya
     save.bank = WL_MODAL[Math.min(5, w.modal | 0)] || 0;
     customers = []; brew = null; floats = []; bubbles = []; stars = []; spawnT = 0; sellerMake = 0;
     fever = { v: 0, idle: 0, on: 0, flash: 0 };
@@ -875,20 +909,32 @@ function drawWlBtn() { // PLACEHOLDER ART: Waralaba button on the Dunia map
   wlStar(b.x + b.w / 2, b.y + 48, 38, can ? "#ffd523" : "#b9ad96");
   fitText("WARALABA", b.x + b.w / 2, b.y + b.h - 24, 26, b.w - 16, can ? "#e8483f" : "#7d6a52", "center", INK, can ? 5 : 0);
   ctx.restore();
+  if (wlDot()) dotBadge(b.x + b.w - 8, b.y + 8);
 }
 function drawWl() {
   const p = wlPanel; p.t += 1 / 60;
   const b = wlBox(), a = Math.min(1, p.t / 0.18), x = b.x, y = b.y, w = b.w, cx = W / 2, mw = w - 60;
   p.box = b;
   ctx.save();
+  if (b.k < 1) { ctx.translate(W / 2, b.top); ctx.scale(b.k, b.k); ctx.translate(-W / 2, -b.top); } // tablets: scaled panel (02D tablet fix)
   p.close = panelFrame(x, y, w, b.h, null, "", a);
   wlStar(x + 90, y + 62, 44, "#ffd523");
   text("Waralaba", x + 150, y + 62, 50, "#fff", "left", INK, 9);
+  const yc = y + 64; // content below the tab row
+  p.tabs = [{ x: x + 30, y: y + 122, w: w / 2 - 38, h: 54 }, { x: x + w / 2 + 8, y: y + 122, w: w / 2 - 38, h: 54 }];
+  ["Waralaba", "Permanen"].forEach((t, i) => { const r = p.tabs[i], on = p.tab === i;
+    ctx.fillStyle = on ? "#ffd523" : "#e8d9b0"; rr(r.x, r.y, r.w, r.h, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+    text(t, r.x + r.w / 2, r.y + r.h / 2 + 1, 28, on ? "#fff" : "#7d6a52", "center", INK, on ? 6 : 0);
+    if (i === 1 && wlDot()) dotBadge(r.x + r.w - 8, r.y + 6); });
+  if (p.tab === 1) { drawPerm(p, b, yc); ctx.restore(); return; }
   const g = wlGain(), can = wlCanReset(g), st = save.wl.stars, mNow = wlMult(), mNext = (1 + 0.10 * (st + g)) * Math.pow(1.05, save.wl.rr);
-  text("Bintang kamu: " + fmt(st), cx, y + 170, 40, INK);
-  text("+" + fmt(g) + " Bintang", cx, y + 232, 48, "#3ab36c", "center", INK, 8);
-  fitText("Bonus penjualan: " + wlMultTxt(mNow) + "  >  " + wlMultTxt(mNext), cx, y + 292, 30, mw, INK);
-  fitText("Bintang per jam: " + wlRate().toFixed(1), cx, y + 336, 26, mw, "#7d6a52");
+  const rk = save.wl.rank; // rank block (02D-3)
+  rankLine(rk, cx, yc + 150, 36, mw);
+  fitText(rk >= RANKS.length ? "Rank tertinggi!" : "Rank berikut: " + fmt(RANKS[rk].s) + " Bintang (" + RANKS[rk].t + ")", cx, yc + 196, 24, mw, rk >= RANKS.length ? "#3ab36c" : "#7d6a52");
+  text("Bintang kamu: " + fmt(st), cx, yc + 250, 40, INK);
+  text("+" + fmt(g) + " Bintang", cx, yc + 312, 48, "#3ab36c", "center", INK, 8);
+  fitText("Bonus penjualan: " + wlMultTxt(mNow) + "  >  " + wlMultTxt(mNext), cx, yc + 372, 30, mw, INK);
+  fitText("Bintang per jam: " + wlRate().toFixed(1).replace(".", ","), cx, yc + 416, 26, mw, "#7d6a52");
   let line, col;
   const ss = wlSurStand();
   if (ss < 0) { line = "Buka Surabaya lagi, lalu capai Stand 6"; col = "#e8483f"; }
@@ -897,25 +943,25 @@ function drawWl() {
   else if (!can) { line = "Tunggu sebentar..."; col = "#e8483f"; }
   else if (wlSuggest(g)) { line = "Saatnya Waralaba!"; col = "#3ab36c"; }
   else { line = "Saran: tunggu sampai +" + fmt(Math.ceil(Math.max(10, 0.25 * st))) + " Bintang"; col = "#7d6a52"; }
-  fitText(line, cx, y + 390, 30, mw, col, "center", INK, col === "#3ab36c" ? 6 : 0);
-  ctx.fillStyle = "#e8d9b0"; ctx.fillRect(x + 30, y + 426, w - 60, 4);
+  fitText(line, cx, yc + 470, 30, mw, col, "center", INK, col === "#3ab36c" ? 6 : 0);
+  ctx.fillStyle = "#e8d9b0"; ctx.fillRect(x + 30, yc + 506, w - 60, 4);
   if (p.step === 1) {
-    text("Direset:", x + 34, y + 466, 28, "#e8483f", "left");
-    fitText("Uang, stand, upgrade kota, World Bank,", x + 34, y + 504, 24, mw, INK, "left");
-    fitText("kota lain kecuali Tambang (juga upgrade Surabaya)", x + 34, y + 536, 24, mw, INK, "left");
-    text("Tetap:", x + 34, y + 584, 28, "#3ab36c", "left");
-    fitText("Diamond, Tambang + isinya, Bintang,", x + 34, y + 622, 24, mw, INK, "left");
-    fitText("Untung Offline, boost, misi, pencapaian", x + 34, y + 654, 24, mw, INK, "left");
-    if (save.wl.best > 0) fitText("Run tercepat: " + wlTimeTxt(save.wl.best), cx, y + 700, 24, mw, "#7d6a52");
+    text("Direset:", x + 34, yc + 546, 28, "#e8483f", "left");
+    fitText("Uang, stand, upgrade kota, World Bank,", x + 34, yc + 584, 24, mw, INK, "left");
+    fitText("kota lain kecuali Tambang (juga upgrade Surabaya)", x + 34, yc + 616, 24, mw, INK, "left");
+    text("Tetap:", x + 34, yc + 664, 28, "#3ab36c", "left");
+    fitText("Diamond, Tambang + isinya, Bintang,", x + 34, yc + 702, 24, mw, INK, "left");
+    fitText("Upgrade permanen, boost, misi, pencapaian", x + 34, yc + 734, 24, mw, INK, "left");
+    if (save.wl.best > 0) fitText("Run tercepat: " + wlTimeTxt(save.wl.best), cx, yc + 780, 24, mw, "#7d6a52");
     p.go = { x: x + 40, y: y + b.h - 110, w: 300, h: 84 }; p.no = { x: x + w - 260, y: y + b.h - 110, w: 220, h: 84 };
     drawBtnArt(can ? "green" : "brown", p.go.x, p.go.y, p.go.w, p.go.h);
     fitText("WARALABA", p.go.x + p.go.w / 2, p.go.y + p.go.h / 2 - 3, 36, p.go.w - 30, "#fff", "center", INK, 7);
     drawBtnArt("brown", p.no.x, p.no.y, p.no.w, p.no.h);
     text("Tutup", p.no.x + p.no.w / 2, p.no.y + p.no.h / 2 - 3, 36, "#fff", "center", INK, 7);
   } else {
-    text("Yakin?", cx, y + 500, 52, "#e8483f", "center", INK, 9);
-    fitText("Semua kota mulai dari awal.", cx, y + 570, 30, mw, INK);
-    fitText("Diamond, Tambang dan Bintang tetap aman.", cx, y + 612, 26, mw, "#7d6a52");
+    text("Yakin?", cx, yc + 580, 52, "#e8483f", "center", INK, 9);
+    fitText("Semua kota mulai dari awal.", cx, yc + 650, 30, mw, INK);
+    fitText("Diamond, Tambang dan Bintang tetap aman.", cx, yc + 692, 26, mw, "#7d6a52");
     p.go = { x: x + 40, y: y + b.h - 110, w: 330, h: 84 }; p.no = { x: x + w - 250, y: y + b.h - 110, w: 210, h: 84 };
     const arm = Math.min(1, (performance.now() - p.armAt) / 1000);
     drawBtnArt("red", p.go.x, p.go.y, p.go.w, p.go.h);
@@ -925,6 +971,143 @@ function drawWl() {
     text("Batal", p.no.x + p.no.w / 2, p.no.y + p.no.h / 2 - 3, 36, "#fff", "center", INK, 7);
   }
   ctx.restore();
+}
+// ---------- Phase 02C: permanent diamond upgrades (section 22 of PHASE_02_DESIGN.md) ----------
+const PERM = ["rr", "modal", "offline"];
+const SBY_UNLOCK = CITIES.find(c => c.key === "surabaya").unlockDia, SBY_RESEP_TARGET = 25; // 400; Resep target of the rebuild reserve (D5)
+const rrLv = () => Math.floor(save.wl.rr), mdLv = () => Math.min(5, Math.floor(save.wl.modal));
+function permCost(k) { // next level price in diamonds; null at MAX
+  if (k === "rr") return Math.round(1000 * Math.pow(1.35, rrLv())); // Resep Rahasia: no cap
+  if (k === "modal") return mdLv() >= 5 ? null : 500 * Math.pow(2, mdLv()); // Modal Awal: 500 .. 8,000, max 5
+  return isMax("offline") ? null : upCost("offline"); // Untung Offline (existing upgrade)
+}
+function wlBuyPerm(k) { // one tap = one level; affordability checked here, right before paying (D8)
+  if (!wlShow() || noSave || saveLock) { sfx.no(); return false; }
+  if (k === "offline") return buy("offline"); // same purchase as in the Upgrade panel
+  const c = permCost(k);
+  if (c == null || !((save.diamonds || 0) >= c)) { sfx.no(); return false; }
+  save.diamonds -= c; diaPulse = 1;
+  if (k === "rr") save.wl.rr = rrLv() + 1; else save.wl.modal = mdLv() + 1;
+  sfx.buy(); lifeAdd("ups"); writeSave(); return true; // counts once, for the "Beli upgrade" mission
+}
+const sbyOpen = () => save.unlocked.includes("surabaya");
+const sbyData = () => save.city === "surabaya" ? save : (save.cities.surabaya || {}); // Surabaya levels of this run
+function sbyNeed() { // diamonds the Surabaya rebuild still needs this run (D5)
+  const d = sbyData(), cf = CITY_CFG.surabaya.dia;
+  const sum = (c, from, to) => { let t = 0; for (let l = Math.max(0, Math.floor(from || 0)); l < to; l++) t += Math.round(c.base * Math.pow(c.grow, l)); return t; };
+  return (sbyOpen() ? 0 : SBY_UNLOCK) + sum(cf.speed, d.speed, UPG.speed.max) + sum(cf.promo, d.promo, UPG.promo.max) + sum(cf.recipe, d.recipe, SBY_RESEP_TARGET);
+}
+const diaIdle = () => Math.max(0, Math.floor(save.diamonds || 0) - sbyNeed()); // "Diamond menganggur" (information only)
+function wlSbyGate() { const d = sbyData(); return !sbyOpen() || ((d.speed || 0) >= UPG.speed.max && (d.promo || 0) >= UPG.promo.max); }
+function wlDot() { // red "!" (D3, D4, R1): Surabaya first; while locked keep 400 for its unlock
+  if (!wlShow() || !wlSbyGate()) return false;
+  const have = save.diamonds || 0, res = sbyOpen() ? 0 : SBY_UNLOCK;
+  return PERM.some(k => { const c = permCost(k); return c != null && have >= res + c; });
+}
+function dotBadge(bx, by) {
+  const sc = 1 + 0.12 * Math.sin(time * 6);
+  ctx.save(); ctx.translate(bx, by); ctx.scale(sc, sc);
+  ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+  text("!", 0, 1, 24, "#fff"); ctx.restore();
+}
+function drawPermIcon(k, cx, cy) { // PLACEHOLDER ART: existing icons with a code-drawn mark
+  if (k === "offline") { drawIcon("offline", cx, cy); return; }
+  const im = k === "rr" ? IMG.icon_recipe : IMG.icon_bank;
+  if (ok(im)) { const f = Math.min(80 / im.naturalWidth, 80 / im.naturalHeight); ctx.drawImage(im, cx - im.naturalWidth * f / 2, cy - im.naturalHeight * f / 2, im.naturalWidth * f, im.naturalHeight * f); }
+  if (k === "rr") wlStar(cx + 28, cy - 28, 18, "#ffd523");
+  else text("Rp", cx, cy + 30, 22, "#2e9a49", "center", INK, 4);
+}
+function drawPerm(p, b, yc) {
+  const x = b.x, w = b.w, cx = W / 2, rowH = 124;
+  const di = IMG.diamond; let tx = cx;
+  ctx.font = "34px " + FONT; const label = "Diamond kamu: " + fmt(save.diamonds || 0), lw = ctx.measureText(label).width;
+  if (ok(di)) { const dh = 40, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, cx - lw / 2 - dw / 2 - 6, yc + 130 - dh / 2, dw, dh); tx = cx + dw / 2 + 6; }
+  text(label, tx, yc + 132, 34, "#2f8fd8", "center", INK, 6);
+  p.rows = {};
+  PERM.forEach((k, i) => {
+    const ry = yc + 172 + i * (rowH + 12), rx = x + 20, rw = w - 40, c = permCost(k), max = c == null, can = !max && (save.diamonds || 0) >= c;
+    ctx.fillStyle = "#f3e6bd"; rr(rx, ry, rw, rowH, 22); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
+    ctx.fillStyle = "#fff7d6"; rr(rx + 12, ry + 12, 100, 100, 18); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
+    drawPermIcon(k, rx + 62, ry + 62);
+    if (can) dotBadge(rx + 104, ry + 18);
+    const name = k === "rr" ? "Resep Rahasia" : k === "modal" ? "Modal Awal" : UP_INFO.offline.name, lv = k === "rr" ? rrLv() : k === "modal" ? mdLv() : (save.offline || 0);
+    fitText(name, rx + 128, ry + 36, 30, rw - 128 - 290, INK, "left");
+    ctx.font = Math.min(30, 30) + "px " + FONT; const nw = Math.min(ctx.measureText(name).width, rw - 128 - 290);
+    ctx.fillStyle = "#3ab36c"; rr(rx + 138 + nw, ry + 20, 70, 32, 16); ctx.fill();
+    text("Lv " + lv, rx + 173 + nw, ry + 37, 20, "#fff");
+    const desc = k === "rr" ? "Penghasilan x1,05 per level (sekarang " + wlMultTxt(Math.pow(1.05, lv)) + ")"
+      : k === "modal" ? (max ? "Bank awal setelah Waralaba: " + rp(WL_MODAL[5]) : "Bank awal setelah Waralaba: " + rp(WL_MODAL[lv]) + " > " + rp(WL_MODAL[lv + 1]))
+      : UP_INFO.offline.desc();
+    fitText(desc, rx + 128, ry + 84, 21, rw - 128 - 212, "#7d6a52", "left");
+    const bt = { x: rx + rw - 196, y: ry + 22, w: 184, h: 80 }; p.rows[k] = bt;
+    drawBtnArt(max ? "brown" : can ? "green" : "red", bt.x, bt.y, bt.w, bt.h);
+    if (max) text("MAX!", bt.x + bt.w / 2, bt.y + bt.h / 2 - 2, 32, "#ffe9c2", "center", INK, 6);
+    else if (ok(di)) { const dh = 34, dw = dh * di.naturalWidth / di.naturalHeight; ctx.font = "30px " + FONT;
+      const tw = Math.min(ctx.measureText(fmt(c)).width, bt.w - 60 - dw), x0 = bt.x + bt.w / 2 - (dw + 6 + tw) / 2;
+      ctx.drawImage(di, x0, bt.y + bt.h / 2 - dh / 2 - 3, dw, dh); fitText(fmt(c), x0 + dw + 6, bt.y + bt.h / 2 - 2, 30, bt.w - 60 - dw, "#fff", "left", INK, 6); }
+    else fitText(fmt(c) + " Diamond", bt.x + bt.w / 2, bt.y + bt.h / 2 - 2, 26, bt.w - 20, "#fff", "center", INK, 6);
+  });
+  if (!wlSbyGate()) fitText("Tips: maksimalkan Kecepatan & Promosi Surabaya dulu", cx, yc + 618, 24, w - 60, "#7d6a52"); // D7: information only
+  p.no = { x: x + w / 2 - 110, y: b.y + b.h - 110, w: 220, h: 84 }; p.go = { x: -1, y: -1, w: 0, h: 0 };
+  drawBtnArt("brown", p.no.x, p.no.y, p.no.w, p.no.h);
+  text("Tutup", p.no.x + p.no.w / 2, p.no.y + p.no.h / 2 - 3, 36, "#fff", "center", INK, 7);
+}
+// one-time Resep Rahasia pointer after the first Waralaba (D9): information only, buys nothing
+let tipPanel = null;
+const wlTipDue = () => started && !noSave && save.wl.n >= 1 && !save.wl.tip && !tipPanel && !welcome && !adPanel && !adPend && !mine && !shop && !setPanel && !world && !wlPanel && !gpPanel && !tfPanel && !misPanel && !rkPanel && !save.wl.pr;
+function tipTap(x, y) { if (hit(tipPanel.btn, x, y)) { sfx.pop(); save.wl.tip = 1; tipPanel = null; writeSave(); } }
+function drawTip() {
+  ctx.fillStyle = "rgba(20,15,10,.6)"; ctx.fillRect(0, 0, W, H);
+  const w = 560, h = 380, x = W / 2 - w / 2, y = H / 2 - 220;
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 30); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  wlStar(x + 70, y + 62, 34, "#ffd523");
+  text("Resep Rahasia", W / 2 + 20, y + 62, 46, "#ffd523", "center", INK, 10);
+  fitText("Diamond untuk penghasilan", W / 2, y + 150, 32, w - 60, INK);
+  fitText("permanen x1,05 per level.", W / 2, y + 192, 32, w - 60, INK);
+  const b = tipPanel.btn = { x: W / 2 - 150, y: y + h - 110, w: 300, h: 84 };
+  drawBtnArt("green", b.x, b.y, b.w, b.h);
+  text("OK", W / 2, b.y + b.h / 2 - 3, 44, "#fff", "center", INK, 8);
+}
+// ---------- Ranks UI (Phase 02D-3) ----------
+// "Rank N · Title" centred on cx; shrinks to fit maxW. Rank 6: gold frame around the title (PLACEHOLDER ART, code-drawn)
+function rankLine(r, cx, cy, size, maxW, col = INK) {
+  const pre = "Rank " + r + " \u00b7 ", t = RANKS[r - 1].t, gold = r >= RANKS.length, pad = gold ? 12 : 0;
+  ctx.font = size + "px " + FONT; let wp = ctx.measureText(pre).width, wt = ctx.measureText(t).width, s = size;
+  if (wp + wt + 2 * pad > maxW) { s = Math.max(12, Math.floor(size * (maxW - 2 * pad) / (wp + wt))); ctx.font = s + "px " + FONT; wp = ctx.measureText(pre).width; wt = ctx.measureText(t).width; }
+  const x0 = cx - (wp + wt + 2 * pad) / 2, tx = x0 + wp + pad;
+  text(pre, x0, cy, s, col, "left");
+  if (gold) { const fh = s * 1.4; ctx.fillStyle = "#fff3b0"; rr(tx - pad, cy - fh / 2, wt + 2 * pad, fh, fh * 0.3); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = "#f0a500"; ctx.stroke(); }
+  text(t, tx, cy, s, col, "left");
+}
+// small fixed badge at the top-left of the Dunia map (never scrolls, not tappable)
+function drawRankBadge(m) {
+  const r = save.wl.rank, x = m.x + 12, y = m.y + 12, h = 46, maxW = m.w / 2 - 22 - 12 - 12; // ends left of the scroll arrow
+  ctx.font = "22px " + FONT; const w = Math.min(maxW, ctx.measureText("Rank " + r + " \u00b7 " + RANKS[r - 1].t).width + 36 + (r >= RANKS.length ? 24 : 0));
+  ctx.fillStyle = "#1e120a"; rr(x, y + 4, w, h, 23); ctx.fill();
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 23); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  rankLine(r, x + w / 2, y + h / 2 + 1, 22, w - 24);
+}
+// rank-up popup: information only (the gift was paid in the reset); wl.pr / wl.pd keep it across reloads
+let rkPanel = null;
+const rkDue = () => started && !noSave && save.wl.pr >= 2 && !rkPanel && !tipPanel && !welcome && !adPanel && !adPend && !mine && !shop && !setPanel && !world && !wlPanel && !gpPanel && !tfPanel && !misPanel;
+function rkTap(x, y) { if (hit(rkPanel.btn, x, y)) { sfx.pop(); save.wl.pr = 0; save.wl.pd = 0; rkPanel = null; writeSave(); } } // a failed write keeps pr on disk: shown again after reload
+function drawRank() {
+  rkPanel.t += 1 / 60;
+  const r = Math.min(save.wl.pr, save.wl.rank), d = save.wl.pd;
+  ctx.fillStyle = "rgba(20,15,10,.6)"; ctx.fillRect(0, 0, W, H);
+  const w = 580, h = 440, x = W / 2 - w / 2, y = H / 2 - 240;
+  ctx.fillStyle = "#fff7d6"; rr(x, y, w, h, 30); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  wlStar(x + 70, y + 62, 34, "#ffd523");
+  text("Naik Rank!", W / 2 + 20, y + 62, 50, "#ffd523", "center", INK, 10);
+  rankLine(r, W / 2, y + 150, 38, w - 60);
+  if (d > 0) { // total gifts of every rank gained
+    const lab = "+" + fmt(d) + " Diamond"; ctx.font = "40px " + FONT; const tw = ctx.measureText(lab).width, di = IMG.diamond, dh = 44, dw = ok(di) ? dh * di.naturalWidth / di.naturalHeight : 0, sx = W / 2 - (tw + dw + 10) / 2;
+    if (ok(di)) ctx.drawImage(di, sx, y + 228 - dh / 2, dw, dh);
+    text(lab, sx + dw + 10, y + 228, 40, "#2f8fd8", "left", INK, 7);
+  } else fitText("Hadiah rank ini sudah diterima.", W / 2, y + 228, 28, w - 60, "#7d6a52"); // gift already paid earlier: no "+0 Diamond"
+  const b = rkPanel.btn = { x: W / 2 - 150, y: y + h - 110, w: 300, h: 84 };
+  drawBtnArt("green", b.x, b.y, b.w, b.h);
+  text("OK", W / 2, b.y + b.h / 2 - 3, 44, "#fff", "center", INK, 8);
 }
 function island(cx, cy, r, seed) { // wobbly island blob
   ctx.beginPath();
@@ -998,7 +1181,7 @@ function drawWorld() {
       ctx.fillStyle = "#ffd523"; rr(lx - 17, ly - 7, 34, 27, 6); ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
       ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(lx, ly + 5, 4, 0, 7); ctx.fill();
     } else if (art) {}
-    else if (known) { // locked city: padlock
+    else if (known || c.needStars) { // locked city: padlock (02D-2: City 4/5 too)
       const lx = p.x, ly = p.y - 18 + bob;
       ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(lx, ly - 10, 17, Math.PI, 0); ctx.stroke();
       ctx.fillStyle = "#ffd523"; rr(lx - 27, ly - 10, 54, 42, 9); ctx.fill(); ctx.lineWidth = 5; ctx.stroke();
@@ -1020,7 +1203,7 @@ function drawWorld() {
     ctx.fillStyle = cur ? "#3ab36c" : "#8a5a2e"; rr(p.x - nw / 2, p.y + 47, nw, 50, 25); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
     text(c.name, p.x, p.y + 72, 30, "#fff", "center", INK, 6);
     const un = cityCost(c);
-    const tag = cur ? "Sedang main" : cityOpen(c) ? (c.mine ? "Ketuk untuk masuk" : "Ketuk untuk main") : !known ? "Rahasia" : !prevOpen(c) ? "Terkunci" : un ? (playable(c) ? "" : "Segera · ") + "Buka: " + costText(un) : "Segera hadir";
+    const tag = cur ? "Sedang main" : cityOpen(c) ? (c.mine ? "Ketuk untuk masuk" : "Ketuk untuk main") : c.needStars ? (save.wl.stars >= c.needStars ? "Segera Hadir" : "Butuh " + c.needStars + " Bintang") : !known ? "Rahasia" : !prevOpen(c) ? "Terkunci" : un ? (playable(c) ? "" : "Segera · ") + "Buka: " + costText(un) : "Segera hadir";
     ctx.font = "20px " + FONT; const tw = ctx.measureText(tag).width + 28;
     ctx.fillStyle = cur ? "#ffd523" : "#fff7d6"; rr(p.x - tw / 2, p.y + 104, tw, 32, 16); ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
     text(tag, p.x, p.y + 121, 20, cur ? INK : "#7d6a52");
@@ -1039,7 +1222,7 @@ function drawWorld() {
     if (ma <= 0) wd.msg = null;
     else { ctx.globalAlpha = ma; const q = worldMsgBox(wd.msg.text, m); ctx.fillStyle = "#3b2412"; rr(q.x, q.y, q.w, q.h, 28); ctx.fill(); text(wd.msg.text, W / 2, q.y + 28, q.size, "#fff"); ctx.globalAlpha = 1; }
   }
-  if (wlShow()) drawWlBtn(); // on top of islands and map messages
+  if (wlShow()) { drawRankBadge(m); drawWlBtn(); } // on top of islands and map messages; the badge takes no taps (02D-3)
   ctx.restore();
 }
 
@@ -1271,7 +1454,10 @@ if (!save.life) { // lifetime stats; old saves start from what they already did
   save.life = { served, earned, taps: 0, fever: 0, rich: 0, mineDia: 0, ups: 0 };
 }
 if (!save.daily || typeof save.daily !== "object") save.daily = { n: 0, last: "" }; // n = rewards claimed, last = day of the last claim
-if (!save.ach || typeof save.ach !== "object") save.ach = {}; // category -> tiers claimed
+// 02D-4: a damaged container (null, array, wrong type) is left as it is until achRepair(), so a save made during
+// loading can never store it as a valid empty {} (which would make reached tiers claimable again)
+const achBad = save.ach !== undefined && (save.ach === null || typeof save.ach !== "object" || Array.isArray(save.ach));
+if (save.ach === undefined) save.ach = {}; // category -> tiers claimed (only a missing value starts empty)
 save.seenT = Math.max(+save.seenT || 0, Date.now());
 const clockBack = () => Date.now() < (save.seenT || 0) - 10 * 60e3;
 function lifeAdd(k, n = 1) { save.life[k] = (save.life[k] || 0) + n; if (save.mis) for (const m of save.mis.list) if (m.k === k && !m.done) m.got = Math.min(m.need, m.got + n); }
@@ -1316,17 +1502,20 @@ const misAllDone = () => save.mis && save.mis.list.every(m => m.done);
 function claimMisBonus() { if (!misAllDone() || save.mis.bonus) { sfx.no(); return false; } save.mis.bonus = 1; giveReward(MIS_BONUS); return true; }
 // achievements: tiers per category, each tier pays diamonds once
 const ACH = [
-  { k: "served", name: "Pembeli", need: [100, 1e3, 1e4, 1e5], dia: [2, 5, 10, 20], txt: n => "Layani " + fmt(n) + " pembeli" },
-  { k: "earned", name: "Juragan", need: [1e6, 1e9, 1e12, 1e15], dia: [2, 5, 10, 20], txt: n => "Hasilkan total " + rp(n) },
+  { k: "served", name: "Pembeli", need: [100, 1e3, 1e4, 1e5, 1e6], dia: [2, 5, 10, 20, 50], txt: n => "Layani " + fmt(n) + " pembeli" }, // 1e6 tier: 02D-4
+  { k: "earned", name: "Juragan", need: [1e6, 1e9, 1e12, 1e15, 1e18, 1e21], dia: [2, 5, 10, 20, 25, 50], txt: n => "Hasilkan total " + rp(n) }, // 1e18, 1e21: 02D-4
   { k: "city", name: "Penjelajah", need: [2, 3, 4], dia: [5, 10, 20], txt: n => "Buka " + CITIES[n - 1].name },
   { k: "standMax", name: "Toko Impian", need: [1, 2, 3], dia: [5, 10, 15], txt: n => "Toko terbaik di " + n + " kota" },
   { k: "fever", name: "Super Cepat", need: [10, 100, 1000], dia: [2, 5, 15], txt: n => "SUPER CEPAT " + fmt(n) + "x" },
   { k: "rich", name: "Sultan", need: [10, 100, 1000], dia: [3, 10, 20], txt: n => "Layani " + fmt(n) + " pembeli kaya" },
   { k: "lantai", name: "Penambang", need: [2, 3], dia: [5, 10], txt: n => "Buka Lantai " + n + " Tambang" },
-  { k: "mineDia", name: "Diamond", need: [100, 1e3, 1e4], dia: [5, 10, 20], txt: n => "Ambil " + fmt(n) + " diamond Tambang" },
+  { k: "mineDia", name: "Diamond", need: [100, 1e3, 1e4, 1e5, 1e6], dia: [5, 10, 20, 25, 50], txt: n => "Ambil " + fmt(n) + " diamond Tambang" }, // mine collections, not diamonds owned; 1e5, 1e6: 02D-4
   { k: "daily", name: "Setia", need: [7, 30], dia: [10, 25], txt: n => "Ambil hadiah harian " + n + "x" },
+  { k: "wl", name: "Waralaba", need: [1, 3, 5, 10, 20], dia: [5, 10, 15, 25, 40], txt: n => "Waralaba " + n + "x" }, // 02D-4: number of Waralaba done (last category)
 ];
+// tiers are counted by position: new tiers only ever go at the end of a list, so old claim counts keep their meaning
 function achVal(k) {
+  if (k === "wl") return Math.floor(save.wl.n) || 0;
   if (k === "city") return save.unlocked.length;
   if (k === "lantai") return save.mine.sh.filter(v => v > 0).length;
   if (k === "daily") return save.daily.n;
@@ -1335,17 +1524,68 @@ function achVal(k) {
 }
 const achTier = a => save.ach[a.k] || 0;
 const achReady = a => achTier(a) < a.need.length && achVal(a.k) >= a.need[achTier(a)];
-function claimAch(a) { if (!achReady(a)) { sfx.no(); return false; } giveReward({ dia: a.dia[achTier(a)] }); save.ach[a.k] = achTier(a) + 1; writeSave(); return true; }
+// claim (02D-4): tier and diamonds change together and are saved in ONE write. A failed write turns saving off
+// (the 02B Waralaba safeguard), so no autosave can store the claim later, and the game reloads from the untouched save.
+function claimAch(a) {
+  if (noSave || saveLock || !achReady(a)) { sfx.no(); return false; }
+  const tier = achTier(a) + 1, dia = (save.diamonds || 0) + a.dia[tier - 1]; // prepare
+  save.ach[a.k] = tier; save.diamonds = dia; // apply both, nothing in between can fail
+  if (!writeSave()) { achFail(); return false; }
+  try { diaPulse = 1; sfx.unlock(); } catch (e) {} // effects only after the save: they can never undo the claim
+  return true;
+}
+function achFail() {
+  noSave = true; saveLock = true; misPanel = null;
+  try { sfx.no(); } catch (e) {}
+  toast = { t: 0, text: "Gagal menyimpan. Memuat ulang..." };
+  setTimeout(() => location.reload(), 1500);
+}
+// save repair (02D-4), run once after loading: claim counts are whole numbers 0..tiers. A damaged value becomes the
+// number of tiers already reached in a row (no payout, no save); if progress cannot be read, the category counts as done.
+function achRepair(bad) {
+  if (bad) save.ach = {}; // damaged container: replaced here, then every category gets its reached tiers below
+  const unreadable = k => (k === "mineDia" && save.life.mineDia !== undefined && !(Number.isFinite(save.life.mineDia) && save.life.mineDia >= 0)) || (k === "lantai" && !Array.isArray(save.mine.sh));
+  for (const a of ACH) {
+    const n = a.need.length, v = save.ach[a.k];
+    if (!bad && v === undefined) continue; // never claimed (also the new "wl" key on old saves)
+    if (!bad && Number.isInteger(v) && v >= 0) { if (v > n) save.ach[a.k] = n; continue; } // valid; kept even if progress went down
+    let r = 0;
+    try { if (unreadable(a.k)) r = n; else { const val = achVal(a.k); while (r < n && val >= a.need[r]) r++; } } catch (e) { r = n; }
+    save.ach[a.k] = r;
+  }
+}
 const misCount = () => (dailyReady() ? 1 : 0) + (save.mis ? save.mis.list.filter(m => !m.done && m.got >= m.need).length + (misAllDone() && !save.mis.bonus ? 1 : 0) : 0) + ACH.filter(achReady).length;
 
 let misPanel = null;
 function misIconBox() { return { x: 14, y: (HUD.diaY || SAFE_T + 300) + 40, w: 104, h: 104 }; }
-function openMisi(tab) { sfx.pop(); misRoll(); misPanel = { t: 0, tab: tab || (dailyReady() ? 0 : 1), btns: [] }; }
+function openMisi(tab) { sfx.pop(); misRoll(); misPanel = { t: 0, tab: tab || (dailyReady() ? 0 : 1), btns: [], scroll: 0, v: 0, drag: null, list: [] }; }
 function misTap(x, y) {
   const p = misPanel;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); misPanel = null; return; }
   for (const b of p.btns) if (hit(b.r, x, y)) { b.f(); return; }
+  // Prestasi list (02D-4): a touch in the list starts a drag; a claim happens on finger-up only if it was a tap
+  // a touch while the list still slides only stops it (stop-only): no claim from this gesture, even if it is a tap
+  if (p.tab === 2 && p.view && hit(p.view, x, y)) { const stop = Math.abs(p.v) > 5; p.v = 0; p.drag = { y, s0: p.scroll, moved: 0, lastY: y, t: performance.now(), stop }; }
 }
+const achMaxScroll = p => p.view ? Math.max(0, p.content - p.view.h) : 0;
+cv.addEventListener("pointermove", e => {
+  const p = misPanel; if (!p || !p.drag) return;
+  const y = e.clientY / SC, d = p.drag;
+  d.moved = Math.max(d.moved, Math.abs(y - d.y));
+  const now = performance.now(); p.v = (y - d.lastY) / Math.max(1, now - d.t) * 1000; d.lastY = y; d.t = now;
+  p.scroll = Math.max(0, Math.min(achMaxScroll(p), d.s0 - (y - d.y)));
+});
+cv.addEventListener("pointerup", e => {
+  const p = misPanel; if (!p || !p.drag) return;
+  const d = p.drag; p.drag = null;
+  if (d.stop || d.moved > 12) return; // a stop-only touch or a scroll, never a claim
+  p.v = 0;
+  const x = e.clientX / SC, y = e.clientY / SC;
+  if (p.tab !== 2 || !p.view || !hit(p.view, x, y)) return; // only the visible part of the list
+  for (const b of p.list) if (hit(b.r, x, y)) { b.f(); return; }
+});
+cv.addEventListener("pointercancel", () => { const p = misPanel; if (p) { p.drag = null; p.v = 0; } }); // cancelled touch: no drag left active, no claim
+cv.addEventListener("wheel", e => { const p = misPanel; if (!p || p.tab !== 2) return; p.scroll = Math.max(0, Math.min(achMaxScroll(p), p.scroll + e.deltaY)); }, { passive: true });
 function drawMisIcon() {
   const b = misIconBox(), im = IMG.diamond_x10, n = misCount(), bob = n ? Math.sin(time * 4 + 1) * 4 : 0;
   ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2 + bob);
@@ -1432,22 +1672,38 @@ function drawMisi() {
     rewardLine(MIS_BONUS, cx + 18, ry + 74, 24);
     smallBtn(p, save.mis && save.mis.bonus ? "brown" : done ? "green" : "red", save.mis && save.mis.bonus ? "SELESAI" : done ? "KLAIM" : "Belum", cx + cw - 196, ry + 14, 182, 76, done && !save.mis.bonus ? claimMisBonus : null);
     fitText("Misi baru setiap hari", W / 2, ry + 138, 22, cw, "#7d6a52", "center");
-  } else { // achievements: the next tier of each category
-    const rh = Math.min(96, (ch - 8) / ACH.length - 8);
+  } else { // achievements: the next tier of each category; fixed rows in a scrolling list (02D-4)
+    const rh = 104, gap = 8, bh = 88, view = { x: cx, y: cy, w: cw, h: ch };
+    p.view = view; p.content = ACH.length * rh + (ACH.length - 1) * gap; p.list = [];
+    const maxS = achMaxScroll(p);
+    if (!p.drag && Math.abs(p.v) > 5) { p.scroll -= p.v / 60; p.v *= 0.93; } // momentum, like the mine list
+    p.scroll = Math.max(0, Math.min(maxS, p.scroll || 0));
+    ctx.save(); ctx.beginPath(); ctx.rect(cx - 4, cy, cw + 8, ch); ctx.clip();
     ACH.forEach((ac, i) => {
-      const ry = cy + i * (rh + 8), tier = achTier(ac), all = tier >= ac.need.length, can = achReady(ac);
+      const ry = cy + i * (rh + gap) - p.scroll;
+      if (ry + rh < cy || ry > cy + ch) return; // outside the list area
+      const tier = achTier(ac), all = tier >= ac.need.length, can = achReady(ac);
       ctx.fillStyle = all ? "#d8e9c4" : can ? "#fff3a0" : "#f3e6bd"; rr(cx, ry, cw, rh, 18); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#d9c49a"; ctx.stroke();
       // stars = tiers done
-      for (let s = 0; s < ac.need.length; s++) text("★", cx + 20 + s * 22, ry + 24, 22, s < tier ? "#f0a500" : "#d9c49a", "center");
-      fitText(ac.name, cx + 20 + ac.need.length * 22 + 8, ry + 25, 24, 220, INK, "left");
+      for (let s = 0; s < ac.need.length; s++) text("★", cx + 20 + s * 22, ry + 28, 22, s < tier ? "#f0a500" : "#d9c49a", "center");
+      fitText(ac.name, cx + 20 + ac.need.length * 22 + 8, ry + 29, 24, 220, INK, "left");
       const n = ac.need[Math.min(tier, ac.need.length - 1)];
-      fitText(all ? "Semua selesai!" : ac.txt(n), cx + 18, ry + rh - 24, 20, cw - 230, "#7d6a52", "left");
-      if (!all) { bar(cx + 300, ry + 12, cw - 300 - 212, 24, achVal(ac.k) / n); }
-      if (all) smallBtn(p, "brown", "SELESAI", cx + cw - 196, ry + rh / 2 - 32, 182, 64, null);
-      else { const lab = "+" + ac.dia[tier]; smallBtn(p, can ? "green" : "red", lab, cx + cw - 196, ry + rh / 2 - 32, 182, 64, can ? () => claimAch(ac) : null);
-        if (ok(IMG.diamond)) { const di = IMG.diamond, dh = 30, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, cx + cw - 196 + 24, ry + rh / 2 - 17, dw, dh); } }
+      fitText(all ? "Semua selesai!" : ac.txt(n), cx + 18, ry + rh - 28, 20, cw - 230, "#7d6a52", "left");
+      if (!all) { bar(cx + 300, ry + 18, cw - 300 - 212, 24, achVal(ac.k) / n); }
+      const bx = cx + cw - 196, by = ry + (rh - bh) / 2;
+      if (all) smallBtn(p, "brown", "SELESAI", bx, by, 182, bh, null);
+      else { const lab = "+" + ac.dia[tier]; smallBtn(p, can ? "green" : "red", lab, bx, by, 182, bh, null); // taps go through p.list (finger-up)
+        if (can) p.list.push({ r: { x: bx, y: by, w: 182, h: bh }, f: () => claimAch(ac) });
+        if (ok(IMG.diamond)) { const di = IMG.diamond, dh = 30, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, bx + 24, ry + rh / 2 - 17, dw, dh); } }
     });
+    ctx.restore();
+    if (maxS > 0) { // thin scrollbar in the panel colours, only when the list is longer than the area
+      const th = Math.max(40, ch * ch / p.content), tyb = cy + (ch - th) * p.scroll / maxS;
+      ctx.fillStyle = "#e3d3a6"; rr(cx + cw + 5, cy, 8, ch, 4); ctx.fill();
+      ctx.fillStyle = "#d9c49a"; rr(cx + cw + 5, tyb, 8, th, 4); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#7d6a52"; ctx.stroke();
+    }
   }
+  if (p.tab !== 2) { p.view = null; p.drag = null; }
   ctx.restore();
 }
 // ---------- Transfer Uang via the World Bank ----------
@@ -1692,7 +1948,7 @@ function drawBar() {
       if (b.k === "transfer" && !ok(im)) drawTransferIcon(b.x + b.w / 2, b.y + dy + 48, 0.62);
       else if (ok(im)) { const h = 70, w = h * im.naturalWidth / im.naturalHeight; ctx.drawImage(im, b.x + b.w / 2 - w / 2, b.y + dy + 12, w, h); }
       text(b.k === "world" ? "Dunia" : b.k === "gamepass" ? "Gamepass" : b.k === "transfer" ? "Transfer" : "Upgrade", b.x + b.w / 2, b.y + dy + 102, 24, "#fff", "center", INK, 6);
-      if (b.k === "upgrade" && anyBuyable()) { // "!" badge when something can be bought
+      if ((b.k === "upgrade" && anyBuyable()) || (b.k === "world" && wlDot())) { // "!" badge: Upgrade when something can be bought; Dunia for permanent upgrades (02C)
         const bx = b.x + b.w - 10, by = b.y + dy + 8, sc = 1 + 0.12 * Math.sin(time * 6);
         ctx.save(); ctx.translate(bx, by); ctx.scale(sc, sc);
         ctx.fillStyle = "#e8483f"; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill(); ctx.lineWidth = 3.5; ctx.stroke();
@@ -1793,6 +2049,8 @@ function draw() {
   if (tfPanel) drawTransfer();
   if (misPanel) drawMisi();
   if (adPanel) drawAdPanel();
+  if (rkPanel) drawRank();
+  if (tipPanel) drawTip();
   drawToast();
   if (welcome) drawWelcome();
 }
@@ -1841,6 +2099,14 @@ function drawShop() {
   const ic = IMG.icon_toko;
   if (ok(ic)) { const ih = 118, iw = ih * ic.naturalWidth / ic.naturalHeight; ctx.drawImage(ic, x + 28, y + 2, iw, ih); }
   text("Upgrade", x + 186, y + 62, 50, "#fff", "left", INK, 9);
+  if (wlShow()) { // "Diamond menganggur" pill (02C, D5/D6): information only
+    ctx.font = "50px " + FONT; const px = x + 186 + ctx.measureText("Upgrade").width + 22, pr = x + w - 40, pw = pr - px, py = y + 30, ph = 66, di = IMG.diamond;
+    ctx.fillStyle = "#1e120a"; rr(px, py + 5, pw, ph, 26); ctx.fill();
+    ctx.fillStyle = "#fff7d6"; rr(px, py, pw, ph, 26); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    let tx = px + 14; if (ok(di)) { const dh = 34, dw = dh * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, px + 10, py + ph / 2 - dh / 2, dw, dh); tx = px + 16 + dw; }
+    fitText("Diamond menganggur", tx, py + 20, 17, pr - 12 - tx, "#7d6a52", "left");
+    fitText(fmt(diaIdle()), tx, py + 46, 26, pr - 12 - tx, "#2f8fd8", "left", INK, 0);
+  }
   // close
   const c = { x: x + w - 58, y: y - 18, w: 64, h: 64 }; s.close = c;
   ctx.fillStyle = "#1e120a"; ctx.beginPath(); ctx.arc(c.x + 32, c.y + 36, 30, 0, 7); ctx.fill();
@@ -1926,6 +2192,7 @@ const MINE = {
   wh: { cap: 60, top: 8000, up: 1e5 }, // Lv 50 holds ~12 h of full production (10.5/min)
 };
 if (!save.mine) save.mine = { sh: [1, 0, 0], lift: 1, wh: 1, stock: 0, at: Date.now() };
+achRepair(achBad); // 02D-4: every progress source is loaded by now
 const mineOpen = () => save.unlocked.includes("tambang");
 const mineCurve = (a, b, lv) => a * Math.pow(b / a, (Math.min(lv, MINE.max) - 1) / (MINE.max - 1));
 const shV = (i, lv) => lv ? mineCurve(MINE.shafts[i].rate, MINE.shafts[i].top, lv) : 0;
