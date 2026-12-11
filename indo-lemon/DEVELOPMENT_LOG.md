@@ -2,6 +2,35 @@
 
 Newest first. Commit hashes are on branch `ccr-804f5c6d-1c9c56`. Balance numbers and evidence: `BALANCE_AUDIT.md`.
 
+## 2026-12-11: Phase 02D-4 achievements (uncommitted, APPROVED by user after final audit)
+- Scope: `web/index.html` only. Not committed, not pushed, not published. The six UNRECOVERED planning points stay unresolved.
+- Categories: new last category Waralaba (key `wl`, number of Waralaba done: 1/3/5/10/20, +5/10/15/25/40 diamonds). Tiers appended, old tiers unchanged: Pembeli + 1e6 (+50), Juragan + 1e18 / 1e21 (+25 / +50), Diamond keeps counting diamonds collected from the Tambang (`life.mineDia`, not diamonds owned), + 1e5 / 1e6 (+25 / +50).
+- Claim (`claimAch`): tier and diamonds change together and are saved in one write; effects only after the save. A failed write turns saving off (`noSave`, `saveLock`), shows "Gagal menyimpan. Memuat ulang..." and reloads (same protection as the 02B reset). Refused while saving is off or locked. `claimDaily()`, `claimMis()` and `giveReward()` unchanged.
+- Save repair (`achRepair`, once after loading): valid counts kept (capped at the tier count); a damaged value or container becomes the tiers already reached, with no payout and no save; unreadable progress counts the category as done.
+- Prestasi tab: fixed 104 px rows, 182x88 claim buttons, vertical scroll list with scrollbar, momentum and mouse wheel; a claim happens on finger-up only for a tap (12 px). Fixes the existing row overlap on tablets.
+- Review corrections: (1) a damaged `save.ach` stays unchanged until `achRepair()` (future-proof protection: on the current load order the only load-time save, `rollAdKind()`, runs before the old reset line, so the previous code was already safe and no duplicate payout existed on the actual load path); (2) a touch on a sliding list only stops it and never claims; (3) `pointercancel` clears the drag and speed.
+- Tests: 67/67 new headless tests (data, claim, repair, list, corrections). Regression: 02A 49, 02B 134, 02C 63, 02D-1 30, 02D-2 26, 02D-3 25, tablet 35, all passed. Browser at 360x640, 390x844, 412x915, 768x1024, 800x1040: claim buttons 44-97.8 CSS px, list scrolls to the end, drag and stop-only touches never claim, a tap claims once (disk = memory), 0 page errors. A9 `3h` and `week` byte-identical to the 02D baseline (new tiers not reached in these runs). Banned words: 0.
+- Mutation checks: 6 of 7 caught. The one not caught restores the old line for correction 1; it behaves the same on the current load order (see above). A probe with a save added between that line and `achRepair()` showed the corrected code keeps `null` on disk while the old code writes `{}`.
+- Open: `claimDaily()` has the older save-order weakness (out of scope). On desktop a mouse release outside the canvas keeps the drag until the next press; a second finger replaces the first one's drag (same as the world and mine lists). `FREE_IAP` still true (release blocker).
+- Approval: user approved Testing and the Final Audit of Phase 02D-4. Phase 02D-5 (documentation package) not started.
+
+## 2026-12-11: Phase 02D ranks, City 4/5 slots, rank UI, tablet hotfix (uncommitted, APPROVED by user)
+- Plan: approved 2026-12-11 (decisions C1-C9 in `PHASE_02_DESIGN.md` section 23.2; six additional open points approved, answers UNRECOVERED (not in project docs)). File: `web/index.html` only. Not committed, not pushed, not published.
+- 02D-1 rank core: `RANKS` table (R1 0 Bintang Pedagang Kaki Lima; R2 10 Juragan Lemon; R3 30 Pengusaha; R4 60 Bos Waralaba; R5 100 Konglomerat; R6 200 Sultan Lemon; titles provisional), `rankOf()`, `rankGifts()`. Rank gifts (diamonds) paid once per rank on reset; `wl.gift` never decreases. Load repair for `wl.rank`, `wl.gift`, `wl.pr`, `wl.pd`. Tests: 30 passed.
+- 02D-2 city unlock: City 4 and 5 need 30 and 100 Bintang (from `RANKS`). Locked slots show "Butuh N Bintang", then "Segera Hadir", name "???", never openable yet. Surabaya rule unchanged (Yogyakarta and Tambang first; 400 diamonds before Rank 4; Rank 4 keeps it open). Tests: 26 passed.
+- 02D-3 rank UI: rank badge on the Dunia map, rank-up popup (`rkPanel`) with the diamond gift, Waralaba panel grew to 974 design px with rows shifted. Tests: 25 passed. Test edits: 02B X4 regex accepts the badge line; 02C C7 closes the popup first (C7b).
+- Tablet hotfix: at 768x1024 and 800x1040 the panel was cut off (bottom 1014 > H 960). `wlBox()` now scales the whole panel uniformly about its top when the screen is too short (`k`); `wlToDesign()` inverts it for taps; `drawWl()` applies the transform inside its existing `ctx.save()` / `ctx.restore()`. Phones (360x640, 390x844): k = 1, unchanged. Tests: 35 passed.
+- Final verification (no code changes): screenshots at 768x1024, 800x1040 and 360x640, main and YAKIN?. Browser reset test on a dedicated fixture at all three sizes: reset runs, Bintang 20 -> 35, rank 3, gift paid once (+100 diamonds), popup pending, backup equals pre-reset save, disk equals memory, 0 page errors. Phone comparison (pre-hotfix vs current): YAKIN? panel identical; main screen differs by 42 px, all in background scenery outside the panel.
+- Regression: 02A 49, 02B 134, 02C 63, 02D-1 30, 02D-2 26, 02D-3 25, tablet 35, all passed. A9 `3h` and `week` byte-identical. Banned words: 0.
+- Approval: user approved Phase 02D-3 and the tablet hotfix. Phase 02D-4: APPROVED, see the 02D-4 entry above.
+- Open: `FREE_IAP` still true (release blocker). 42 px buttons on 360-wide phones (existing, not changed).
+
+## 2026-12-11: Phase 02C diamond upgrades (uncommitted, waiting for user audit)
+- Plan: `PHASE_02_DESIGN.md` section 22 (D1-D10, R1 reserve); results 22.13. File: `web/index.html` only.
+- Added: "Permanen" tab in the Waralaba panel (Resep Rahasia, Modal Awal, Untung Offline), red "!" (Waralaba button, Dunia tab, Permanen tab, rows) with the Surabaya-first gate and 400 reserve, "Diamond menganggur" pill in the Upgrade panel, D7 tip line, one-time Resep Rahasia pointer, "Tetap:" text.
+- Review round: Resep Rahasia and Modal Awal count toward "Beli upgrade"; decimal commas on the Waralaba and Permanen tabs. Tests: 63 02C, 131 02B, 49 02A, A9 identical, browser 0 errors.
+- Tests: 58 new headless tests, 11 mutation checks (10 caught; one redundant guard), 02B 131, 02A 49, A9 byte-identical, browser both sizes 0 errors.
+
 ## 2026-12-11: Phase 02B Waralaba button, panel, reset (commit 18a5183, final audit approved)
 - Plan: `PHASE_02_DESIGN.md` section 21 (D1-D8 approved; results in 21.14). File: `web/index.html` only.
 - Added: Waralaba button on the Dunia map (code-drawn placeholder star), panel (Bintang, +gain, multiplier now > after, Bintang per jam, +25% suggestion line, reset/keep lists, fastest run), two-step confirm with 1 s arming, reset `doWaralaba()` (backup `indo-lemon-save-prev`, coins/diamonds in flight and whole mine diamonds settled once, one save write), Surabaya unlock now needs Yogyakarta AND Tambang.

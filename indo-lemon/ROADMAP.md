@@ -23,7 +23,15 @@ Not finished (carried into Phase 02, see KNOWN_ISSUES.md):
 - Misi uses a placeholder icon (issue 7).
 
 ## Phase 02: IN PROGRESS (design: `PHASE_02_DESIGN.md`)
-- 02A Foundation: DONE (commit bb6676c, 2026-12-11). 02B Waralaba: DONE (commit 18a5183, 2026-12-11; section 21). 02C: not started, needs approval.
+- 02A Foundation: DONE (commit bb6676c, 2026-12-11). 02B Waralaba: DONE (commit 18a5183, 2026-12-11; section 21). 02C diamond upgrades: APPROVED (uncommitted, section 22).
+- 02D Ranks, City 4/5 slots, rank UI (uncommitted, section 23):
+  - 02D-1 Rank core: APPROVED
+  - 02D-2 City unlock: APPROVED
+  - 02D-3 Rank UI and tablet layout hotfix: APPROVED
+  - 02D-4 Achievements: APPROVED
+  - 02D-5 Documentation: NOT STARTED
+  - 02D interim documentation (02D-1 to 02D-3): DONE
+  - Six open planning points: approved (user, 2026-12-11), answers not recorded in the project docs. See `PHASE_02_DESIGN.md` section 23.2.
 
 ### Original Phase 01 recommendations
 Decision for the user first: how to remove the diamond surplus (issue 1). Options from the audit: a scaling diamond sink, a slower mine near its cap, or prestige (the audit's recommendation for weeks-long play). Phase 02 should not start until this is chosen.

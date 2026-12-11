@@ -70,7 +70,7 @@ Severity: **High** = breaks a stated rule or blocks release. **Medium** = econom
 ### 16. Waralaba map button is a fixed overlay (Low, UI)
 - Bottom-right of the Dunia map, drawn last (above islands and map messages). When the map is scrolled, an island can pass under it; the button takes taps in its own box (the city stays tappable outside it). Map messages sit above the button (and shrink to fit the map width), so they are never covered (fixed 2026-12-11).
 
-
+## Resolved after Phase 01
 
 ### Issue 3: ad reward without success callback, double reward (ad hotfix, 2026-12-11)
 - Was: native path set a 9999 s countdown that granted `giveAd()` at 0 with no callback; a late SDK answer could grant again.

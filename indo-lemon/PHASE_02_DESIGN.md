@@ -1203,3 +1203,213 @@ Table 4.5 said mine stock "then 0". Collect takes whole diamonds only, so the re
 - `worldMsgBox()`: when the Waralaba button shows, the map message pill sits 14 px above the button and shrinks its font to fit the map width; without the button it stays at the old place and size (pre-Surabaya players see no change). Button drawing order and hit area unchanged.
 - Tests: `test02b.js` 131 passed (+U14 above the button, +U15 old place without the button). Browser `t_msg.js`: 4 messages (short to very long) x 3 scroll positions x 390x844 and 360x640 = 24 cases: all above the button, inside the map, text fits; 0 page errors. Full browser test 0 errors; 02A 49 passed; A9 3h/week byte-identical.
 
+
+## 22. Phase 02C diamond upgrades: implementation plan (decisions D1-D10 approved 2026-12-11; nothing implemented)
+
+### 22.1 Scope
+In: Resep Rahasia and Modal Awal purchases, "Permanen" tab in the Waralaba panel (also shows Untung Offline), "!" indicator, "Diamond menganggur" pill, Surabaya-first hint line, one-time Resep Rahasia pointer, "Tetap:" text. Out: 02D (ranks, rank gifts and shortcuts, City 4/5 slots, achievement tiers), 02E (rebalance, Target Waralaba). No new formulas, costs or limits.
+
+Already in place from 02A/02B (no change): `wl.rr`, `wl.modal`, `wl.tip` in the save, repaired on load and kept by Waralaba; `wlMult()` = (1 + 0.1 x stars) x 1.05^rr; reset bank = `WL_MODAL[min(5, modal)]`.
+
+### 22.2 Decisions
+| # | Decision |
+|---|---|
+| D1 | New "Permanen" tab in the Waralaba panel with Resep Rahasia, Modal Awal and Untung Offline. Untung Offline also stays in the Upgrade panel (same upgrade, two places). |
+| D2 | Permanent upgrades are available when `wlShow()` is true (Surabaya unlocked or a Waralaba done). |
+| D3 | No indicator before Surabaya on the first run (Phase 01 behavior kept: still no Untung Offline badge on the Upgrade tab). |
+| D4 | "!" gate (option B): Surabaya not open -> diamonds must cover the 400 Surabaya unlock (see 22.9 R1 for the exact reading); Surabaya open -> Surabaya Kecepatan 16 and Promosi 21 in this run. In both cases an affordable, not-maxed permanent upgrade must exist. Buying never changes or bypasses the Surabaya unlock rules. |
+| D5 | Diamond menganggur = max(0, diamonds - Surabaya rebuild still needed): 400 if Surabaya is locked, plus remaining Kecepatan to 16, Promosi to 21 and Surabaya Resep to Lv 25. |
+| D6 | "Diamond menganggur" shown as a pill in the Upgrade panel header, only when `wlShow()`. |
+| D7 | Permanen tab shows "Tips: maksimalkan Kecepatan & Promosi Surabaya dulu" while the Surabaya gate (D4) is closed. Never blocks buying. |
+| D8 | One tap buys one level, like the Upgrade panel; affordability and max are checked again inside the buy function before diamonds are subtracted. |
+| D9 | One-time pointer exactly as 22.6; waits for welcome, ad panel and mine screen; never buys anything. |
+| D10 | Waralaba panel "Tetap:" line mentions permanent upgrades. |
+
+### 22.3 Costs and formulas (rechecked against 5.2 by computing them, 2026-12-11)
+| Item | Formula in code | Check |
+|---|---|---|
+| Resep Rahasia next level | `round(1000 x 1.35^rr)` (rr = levels owned; = design `1.35^(level-1)`) | L1 1,000; L5 3,322 (total 9,955, x1.28); L10 14,894 (total 54,590, x1.63); L15 66,784; L20 299,462 (total 1,152,211, x2.65): all match 5.2 |
+| Resep Rahasia effect | x1.05 per level inside `wlMult()` (already, 02A) | immediate, all cities incl. background |
+| Modal Awal next level | `500 x 2^modal`, max 5 | 500 / 1,000 / 2,000 / 4,000 / 8,000 = 15,500: match |
+| Modal Awal effect | bank after each Waralaba = 1Jt / 3Jt / 10Jt / 30Jt / 100Jt (`WL_MODAL`, already, 02B) | current bank unchanged when bought |
+| Untung Offline | existing `UPG.offline` (50 x 2^lvl, max 8) | total 12,750: match |
+| Surabaya rebuild (D5) | sum of `round(base x grow^lvl)` over the missing levels with `CITY_CFG.surabaya.dia` (Kecepatan 16 x 1.22^n, Promosi 12 x 1.22^n, Resep 10 x 1.25^n) | from zero: 400 + 1,680 + 3,497 + 10,549 = 16,126 (design "about 16k") |
+
+### 22.4 Diamond reserve (D5) in detail
+- Surabaya data for this run: `save.city === "surabaya"` -> `save.speed/promo/recipe`; else `save.cities.surabaya` (missing -> all 0). Costs always use the Surabaya table, whatever city is being played.
+- Locked: need = 400 + Kecepatan 0->16 + Promosi 0->21 + Resep 0->25 = 16,126.
+- Partly rebuilt, e.g. Kecepatan 10, Promosi 15, Resep 20: need = 10,813 (only missing levels counted).
+- Fully rebuilt or above target (Kecepatan 16, Promosi 21, Resep >= 25): need = 0.
+- Shown value = max(0, floor(diamonds) - need). Never negative. Information only.
+
+### 22.5 "!" indicator (D3, D4)
+`wlDot()` is true only when all hold:
+1. `wlShow()`.
+2. Surabaya gate: locked -> diamonds cover the 400 unlock (22.9 R1); open -> Kecepatan 16 and Promosi 21 this run.
+3. At least one of Resep Rahasia / Modal Awal (< 5) / Untung Offline (< 8) is affordable under the same reading.
+Drawn: red "!" on the Waralaba map button, the Dunia tab (same style as the Upgrade tab badge), the "Permanen" tab, and each affordable Permanen row (row badge follows plain affordability). Upgrade-tab badge unchanged.
+
+### 22.6 One-time pointer (D9)
+- Box in the welcome style: title "Resep Rahasia", text "Diamond untuk penghasilan permanen x1,05 per level.", OK button.
+- Due when `wl.n >= 1 && !wl.tip`: after the first successful Waralaba (after its save write), or at game start for saves already past it.
+- Opens only when no welcome, ad panel, mine screen or other panel is open; checked each frame, so it waits.
+- OK: `wl.tip = 1`, one `writeSave()`, box closes. Never shown again. Buys nothing; no shortcut button.
+
+### 22.7 UI
+- Waralaba panel: tab row "Waralaba" | "Permanen" under the header; height ~890 (fits 360x640 above the bottom bar). Tab "Waralaba" = 02B content; "Tetap:" second line becomes "Upgrade permanen, boost, misi, pencapaian" (D10).
+- Permanen tab: "Diamond kamu: N"; three rows in the Upgrade-row style (placeholder icon drawn in code where no art exists, named as placeholder; Untung Offline uses its existing icon): name + Lv, effect line, buy button (diamond price; green affordable, red not, brown MAX).
+  - Resep Rahasia: "Penghasilan x1,05 per level (sekarang xN)".
+  - Modal Awal: "Bank awal setelah Waralaba: Rp A > Rp B" (MAX at 5).
+  - Untung Offline: existing description.
+  - D7 tip line under the rows while the gate is closed.
+- Upgrade panel: pill "Diamond menganggur: N" in the header right of the title, only when `wlShow()`; panel height unchanged.
+
+### 22.8 Persistence, reset, save
+- Kept by Waralaba: `wl.rr`, `wl.modal`, `wl.tip`, `offline` (02B field table; R4 test keeps guarding it).
+- No new save fields, no migration. Levels read with `Math.floor`; `modal > 5` = MAX.
+- Buy = check `wlShow()`, not max, cost, diamonds >= cost -> subtract, level + 1, one `writeSave()`. Synchronous; cannot run during a reset (panel closed, reset synchronous, save lock untouched).
+
+### 22.9 Remaining points
+- R1 (approved 2026-12-11: reserve reading): while Surabaya is locked, an upgrade counts as affordable for the "!" indicator only if diamonds >= 400 + that upgrade's cost, so the 400 Surabaya unlock is still affordable after buying. While Surabaya is open, the Kecepatan 16 / Promosi 21 gate applies (no reserve). Purchases themselves only need diamonds >= cost (D8); the reserve is for the indicator only.
+- R2 (info): the indicator gate (D4) and the menganggur reserve (D5) differ on purpose: with Surabaya open and Kecepatan/Promosi maxed, "!" can light while Surabaya Resep is still below Lv 25 and menganggur shows less than the diamonds owned.
+- R3 (info): known issue 12 / decision 28: players who never buy Resep Rahasia keep the "!" lit; accepted.
+
+### 22.10 Functions (all in `web/index.html`; `tools/bot_sim.js` unchanged)
+| Function | Change |
+|---|---|
+| `rrCost`, `modalCost`, `permCost(k)`, `permMax(k)`, `wlBuyPerm(k)`, `sbyData`, `sbyNeed`, `wlSbyGate`, `wlDot`, `diaIdle` | new |
+| `tipPanel`, `wlTipDue`, `drawTip`, `tipTap` | new (pointer) |
+| `wlBox`, `drawWl`, `wlTap` | tab row, Permanen page, row taps, "Tetap:" text |
+| `drawWlBtn`, `drawBar` | "!" badge (Waralaba button, Dunia tab) |
+| `drawShop` | menganggur pill |
+| `update` / `draw` / pointerdown routing | pointer check, draw, input |
+
+### 22.11 Tests
+- Costs: every value in 22.3 (RR L1-L20 sampled, Modal 1-5, Offline); `permCost` equals the table.
+- Buy: exact subtraction, level +1, one save write; too few diamonds / MAX / `!wlShow()` -> no change and no write; triple tap buys at most what is affordable; reload keeps levels.
+- Effect: price and `perMinFor` x1.05 per RR level; reset with Modal 0-5 -> bank 0 / 1Jt / 3Jt / 10Jt / 30Jt / 100Jt; buying Modal leaves the current bank unchanged.
+- Reset: RR, Modal, tip, offline kept (02B R4 classification still passes).
+- Indicator truth table: first run before Surabaya -> off (also with 10k diamonds); Surabaya locked after reset with 399 / 400 / 400+cost-1 / 400+cost diamonds (R1 reading); Surabaya open with Kecepatan 15 or Promosi 20 -> off; 16/21 and affordable -> on; each upgrade alone; all maxed except RR not affordable -> off.
+- Menganggur: locked (diamonds - 16,126), partial example (10,813), complete (0 need), above target, never negative, hidden before Surabaya, correct while playing another city.
+- Pointer: after the first reset only; waits for welcome / ad / mine; OK sets tip and writes once; not after the second reset or reload; at start for an `n >= 1, tip 0` save; never changes diamonds or levels.
+- Regression: 02B 131, 02A 49, A9 3h/week byte-identical, 02B failure-injection tests.
+- Browser 390x844 and 360x640: tabs, rows, tip line, pill and pointer fit; buy flow; reset with Modal Awal; 60 s play and every panel; 0 page errors. Syntax check; banned-word grep.
+
+### 22.12 Acceptance criteria
+1. Costs, limits and effects exactly as 22.3.
+2. Permanent levels survive Waralaba and reload; no diamond loss or double charge.
+3. Indicator follows 22.5; nothing new is visible before Surabaya on the first run.
+4. Menganggur equals 22.4 and is never negative.
+5. Pointer shows exactly once and never buys.
+6. All 02A/02B tests pass; A9 byte-identical; 0 page errors at both sizes.
+7. No 02D/02E features.
+
+### 22.13 Result (implemented 2026-12-11, uncommitted, waiting for user audit)
+- File: `web/index.html` only (`tools/bot_sim.js` unchanged).
+- New headless `test02c.js`: 58 passed. Covers costs (RR rr 0-19 and the 5.2 table, Modal, Offline, fractional rr), purchases (exact deduction, one write, short by 1, triple tap, Modal stops at 5, current bank unchanged, Offline from Permanen, refused before Surabaya, damaged rr), effects (price and background city x1.05^n, reset bank per Modal 0-5), persistence (reset keeps rr/modal/offline, reload, damaged values repaired), indicator (first run hidden; locked reserve 1399/1400, 899/900, 449/450; gate 15/21, 16/20; open no reserve 1000/999; parked or current Surabaya; first run with Surabaya maxed), Diamond menganggur (16,126; never negative; partial 10,813 in and out of Surabaya; complete/above target; unlocked never entered), pointer (not before; after the first reset; outside tap ignored; OK sets tip with one write and buys nothing; not again, not after the second reset, not after reload; at start for n>=1 tip 0; waits for welcome, ad panel, mine, Waralaba panel), tabs and taps, static text checks.
+- Mutation check: 11 deliberate breakages; 10 caught. Not caught: removing `!welcome` from `wlTipDue` (no effect, because `update()` already stops while the welcome box is open).
+- Regression: 02B 131 passed, 02A 49 passed, A9 3h/week byte-identical.
+- Browser 390x844 and 360x640: pointer shown and closed, Permanen tab, tip line, buy RR (30,000 -> 29,000), Upgrade pill, 60 s play, every panel, reload keeps rr 1 / tip 1: 0 page errors.
+- Fixed during testing: "Diamond kamu" overlapped the tab row (rows moved down 22 px); an extra pointer line "Beli di Waralaba > Permanen" not in 22.6 was removed.
+- Icons: Resep Rahasia = existing recipe icon + code-drawn star, Modal Awal = existing bank icon + "Rp" (named placeholders).
+- Resolved in 22.14: Resep Rahasia and Modal Awal purchases now count toward the "Beli upgrade" mission (same counter as Untung Offline).
+
+### 22.14 Review round (2026-12-11, Haiku session): mission counter and number format
+- Each successful Resep Rahasia, Modal Awal or Untung Offline purchase adds 1 to `life.ups` (the "Beli upgrade" mission) once. Failed, unaffordable or MAX purchases add 0.
+- Decimal commas on the Waralaba and Permanen tabs: multiplier "x3,53", Bintang per jam "0,9", Resep line "x1,05". Phase 01 number text (for example the fever timer) is unchanged.
+- Pointer: the `!welcome` check in `wlTipDue` is kept (one term, no extra code). Redundant with the game loop, documented in 22.13.
+- Tests: `test02c.js` 63 passed (58 + mission counts, failed buys 0, MAX 0, decimal format). 02B 131, 02A 49 passed, A9 3h/week byte-identical. Browser 390x844 and 360x640: 0 page errors; Waralaba tab screenshot checked.
+
+
+## 23. Phase 02D ranks, City 4/5 slots, rank UI: status (2026-12-11)
+
+Status by work package (uncommitted):
+- 02D-1 Rank core: APPROVED
+- 02D-2 City unlock: APPROVED
+- 02D-3 Rank UI and tablet layout hotfix: APPROVED
+- 02D-4 Achievements: APPROVED
+- 02D-5 Documentation: NOT STARTED
+- 02D interim documentation (02D-1 to 02D-3): DONE
+
+### 23.1 Results
+- 02D-1 rank core (`RANKS`, `rankOf()`, `rankGifts()`, gifts paid once per rank, load repair): 30 tests passed.
+- 02D-2 City 4/5 slots ("Butuh N Bintang", then "Segera Hadir"; Surabaya rule unchanged): 26 tests passed.
+- 02D-3 rank UI (badge, rank-up popup, Waralaba panel 974 design px): 25 tests passed.
+- Tablet layout hotfix (`wlBox()` scale `k`, `wlToDesign()` for taps, transform inside `drawWl()` save/restore): 35 tests passed. Phones unchanged (k = 1).
+- Final verification: reset test on a dedicated fixture at 768x1024, 800x1040 and 360x640 passed with 0 page errors; YAKIN? panel identical on phones.
+- Regression: 02A 49, 02B 134, 02C 63 passed. A9 `3h` and `week` byte-identical.
+
+### 23.2 Approved planning decisions
+The user approved Phase 02D planning on 2026-12-11 (message at 09:59, "PHASE 02D — PLANNING ONLY"). Decisions C1-C9 below are copied exactly from that message:
+
+```
+APPROVED DECISIONS
+
+1. Rank gifts
+
+- Gifts are granted automatically when Rank increases.
+- No claim button.
+- Rank changes and gifts must be part of the same safe Waralaba reset transaction.
+- One successful save write.
+
+2. Skipped Ranks
+
+- If one reset crosses multiple Rank thresholds, grant every skipped Rank gift.
+- Example: moving from 9 to 35 Bintang grants Rank 2 and Rank 3 gifts, totaling 150 diamonds.
+- Never grant the same gift twice.
+
+3. Old-save migration
+
+- Derive Rank from existing Bintang.
+- Grant missing Rank gifts exactly once.
+- Migration must be reload-safe and crash-safe.
+- Do not reopen cities in the middle of an active run.
+- Permanent city unlock shortcuts apply at the next Waralaba reset.
+
+4. Rank display
+
+- Dunia map: small Rank badge and title.
+- Waralaba panel: current Rank, title, current Bintang, and next Rank target.
+
+5. Rank-up feedback
+
+- Show a dedicated Rank-up popup after a successful reset.
+- If multiple Ranks are gained, show the highest achieved Rank and total gifts received.
+- After closing the popup, the Resep Rahasia pointer may appear if eligible.
+- Define safe persistence and popup ordering.
+
+6. Rank 6 visual reward
+
+- Gold frame around the Rank title.
+- No player-name system.
+- Use a code-drawn placeholder visual until profile features exist.
+
+7. Rank titles
+
+- Rank 1: Pedagang Kaki Lima
+- Rank 2: Juragan Lemon
+- Rank 3: Pengusaha
+- Rank 4: Bos Waralaba
+- Rank 5: Konglomerat
+- Rank 6: Sultan Lemon
+- Titles remain provisional.
+
+8. Achievements
+
+- Add the Waralaba category.
+- Tiers: 1, 3, 5, 10, 20 Waralaba.
+- Rewards: 5, 10, 15, 25, 40 diamonds.
+- Include the previously approved extra tiers from PHASE_02_DESIGN.md section 10.4.
+- Fix achievement layout for mobile.
+
+9. City 4 and City 5
+
+- City 4 requirement: "Butuh 30 Bintang".
+- City 5 requirement: "Butuh 100 Bintang".
+- Show requirements even before the first Waralaba.
+- Once requirements are met, show "Segera Hadir".
+- Both cities remain locked and unopenable.
+- Do not invent city names, themes, or content.
+```
+
+Six additional open points: UNRECOVERED. The user confirmed in the 02D-1 implementation message (10:06) that "all six previously open points" are approved. Their answers are not in the project documents or the recorded messages, so they are not reproduced or reconstructed here. Add them from the user's record if needed.
