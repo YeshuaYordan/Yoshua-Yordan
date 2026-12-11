@@ -105,21 +105,22 @@ const STANDS_SBY = [
 // cup price and cost multipliers, unlock price (paid from the money of the city you are in).
 const CITY_CFG = {
   balikpapan: { bg: "bg", stand: "stand", stands: STANDS_BPN, asp: [638 / 526, 649 / 557, 606 / 736, 440 / 497, 529 / 779, 552 / 777], price: 1, cost: 1 },
-  yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 3, cost: 10, unlock: 10e6 },
-  surabaya: { bg: "bg_surabaya", stand: "sby_stand", stands: STANDS_SBY, asp: [774 / 760, 647 / 760, 589 / 760, 547 / 760, 519 / 760, 504 / 760], price: 3, cost: 100, // unlock = 400 diamonds (CITIES); cups x3 (was x9 until 2026-12-10, too much coin)
+  yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 5, cost: 10, unlock: 3e6 }, // balance v2: cups x5 (was x3), unlock 3Jt bank (was 10Jt: too far without ads)
+  surabaya: { bg: "bg_surabaya", stand: "sby_stand", stands: STANDS_SBY, asp: [774 / 760, 647 / 760, 589 / 760, 547 / 760, 519 / 760, 504 / 760], price: 3, cost: 20, // coin prices (stand, x2 Harga) x20 (was x100: stand 2 took a day); unlock = 400 diamonds (CITIES); cups x3 (was x9 until 2026-12-10, too much coin)
     dia: { recipe: { base: 10, grow: 1.25 }, speed: { base: 16, grow: 1.22 }, promo: { base: 12, grow: 1.22 } } }, // these upgrades cost diamonds here (x2 since 2026-12-10) // unlock paid from the World Bank (Rp 10Jt),
 };
 const BASE_PRICE = 1000;
 const UPG = {
   recipe: { base: 5e3,  grow: 1.6 },
-  speed:  { base: 8e3,  grow: 1.7,  max: 25 },
-  promo:  { base: 6e3,  grow: 1.65, max: 25 },
+  speed:  { base: 8e3,  grow: 1.7,  max: 16 }, // brew time reaches its 0.6 s floor at 16 (levels above did nothing)
+  promo:  { base: 6e3,  grow: 1.65, max: 21 }, // spawn reaches its 0.6 s floor at 21
   double: { base: 1e4,  grow: 5 }, // x2 harga jual: each level doubles the price, cost x5 per level
+  offline: { base: 50, grow: 2, max: 8, dia: true, global: true }, // Untung Offline: +5% offline earnings per level (40% -> 80%), diamonds; one level for all cities (late diamond sink)
 };
 
 // ---------- save ----------
 const KEY = "indo-lemon-save";
-let save = { money: 0, earned: 0, served: 0, stand: 0, recipe: 0, speed: 0, promo: 0, double: 0, t: Date.now(), hint: 0, mute: 0 };
+let save = { money: 0, earned: 0, served: 0, stand: 0, recipe: 0, speed: 0, promo: 0, double: 0, offline: 0, t: Date.now(), hint: 0, mute: 0 };
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) Object.assign(save, s); } catch (e) {}
 let noSave = false;
 if (!save.city || !CITY_CFG[save.city]) save.city = "balikpapan";
@@ -134,8 +135,8 @@ const brewTime = () => Math.max(0.6, 3 * Math.pow(0.9, save.speed));
 const spawnTime = () => Math.max(0.6, 5 * Math.pow(0.9, save.promo));
 const maxQueue = () => 5 + 2 * save.stand;
 const perMin = () => 60 * price() / Math.max(brewTime(), spawnTime());
-const upDia = k => !!(CC.dia && CC.dia[k]); // this upgrade is paid in diamonds in the current city
-const upCost = k => { if (upDia(k)) return Math.round(CC.dia[k].base * Math.pow(CC.dia[k].grow, save[k])); const c = k === "stand" ? (STANDS[save.stand + 1] || {}).cost : Math.round(UPG[k].base * Math.pow(UPG[k].grow, save[k])); return c == null ? c : c * CC.cost; };
+const upDia = k => !!((UPG[k] && UPG[k].dia) || (CC.dia && CC.dia[k])); // this upgrade is paid in diamonds in the current city
+const upCost = k => { if (upDia(k)) { const d = (CC.dia && CC.dia[k]) || UPG[k]; return Math.round(d.base * Math.pow(d.grow, save[k] || 0)); } const c = k === "stand" ? (STANDS[save.stand + 1] || {}).cost : Math.round(UPG[k].base * Math.pow(UPG[k].grow, save[k])); return c == null ? c : c * CC.cost; };
 const canPay = (k, c) => upDia(k) ? (save.diamonds || 0) >= c : save.money >= c;
 const isMax = k => k === "stand" ? save.stand >= STANDS.length - 1 : (UPG[k].max != null && save[k] >= UPG[k].max);
 
@@ -509,11 +510,11 @@ function start() {
   checkAway();
 }
 // offline earnings: 40% of the normal rate, at most 1 day away
-const OFFLINE_RATE = 0.4, OFFLINE_MAX = 24 * 3600;
+const OFFLINE_MAX = 24 * 3600, offlineRate = () => 0.4 + 0.05 * (save.offline || 0); // 40%, +5% per Untung Offline level
 function checkAway() {
   const away = Math.min(OFFLINE_MAX, (Date.now() - save.t) / 1000);
   if (save.earned > 0 && away > 60)
-    welcome = { amount: Math.round(perMin() / 60 * away * OFFLINE_RATE), mins: Math.round(away / 60), btn: { x: W / 2 - 150, y: H / 2 + 70, w: 300, h: 84 } };
+    welcome = { amount: Math.round(perMin() / 60 * away * offlineRate()), mins: Math.round(away / 60), btn: { x: W / 2 - 150, y: H / 2 + 70, w: 300, h: 84 } };
 }
 function awayText(m) { const h = Math.floor(m / 60); return h ? h + " jam" + (m % 60 ? " " + (m % 60) + " menit" : "") : m + " menit"; }
 function collectWelcome() {
@@ -885,8 +886,8 @@ function drawWorld() {
 
 // ---------- Settings panel ----------
 let setPanel = null, setPress = 0;
-// ---------- rewarded ad bonus: every 3 min of play an offer appears (6 min of earnings) ----------
-const AD = { every: 50, mins: 10, playT: +save.adT || 0, offer: false, last: 0 };
+// ---------- rewarded ad bonus: every 2 min of play an offer appears (balance v2 2026-12-11: was 50 s, ads felt mandatory) ----------
+const AD = { every: 120, mins: 10, playT: +save.adT || 0, offer: false, last: 0 };
 if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; }
 if (!save.adKind || save.adKindV !== 3) { save.adKindV = 3; save.adKind = null; } // old saves: re-roll the waiting offer
 let adPanel = null, diaPulse = 0;
@@ -894,9 +895,9 @@ const adReward = () => Math.round(perMin() * AD.mins);
 // each offer is one random reward (kept in the save so a reload shows the same one); timed boosts run 60 s
 const AD_KINDS = [
   { k: "money", name: "Uang Instan",   desc: "Tonton iklan singkat dan dapat" },
-  { k: "tap",   name: "Ketukan x3",    desc: "Setiap ketukan dihitung 3x", badge: "x3", col: "#2f8fd8", secs: 60, img: "boost_tap" },
-  { k: "sell",  name: "Harga x2",      desc: "Harga jual per gelas x2",    badge: "x2", col: "#3ab36c", secs: 60, img: "icon_double" },
-  { k: "rush",  name: "Pembeli Ramai", desc: "Pembeli datang 2x lebih cepat", badge: "x2", col: "#f29b26", secs: 60 },
+  { k: "tap",   name: "Ketukan x3",    desc: "Setiap ketukan dihitung 3x", badge: "x3", col: "#2f8fd8", secs: 120, img: "boost_tap" },
+  { k: "sell",  name: "Harga x2",      desc: "Harga jual per gelas x2",    badge: "x2", col: "#3ab36c", secs: 120, img: "icon_double" },
+  { k: "rush",  name: "Pembeli Ramai", desc: "Pembeli datang 2x lebih cepat", badge: "x2", col: "#f29b26", secs: 120 },
   { k: "dia",   name: "Diamond x5",    desc: "Dapat diamond gratis", badge: "5", col: "#2f8fd8", img: "diamond_x5", dia: 5 },
 ];
 const adKind = () => AD_KINDS.find(a => a.k === save.adKind) || AD_KINDS[0];
@@ -1287,6 +1288,7 @@ function drawSettings() {
 }
 
 function drawIcon(k, x, y) {
+  if (k === "offline") { const im = IMG.money; if (ok(im)) { const f = Math.min(92 / im.naturalWidth, 84 / im.naturalHeight); ctx.drawImage(im, x - im.naturalWidth * f / 2, y - im.naturalHeight * f / 2, im.naturalWidth * f, im.naturalHeight * f); } return; }
   if (k === "double" && !ok(IMG.icon_double)) { // fallback "x2" price tag until the art loads
     ctx.save(); ctx.translate(x, y); ctx.rotate(-0.12);
     ctx.fillStyle = "#3ab36c"; rr(-40, -30, 80, 60, 14); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
@@ -1310,8 +1312,8 @@ function drawIcon(k, x, y) {
   }
 }
 
-const UP_KEYS = ["stand", "recipe", "speed", "promo", "double"];
-const anyBuyable = () => UP_KEYS.some(k => !isMax(k) && canPay(k, upCost(k)));
+const UP_KEYS = ["stand", "recipe", "speed", "promo", "double", "offline"];
+const anyBuyable = () => UP_KEYS.some(k => k !== "offline" && !isMax(k) && canPay(k, upCost(k))); // no badge for Untung Offline (diamonds may be saved for Surabaya)
 function drawBar() {
   ctx.fillStyle = "#3b2412"; ctx.fillRect(0, L.barY, W, L.barH);
   ctx.fillStyle = "#8fd14f"; ctx.fillRect(0, L.barY, W, 6);
@@ -1438,11 +1440,14 @@ function drawToast() {
 let shop = null;
 const UP_INFO = {
   stand: { name: "Toko", desc: () => isMax("stand") ? "Toko terbaik!" : "Jadi " + STANDS[save.stand + 1].name + " (harga x1,5)" },
-  recipe: { name: "Resep", desc: () => "Harga per gelas +20%" },
-  speed: { name: "Kecepatan", desc: () => "Bikin lemonade 10% lebih cepat" },
-  promo: { name: "Promosi", desc: () => "Pembeli datang 10% lebih sering" },
-  double: { name: "x2 Harga Jual", desc: () => "Harga per gelas x2" },
+  recipe: { name: "Resep", desc: () => "Harga per gelas +20%" + gainTxt("recipe") },
+  speed: { name: "Kecepatan", desc: () => brewTime() <= spawnTime() && !isMax("speed") ? "10% lebih cepat (naikkan Promosi dulu!)" : "Bikin lemonade 10% lebih cepat" + gainTxt("speed") },
+  promo: { name: "Promosi", desc: () => spawnTime() < brewTime() && !isMax("promo") ? "10% lebih sering (naikkan Kecepatan dulu!)" : "Pembeli datang 10% lebih sering" + gainTxt("promo") },
+  double: { name: "x2 Harga Jual", desc: () => "Harga per gelas x2" + gainTxt("double") },
+  offline: { name: "Untung Offline", desc: () => "Uang saat offline " + Math.round(offlineRate() * 100) + "%" + (isMax("offline") ? "" : " \u2192 " + Math.round(offlineRate() * 100 + 5) + "% (semua kota)") },
 };
+// extra money per minute the next level gives (shown in the Upgrade panel so players see what helps)
+function gainTxt(k) { if (isMax(k)) return ""; const b = perMin(); save[k]++; const a = perMin(); save[k]--; return a > b ? " (+" + rp(a - b) + "/mnt)" : ""; }
 function openShop() { sfx.pop(); shop = { t: 0, rows: [], shake: {} }; }
 function shopTap(x, y) {
   const s = shop;
@@ -1549,10 +1554,10 @@ function drawWelcome() {
 // Production = min(total of the Lantai, Lift). Upgrades are paid from the World Bank (save.bank), prices /10,000 to match the 0.01% deposit tax.
 const MINE = {
   unlock: 1e6, // Rp 1Jt from the World Bank, on the Dunia map (needs Yogyakarta open; Surabaya needs Tambang open)
-  max: 50, grow: 1.1, // levels 1-50; values grow by the same factor every level from the Lv 1 value to the Lv 50 value; costs x1.1 per level
-  shafts: [ { rate: 0.2, top: 10, open: 0, up: 1e5 }, { rate: 0.1, top: 10, open: 2e6, up: 1e5 }, { rate: 0.1, top: 10, open: 1e7, up: 1e5 } ], // each robot: max 10 diamonds/min at Lv 50
-  lift: { rate: 0.25, top: 30, up: 1.5e5 }, // Lv 50 carries all 3 maxed Lantai
-  wh: { cap: 60, top: 18000, up: 1e5 }, // Lv 50 holds 10 h of full production
+  max: 50, grow: 1.15, // levels 1-50; values grow by the same factor every level from the Lv 1 value to the Lv 50 value; costs x1.15 per level (balance v2: was x1.1, maxed in days)
+  shafts: [ { rate: 0.2, top: 1.5, open: 0, up: 1e5 }, { rate: 0.5, top: 3, open: 2e6, up: 4e5 }, { rate: 1.2, top: 6, open: 1.5e7, up: 1.5e6 } ], // deeper = richer (balance v2: was 0.2/0.1/0.1 to 10 each, flooded diamonds)
+  lift: { rate: 0.25, top: 10.5, up: 1.5e5 }, // Lv 50 carries all 3 maxed Lantai (1.5+3+6)
+  wh: { cap: 60, top: 8000, up: 1e5 }, // Lv 50 holds ~12 h of full production (10.5/min)
 };
 if (!save.mine) save.mine = { sh: [1, 0, 0], lift: 1, wh: 1, stock: 0, at: Date.now() };
 const mineOpen = () => save.unlocked.includes("tambang");

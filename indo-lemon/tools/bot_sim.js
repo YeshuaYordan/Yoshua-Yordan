@@ -100,6 +100,7 @@ function run(p) {
       if (t - lastCol >= p.collect) { lastCol = t; collectMine(); }
       if (!has('surabaya') && (s.diamonds || 0) >= sc) { s.diamonds -= sc; dia.spent += sc; s.unlocked.push('surabaya'); g.switchCity('surabaya'); mark('surabaya'); }
     }
+    if (has('surabaya')) for (let n = 0; n < 9 && !g.isMax('offline') && g.canPay('offline', g.upCost('offline')); n++) { dia.spent += g.upCost('offline'); g.buy('offline'); }
     if (s.mine && s.mine.sh[1]) mark('lantai2'); if (s.mine && s.mine.sh[2]) mark('lantai3');
   }
   function step() {
