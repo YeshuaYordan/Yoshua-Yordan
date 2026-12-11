@@ -107,7 +107,7 @@ const CITY_CFG = {
   balikpapan: { bg: "bg", stand: "stand", stands: STANDS_BPN, asp: [638 / 526, 649 / 557, 606 / 736, 440 / 497, 529 / 779, 552 / 777], price: 1, cost: 1 },
   yogyakarta: { bg: "bg_yogyakarta", stand: "yog_stand", stands: STANDS_YOG, asp: [841 / 760, 850 / 760, 840 / 760, 792 / 760, 745 / 760, 752 / 760], price: 5, cost: 10, unlock: 3e6 }, // balance v2: cups x5 (was x3), unlock 3Jt bank (was 10Jt: too far without ads)
   surabaya: { bg: "bg_surabaya", stand: "sby_stand", stands: STANDS_SBY, asp: [774 / 760, 647 / 760, 589 / 760, 547 / 760, 519 / 760, 504 / 760], price: 3, cost: 20, // coin prices (stand, x2 Harga) x20 (was x100: stand 2 took a day); unlock = 400 diamonds (CITIES); cups x3 (was x9 until 2026-12-10, too much coin)
-    dia: { recipe: { base: 10, grow: 1.25 }, speed: { base: 16, grow: 1.22 }, promo: { base: 12, grow: 1.22 } } }, // these upgrades cost diamonds here (x2 since 2026-12-10) // unlock paid from the World Bank (Rp 10Jt),
+    dia: { recipe: { base: 10, grow: 1.25 }, speed: { base: 16, grow: 1.22 }, promo: { base: 12, grow: 1.22 } } }, // these upgrades cost diamonds here (x2 since 2026-12-10) // unlock = 400 diamonds (CITIES),
 };
 const BASE_PRICE = 1000;
 const UPG = {
@@ -126,11 +126,22 @@ let noSave = false;
 if (!save.city || !CITY_CFG[save.city]) save.city = "balikpapan";
 if (!save.unlocked) save.unlocked = ["balikpapan"];
 if (!save.cities) save.cities = {}; // progress of the cities you are not in
+// Waralaba data (Phase 02A foundation): Bintang earnings and multiplier. Old saves start at 0 (no past earnings counted).
+if (!save.wl || typeof save.wl !== "object" || Array.isArray(save.wl)) save.wl = {};
+{ const w = save.wl, num = (v, d) => { v = +v; return isFinite(v) && v >= 0 ? v : d; };
+  for (const k of ["stars", "n", "earn", "rr", "modal", "best", "tip"]) w[k] = num(w[k], 0);
+  w.rank = Math.max(1, num(w.rank, 1)); w.runAt = num(w.runAt, Date.now()); }
+let seenRef = +save.seenT || 0; // latest clock seen before this load: offline Bintang credit starts from here, never earlier
+const wlMult = () => (1 + 0.10 * save.wl.stars) * Math.pow(1.05, save.wl.rr); // income multiplier M (1 until Waralaba exists)
+function wlAdd(v) { if (v > 0 && isFinite(v)) save.wl.earn += v; } // Bintang earnings: real income only (no top-ups, no instant ad money)
+const wlTotal = () => Math.floor(10 * Math.cbrt(save.wl.earn / 1e13));
+const wlGain = () => Math.max(0, wlTotal() - save.wl.stars);
+const wlSuggest = (g = wlGain()) => g >= Math.max(10, 0.25 * save.wl.stars); // approved reset suggestion: +25% of owned Bintang (at least 10)
 let CC = CITY_CFG[save.city], STANDS = CC.stands, ASP = CC.asp;
 const standImg = i => IMG[CC.stand + (i + 1)];
 function writeSave() { if (noSave) return; save.t = Date.now(); if (!(save.seenT > save.t)) save.seenT = save.t; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
 
-const price = () => Math.round(BASE_PRICE * CC.price * STANDS[save.stand].mult * (1 + 0.2 * save.recipe) * Math.pow(2, save.double));
+const price = () => Math.round(BASE_PRICE * CC.price * STANDS[save.stand].mult * (1 + 0.2 * save.recipe) * Math.pow(2, save.double) * wlMult());
 const brewTime = () => Math.max(0.6, 3 * Math.pow(0.9, save.speed));
 const spawnTime = () => Math.max(0.6, 5 * Math.pow(0.9, save.promo));
 const maxQueue = () => 5 + 2 * save.stand;
@@ -142,7 +153,7 @@ const isMax = k => k === "stand" ? save.stand >= STANDS.length - 1 : (UPG[k].max
 
 function fmt(n) {
   n = Math.floor(n);
-  const u = [[1e21, "Sx"], [1e18, "Qi"], [1e15, "Qa"], [1e12, "T"], [1e9, "M"], [1e6, "Jt"], [1e3, "Rb"]];
+  const u = [[1e30, "No"], [1e27, "Oc"], [1e24, "Sp"], [1e21, "Sx"], [1e18, "Qi"], [1e15, "Qa"], [1e12, "T"], [1e9, "M"], [1e6, "Jt"], [1e3, "Rb"]];
   for (const [v, s] of u) if (n >= v) {
     const x = n / v;
     return (x >= 100 ? Math.floor(x) : (Math.floor(x * 10) / 10)).toString().replace(".", ",") + s;
@@ -337,8 +348,8 @@ function standRect() {
   return { x: L.cx - w / 2, y: L.ground - h, w, h };
 }
 
-function earn(n, x, y) {
-  for (let i = 0; i < 3; i++) coins.push({ x: x + (Math.random() - 0.5) * 30, y, vx: (Math.random() - 0.5) * 220, vy: -260 - Math.random() * 120, t: 0, fly: 0.45 + i * 0.08, v: i === 0 ? n : 0 });
+function earn(n, x, y, ns) { // ns: instant money (top-up, ad money) that never counts toward Bintang
+  for (let i = 0; i < 3; i++) coins.push({ x: x + (Math.random() - 0.5) * 30, y, vx: (Math.random() - 0.5) * 220, vy: -260 - Math.random() * 120, t: 0, fly: 0.45 + i * 0.08, v: i === 0 ? n : 0, ns: !!ns });
   floats.push({ x, y: y - 20, t: 0, text: "+" + rpFull(n) });
 }
 
@@ -384,7 +395,7 @@ function update(dt) {
   if (!started || welcome) return;
   updateAd(dt);
   // other opened cities keep selling while the game is open (not offline: only the last city played earns offline)
-  for (const k in save.cities) { const d = save.cities[k], v = perMinFor(k, d) / 60 * dt * BG_RATE; d.money = (d.money || 0) + v; d.earned = (d.earned || 0) + v; }
+  for (const k in save.cities) { const d = save.cities[k], v = perMinFor(k, d) / 60 * dt * BG_RATE; d.money = (d.money || 0) + v; d.earned = (d.earned || 0) + v; wlAdd(v); }
   updateBoosts(dt);
   spawnT -= dt * (boostOn("rush") ? 2 : 1);
   if (spawnT <= 0) { spawnT = spawnTime() * (0.7 + Math.random() * 0.6); spawnCustomer(); }
@@ -431,7 +442,7 @@ function update(dt) {
       k.ft += dt / 0.45;
       const e = k.ft * k.ft, tx = HUD.moneyX, ty = HUD.moneyY;
       k.x = k.sx + (tx - k.sx) * e; k.y = k.sy + (ty - k.sy) * e - Math.sin(k.ft * Math.PI) * 80;
-      if (k.ft >= 1) { k.done = true; if (k.v) { save.money += k.v; save.earned += k.v; lifeAdd("earned", k.v); } moneyPulse = 1; if (!mine) sfx.coin(); }
+      if (k.ft >= 1) { k.done = true; if (k.v) { save.money += k.v; save.earned += k.v; lifeAdd("earned", k.v); if (!k.ns) wlAdd(k.v); } moneyPulse = 1; if (!mine) sfx.coin(); }
     }
   }
   coins = coins.filter(k => !k.done);
@@ -516,15 +527,16 @@ const OFFLINE_MAX = 24 * 3600, offlineRate = () => 0.4 + 0.05 * (save.offline ||
 function checkAway() {
   const away = Math.min(OFFLINE_MAX, (Date.now() - save.t) / 1000);
   if (save.earned > 0 && away > 60)
-    welcome = { amount: Math.round(perMin() / 60 * away * offlineRate()), mins: Math.round(away / 60), btn: { x: W / 2 - 150, y: H / 2 + 70, w: 300, h: 84 } };
+    welcome = { amount: Math.round(perMin() / 60 * away * offlineRate()), mins: Math.round(away / 60), btn: { x: W / 2 - 150, y: H / 2 + 70, w: 300, h: 84 },
+      star: Math.round(perMin() / 60 * Math.max(0, Math.min(OFFLINE_MAX, (Date.now() - Math.max(save.t, seenRef)) / 1000)) * offlineRate()) }; // Bintang credit: clock-guarded
 }
 function awayText(m) { const h = Math.floor(m / 60); return h ? h + " jam" + (m % 60 ? " " + (m % 60) + " menit" : "") : m + " menit"; }
 function collectWelcome() {
-  save.money += welcome.amount; save.earned += welcome.amount; lifeAdd("earned", welcome.amount); moneyPulse = 1; sfx.welcome();
+  save.money += welcome.amount; save.earned += welcome.amount; lifeAdd("earned", welcome.amount); wlAdd(welcome.star); moneyPulse = 1; sfx.welcome();
   welcome = null; writeSave();
 }
 
-addEventListener("visibilitychange", () => { if (AC) { if (document.hidden) AC.suspend(); else AC.resume(); } if (document.hidden) writeSave(); else if (started && !welcome) {
+addEventListener("visibilitychange", () => { if (AC) { if (document.hidden) AC.suspend(); else AC.resume(); } if (document.hidden) { writeSave(); seenRef = save.seenT; } else if (started && !welcome) {
   checkAway();
 } });
 addEventListener("pagehide", writeSave);
@@ -708,7 +720,7 @@ const costText = k => k.dia ? fmt(k.dia) + " Diamond" : rp(k.money) + " Bank"; /
 // money per minute of any city from its saved progress (same formula as perMin)
 function perMinFor(key, d) {
   const cfg = CITY_CFG[key]; if (!cfg) return 0;
-  const pr = BASE_PRICE * cfg.price * cfg.stands[d.stand || 0].mult * (1 + 0.2 * (d.recipe || 0)) * Math.pow(2, d.double || 0);
+  const pr = BASE_PRICE * cfg.price * cfg.stands[d.stand || 0].mult * (1 + 0.2 * (d.recipe || 0)) * Math.pow(2, d.double || 0) * wlMult();
   return 60 * pr / Math.max(Math.max(0.6, 3 * Math.pow(0.9, d.speed || 0)), Math.max(0.6, 5 * Math.pow(0.9, d.promo || 0)));
 }
 const BG_RATE = 0.8; // cities you are not in earn 80% of their rate while the game is open
@@ -968,7 +980,7 @@ function giveAd(id) {
   adPend = 0;
   const a = adKind();
   adPanel = null; AD.offer = false; AD.playT = 0; save.adT = 0;
-  if (a.k === "money") { earn(adReward(), W / 2, H / 2); sfx.welcome(); moneyPulse = 1; }
+  if (a.k === "money") { earn(adReward(), W / 2, H / 2, true); sfx.welcome(); moneyPulse = 1; }
   else if (a.dia) { save.diamonds = (save.diamonds || 0) + a.dia; diaPulse = 1; sfx.unlock(); toast = { t: 0, text: "+" + a.dia + " Diamond!" }; }
   else { save.boost[a.k] = (save.boost[a.k] || 0) + a.secs; sfx.unlock(); toast = { t: 0, text: a.name + " " + a.secs + " detik!" }; }
   writeSave();
@@ -1039,8 +1051,8 @@ const TOPUP = [
 const topupAmount = t => Math.round(perMin() * t.mins);
 const FREE_IAP = true; // TEST ONLY: purchases are free while no store is connected. Set false before release.
 function buyTopup(t) { // store payment not connected yet
-  if (window.nativePurchase) { window.nativePurchase(t.id).then(ok => { if (ok) { earn(topupAmount(t), W / 2, H / 2); sfx.welcome(); writeSave(); } }); return; }
-  if (FREE_IAP) { earn(topupAmount(t), W / 2, H / 2); sfx.welcome(); writeSave(); toast = { t: 0, text: "TES: Top Up gratis!" }; return; }
+  if (window.nativePurchase) { window.nativePurchase(t.id).then(ok => { if (ok) { earn(topupAmount(t), W / 2, H / 2, true); sfx.welcome(); writeSave(); } }); return; }
+  if (FREE_IAP) { earn(topupAmount(t), W / 2, H / 2, true); sfx.welcome(); writeSave(); toast = { t: 0, text: "TES: Top Up gratis!" }; return; }
   sfx.no(); toast = { t: 0, text: "Pembayaran segera hadir!" };
 }
 function buyNoAds() { // store payment not connected yet; when it is, a successful purchase sets save.noAds = 1
@@ -1120,7 +1132,7 @@ const clockBack = () => Date.now() < (save.seenT || 0) - 10 * 60e3;
 function lifeAdd(k, n = 1) { save.life[k] = (save.life[k] || 0) + n; if (save.mis) for (const m of save.mis.list) if (m.k === k && !m.done) m.got = Math.min(m.need, m.got + n); }
 // rewards: money = minutes of the current city's income, dia = diamonds, boost = an ad boost for secs
 function giveReward(r, x = W / 2, y = H / 2) {
-  if (r.money) { const v = Math.round(perMin() * r.money); save.money += v; save.earned += v; save.life.earned += v; moneyPulse = 1; floats.push({ x, y, t: 0, text: "+" + rp(v) }); }
+  if (r.money) { const v = Math.round(perMin() * r.money); save.money += v; save.earned += v; save.life.earned += v; wlAdd(v); moneyPulse = 1; floats.push({ x, y, t: 0, text: "+" + rp(v) }); }
   if (r.dia) { save.diamonds = (save.diamonds || 0) + r.dia; diaPulse = 1; }
   if (r.boost) save.boost[r.boost] = (save.boost[r.boost] || 0) + r.secs;
   sfx.unlock(); writeSave();
@@ -1296,6 +1308,7 @@ function drawMisi() {
 // ---------- Transfer Uang via the World Bank ----------
 // SETOR: city -> World Bank, only 0.01% arrives (tax). AMBIL: World Bank -> the city you are in, 100%.
 const DIA_RATE = 500e9; // Tukar: Rp 500M = 1 diamond (from the current city's money)
+const diaRate = () => save.wl.n > 0 ? Math.max(DIA_RATE, 60 * perMin()) : DIA_RATE; // after the first Waralaba: at least 1 hour of income
 const TRANSFER_TAX = 0.0001, TRANSFER_PCTS = [0.1, 0.25, 0.5, 1];
 let tfPanel = null;
 if (save.bank == null) save.bank = 0;
@@ -1307,9 +1320,9 @@ function tfTap(x, y) {
   const p = tfPanel;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); tfPanel = null; return; }
   for (const [b, all] of [[p.ex1, false], [p.exMax, true]]) if (b && hit(b, x, y)) {
-    const n = all ? Math.floor(save.money / DIA_RATE) : (save.money >= DIA_RATE ? 1 : 0);
+    const rate = diaRate(), n = all ? Math.floor(save.money / rate) : (save.money >= rate ? 1 : 0);
     if (n <= 0) { sfx.no(); p.exShake = 1; return; }
-    save.money -= n * DIA_RATE; save.diamonds = (save.diamonds || 0) + n; moneyPulse = 1; diaPulse = 1;
+    save.money -= n * rate; save.diamonds = (save.diamonds || 0) + n; moneyPulse = 1; diaPulse = 1;
     sfx.unlock(); toast = { t: 0, text: "+" + fmt(n) + " Diamond!" }; writeSave(); return;
   }
   for (const m of p.modes || []) if (hit(m.r, x, y)) { if (p.mode !== m.k) { sfx.toggle(); p.mode = m.k; } return; }
@@ -1351,11 +1364,11 @@ function drawTransfer() {
   p.exShake = Math.max(0, (p.exShake || 0) - 0.05);
   text("Tukar Diamond", x + 28, ry + 16, 26, "#a8784a", "left");
   {
-    const rx = x + 20, rw = w - 40, ry2 = ry + 34, di = IMG.diamond, can = Math.floor(save.money / DIA_RATE);
+    const rx = x + 20, rw = w - 40, ry2 = ry + 34, di = IMG.diamond, rate = diaRate(), can = Math.floor(save.money / rate);
     ctx.fillStyle = "#dff2ff"; rr(rx, ry2, rw, 104, 20); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#8cc8ee"; ctx.stroke();
     if (ok(di)) { const ih = 74, iw = ih * di.naturalWidth / di.naturalHeight; ctx.drawImage(di, rx + 56 - iw / 2, ry2 + 52 - ih / 2, iw, ih); }
-    fitText("Rp " + fmt(DIA_RATE) + " = 1 Diamond", rx + 112, ry2 + 34, 28, 250, INK, "left");
-    fitText(can > 0 ? "Bisa tukar " + fmt(can) : "Butuh Rp " + fmt(DIA_RATE), rx + 112, ry2 + 74, 24, 250, can > 0 ? "#2f8fd8" : "#a8784a", "left");
+    fitText("Rp " + fmt(rate) + " = 1 Diamond", rx + 112, ry2 + 34, 28, 250, INK, "left");
+    fitText(can > 0 ? "Bisa tukar " + fmt(can) : "Butuh Rp " + fmt(rate), rx + 112, ry2 + 74, 24, 250, can > 0 ? "#2f8fd8" : "#a8784a", "left");
     const sx = Math.sin(p.exShake * 40) * p.exShake * 8;
     const b1 = { x: rx + rw - 236, y: ry2 + 16, w: 104, h: 72 }, b2 = { x: rx + rw - 120, y: ry2 + 16, w: 104, h: 72 };
     p.ex1 = b1; p.exMax = b2;

@@ -15,6 +15,7 @@ globalThis.__t={get save(){return save},update,tapBrew,buy,upCost,isMax,canPay,p
 mineBuy,mineCost,mineTick,mineRate,digRate,liftV,shV,mineCap,get diaFly(){return diaFly},set diaFly(v){diaFly=v},start,
 get welcome(){return welcome},collectWelcome,get CC(){return CC},get STANDS(){return STANDS},DIA_RATE,TRANSFER_TAX,UP_KEYS,
 CITY_CFG,MINE,cityCost,get fever(){return fever},
+wl:typeof wlTotal==='function'?{wlTotal,wlGain,wlSuggest,wlMult,get data(){return save.wl}}:null,
 rt:typeof claimDaily==='function'?{claimDaily,dailyReady,claimMis,claimMisBonus,claimAch,achReady,ACH,misRoll,get mis(){return save.mis}}:null};
 ` + src.slice(cut);
 
