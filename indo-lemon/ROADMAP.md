@@ -19,10 +19,13 @@ Not finished (carried into Phase 02, see KNOWN_ISSUES.md):
 - Ad reward granted by the 9999 s countdown without a callback, and possible double reward (issue 3). High severity, rule break.
 - FREE_IAP still true (issue 4). Release blocker.
 - Tukar and coin surplus (issue 6).
-- Stale Surabaya comment in code (issue 5).
+- Stale Surabaya comment in code (issue 5): fixed in 02A.
 - Misi uses a placeholder icon (issue 7).
 
-## Phase 02: recommended scope (NOT STARTED)
+## Phase 02: IN PROGRESS (design: `PHASE_02_DESIGN.md`)
+- 02A Foundation: DONE (commit bb6676c, 2026-12-11). 02B Waralaba: waiting for approval.
+
+### Original Phase 01 recommendations
 Decision for the user first: how to remove the diamond surplus (issue 1). Options from the audit: a scaling diamond sink, a slower mine near its cap, or prestige (the audit's recommendation for weeks-long play). Phase 02 should not start until this is chosen.
 
 Recommended priorities, in order:

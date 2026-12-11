@@ -60,7 +60,7 @@ Bot runs use 5 seeds; the tables show the median with the (min-max) range. Ads t
 9. **Surabaya stand is blocked by coins, not diamonds.** Cups are x3 but the stand and x2 Harga cost x100 (fixed in Phase 01: x20). Stand 2 costs 50Jt while the stand earns ~36Rb/min: about a day of play. Diamonds are not the blocker.
 10. **Yogyakarta unlock is far for players without ads.** Unlock was 10Jt bank, which needs 100M money after the 0.01% tax (fixed in Phase 01: 3Jt bank).
 11. **Rich buyers scale with buyer speed.** 1 in 50 buyers is up to ~2 diamonds/min at max Promosi, more with Pembeli Ramai. It is the biggest diamond source before the mine and fine as a reward for active play; noted, not changed.
-12. **Tukar is an unlimited diamond source** (fixed 500M per diamond while income grows forever). Today money is better spent on the mine (500M = 50Rb bank), so it is a choice, not an exploit.
+12. **Tukar is an unlimited diamond source** (fixed 500M per diamond while income grows forever). Today money is better spent on the mine (500M = Rp 500 miliar = 50Jt bank after the 0.01% SETOR rate), so it is a choice, not an exploit.
 13. **No reason to come back daily.** No daily reward, missions or milestones; the 3 "Segera" slots are not in the bar (the bar has Upgrade, Dunia, Transfer, Gamepass).
 14. **Clock exploit risk.** Offline money and the mine trust `Date.now()`; moving the phone clock forward gives up to 24 h at once (capped), and a future daily reward would be exposed the same way.
 

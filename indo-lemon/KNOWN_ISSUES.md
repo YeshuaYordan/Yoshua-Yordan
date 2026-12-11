@@ -27,14 +27,16 @@ Severity: **High** = breaks a stated rule or blocks release. **Medium** = econom
 - `FREE_IAP = true` (line 1026). Top-ups and No Ads cost nothing. Top-ups also count toward the money mission and money achievements.
 - Fix: set to false before any release, and connect `window.nativePurchase`.
 
-### 5. Stale comment about the Surabaya unlock (Low, documentation)
+### 5. Stale comment about the Surabaya unlock: FIXED (Phase 02A, commit bb6676c)
 - Line 110, on the Surabaya `CITY_CFG` entry: "unlock paid from the World Bank (Rp 10Jt)". Wrong. Surabaya is unlocked with 400 diamonds (`CITIES`, `unlockDia: 400`, line 696).
-- Not changed in Phase 01 (no code changes allowed in the final audit). Fix in the next code commit.
+- Not changed in Phase 01 (no code changes allowed in the final audit). Fixed in Phase 02A: the comment now says "unlock = 400 diamonds (CITIES)".
 
-### 6. Coin surplus, and Tukar turns it into diamonds (Medium, economy)
+### 6. Coin surplus; Tukar is a fixed price (Low today, Medium once income multipliers exist)
 - Coins pile up with no sink once cities and upgrades are maxed: unspent coins 1.9e12-5.6e12 at day 30 in the sim (`money` of the city being played).
-- Tukar (`DIA_RATE` 500e9, line 1284; panel `tfTap`) converts money into diamonds at a fixed rate. At 1.9e12 coins it would give about 3,800 diamonds, roughly the size of the diamond surplus. Not in the sim; a calculation from the numbers above.
-- Fix: tie the Tukar rate to income (not a fixed price), or cap it, or remove it late.
+- Tukar (`DIA_RATE = 500e9`, line ~1298; `tfTap`: `n = floor(save.money / DIA_RATE)`, money of the current city only) converts money into diamonds at a fixed price of Rp 500M (500 miliar) per diamond.
+- **Correction (2026-12-11, verified against the code):** at 1.9e12-5.6e12 coins Tukar gives **3-11 diamonds** (1.9e12 / 5e11 = 3.8, floored to 3), not "about 3,800" as written before. Tukar is not a diamond-surplus source today; the mine is (issue 1).
+- Risk: the price is fixed while income can grow (x2 Harga, and Phase 02's planned income multiplier). At much higher income per minute it would become cheap.
+- Fix (Phase 02A, commit bb6676c): `diaRate()` = `max(500e9, 60 x perMin())` **after the first Waralaba** (`save.wl.n > 0`); before it the price stays exactly 500e9, so Phase 01 Tukar is unchanged. Active once Waralaba exists (02B).
 
 ### 7. Misi icon uses a placeholder picture (Low, art)
 - The Misi button and panel header use `diamond_x10.webp` (`drawMisIcon` and `drawMisi`). Needs the user's own icon.

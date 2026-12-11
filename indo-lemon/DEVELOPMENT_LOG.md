@@ -2,6 +2,14 @@
 
 Newest first. Commit hashes are on branch `ccr-804f5c6d-1c9c56`. Balance numbers and evidence: `BALANCE_AUDIT.md`.
 
+## 2026-12-11: Phase 02A foundation (commit bb6676c)
+- Design: `PHASE_02_DESIGN.md` revision 5 (approved plan, section 20; results in 20.9). Files: `web/index.html`, `tools/bot_sim.js`.
+- Added `save.wl` (repaired field by field; old saves start Bintang earnings at 0), income multiplier `wlMult()` in `price()` / `perMinFor()`, Bintang earnings `wlAdd()` (sales incl. ad-boost sales, background cities, Misi money, clock-guarded offline credit), "no Bintang" flag on top-ups and instant ad money, helpers `wlTotal` / `wlGain` / `wlSuggest` (+25% rule, no UI), Tukar price `diaRate()` gated on the first Waralaba, `fmt` suffixes to 1e30, Surabaya comment (issue 5).
+- No visible change: Bintang stay 0 until 02B, so M = 1.
+- Tests: A9 bot `3h` and `week` byte-identical to before; 49 headless tests (migration, multiplier, Bintang earnings paths, clock, A8 Tukar, helpers, fmt) all passed; browser 390x844 and 360x640, fresh and day-30 save, 60 s play + every panel: 0 page errors.
+- Bug found and fixed during testing: a save with `wl` as an array kept its repaired fields only in memory (lost on save). Arrays are now replaced.
+- Not started: 02B.
+
 ## 2026-12-11: Ad reward hotfix (KNOWN_ISSUES issue 3)
 - File: `web/index.html` (ad block only). No balance, reward or timer values changed.
 - One reward per ad attempt id; native reward only on SDK answer `true`; fail / reject / throw / 90 s timeout close with no reward; late and duplicate callbacks ignored. No Ads and web placeholder unchanged.
