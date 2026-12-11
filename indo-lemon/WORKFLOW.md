@@ -54,7 +54,7 @@ Short index is in the root `CLAUDE.md`. Full game facts are in `indo-lemon/NOTES
 ## Publish the preview
 - Artifact URL: https://claude.ai/artifact/7KMcDKj4PVYZ9x1hTDjGjw. Publish `indo-lemon/web/index.html` (run from the repo root so `files` paths resolve). New asset files need a `files` map, e.g. `{"assets/img/x.webp": "indo-lemon/web/assets/img/x.webp"}`.
 - Never publish the Arcane Fusion file to this URL. After each game change: publish, then send the link.
-- Last published: version 109.
+- Last published: version 110.
 
 ## Git
 - `git push -u origin ccr-804f5c6d-1c9c56`. Retry network errors up to 4 times.
