@@ -99,6 +99,16 @@ Opening price: Lantai 2 = 2Jt, Lantai 3 = 15Jt bank. Lift and Gudang prices unch
 | Santai, 30% ads | 31m (46m) | 51m (72m) | 144m (-) | 144m (-) | 1 of 5 runs | 195/35/26/95 |
 | Idle, 30% ads | 34m (49m) | 62m (77m) | 147m (-) | 147m (-) | - | 188/30/24/73 |
 
+Balance changes alone (same bots, nobody claims Misi; `node tools/bot_sim.js web/index.html 3h-noclaim`), to separate the economy fixes from the new rewards:
+| Bot | BPN max | Yogya open | Yogya max | Tambang | Surabaya |
+|---|---|---|---|---|---|
+| Normal, all ads | 27m | 38m | 83m | 83m | 157m |
+| Normal, 30% ads | 40m | 75m | 151m | 151m | - |
+| Normal, no ads | 52m | 94m | - | - | - |
+So the fixes make Yogyakarta reachable without ads and shorten the Yogyakarta grind (all-ads 114m -> 83m); Misi rewards add the rest (about 10-20 min earlier, and the 30% / no-ads players reach Surabaya in 3 h).
+
+Tested: old-format save loads (no errors, new fields filled); daily claim once a day, refused after moving the clock back, missed days keep the cycle (`node` vm test); Misi and Upgrade panels fit at 390x844 and 360x640; no page errors.
+
 ### 7 days of sessions
 | Bot | Yogya open | Tambang | Surabaya | Sby stand 2 | Sby stand 4 | mine diamonds | day 7 |
 |---|---|---|---|---|---|---|---|

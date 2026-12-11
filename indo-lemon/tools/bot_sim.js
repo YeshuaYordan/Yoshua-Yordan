@@ -173,6 +173,11 @@ if (SET === '3h') table([
   { name: 'Santai 1.5 tap/s, 30% ads', tap: 1.5, adP: 0.3, collect: 600, hours: 3 },
   { name: 'Idle 0 tap/s, 30% ads', tap: 0, adP: 0.3, collect: 1800, hours: 3 },
 ], SEEDS);
+else if (SET === '3h-noclaim') table([ // balance changes only: nobody claims Misi rewards
+  { name: 'Normal 3 tap/s, all ads, no Misi', tap: 3, adP: 1, collect: 300, hours: 3, claim: false },
+  { name: 'Normal 3 tap/s, 30% ads, no Misi', tap: 3, adP: 0.3, collect: 300, hours: 3, claim: false },
+  { name: 'Normal 3 tap/s, no ads, no Misi', tap: 3, adP: 0, collect: 300, hours: 3, claim: false },
+], SEEDS);
 else if (SET === 'week') table([
   { name: 'Week: 3x15 min/day, 3 tap/s, 30% ads', tap: 3, adP: 0.3, collect: 300, sessions: { perDay: 3, len: 15, gapMin: 240, nightMin: 600, days: 7 } },
   { name: 'Week: 3x15 min/day, 3 tap/s, no ads', tap: 3, adP: 0, collect: 300, sessions: { perDay: 3, len: 15, gapMin: 240, nightMin: 600, days: 7 } },
