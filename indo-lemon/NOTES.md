@@ -51,3 +51,8 @@
 Tambang at 2 h: Lantai 1 Lv 25/23/9, Lift Lv 19/16/6, 1.36/1.08/0.38 dia/min. At 3 h: Lantai 1 Lv 27/29/32, Lift Lv 20/22/25, 1.6-2.4 dia/min. Lantai 2-3 and Gudang never bought (Lantai 2 open Rp 2Jt bank = worse value than levels). Ads ~68/h (~1 per 53 s); kinds even (~40 each). Diamonds to 400: buyers ~210-290, ads ~185-245, mine only ~100. Surabaya stand still Lv 1 at 3 h. Bots never go back to collect BPN background money.
 - 2026-12-10: Surabaya diamond upgrade prices x2 (Resep base 10, Kecepatan 16, Promosi 12; growth unchanged).
 - 2026-12-10 (user: old models showed on the loading screen): removed every old code-drawn stand-in: the lemon + "INDO LEMON" text title (only `logo.webp` now), `drawKid` buyers, `drawRobot` miner (the old fallback mine path uses `drawMiner`). Pictures load as `<file>?v=ASSET_V` (`ASSET_V` 108): bump it whenever a picture is replaced under the same name, so phones/browsers never show the old cached art.
+
+## Balance v2 + Misi (2026-12-11)
+- Full audit, every change with its reason, cost tables, before/after bots: `BALANCE_AUDIT.md`. Bot sim v2: `node tools/bot_sim.js [html] [3h|week]`.
+- Changed: ads every 120 s, boosts 120 s; Kecepatan max 16, Promosi max 21; Yogyakarta cups x5 + unlock 3Jt bank; Surabaya coin prices x20; mine deeper Lantai richer (1.5/3/6 max), costs x1.15, Lantai 3 opens 15Jt, Lift 10.5, Gudang 8000; new Untung Offline row (diamonds); upgrade rows show "+Rp/mnt" and "naikkan Promosi/Kecepatan dulu!".
+- New Misi panel (daily 7-day reward, 3 daily missions, 9 achievement categories); button under the diamond pill uses `diamond_x10.webp` until the user gives an icon.

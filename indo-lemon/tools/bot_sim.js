@@ -14,7 +14,8 @@ src = src.slice(0, cut) + `
 globalThis.__t={get save(){return save},update,tapBrew,buy,upCost,isMax,canPay,perMin,perMinFor,switchCity,CITIES,giveAd,closeAd,AD,adKind,
 mineBuy,mineCost,mineTick,mineRate,digRate,liftV,shV,mineCap,get diaFly(){return diaFly},set diaFly(v){diaFly=v},start,
 get welcome(){return welcome},collectWelcome,get CC(){return CC},get STANDS(){return STANDS},DIA_RATE,TRANSFER_TAX,UP_KEYS,
-CITY_CFG,MINE,cityCost,get fever(){return fever},hooks:typeof DAILY_HOOK!=='undefined'?DAILY_HOOK:null};
+CITY_CFG,MINE,cityCost,get fever(){return fever},
+rt:typeof claimDaily==='function'?{claimDaily,dailyReady,claimMis,claimMisBonus,claimAch,achReady,ACH,misRoll,get mis(){return save.mis}}:null};
 ` + src.slice(cut);
 
 function run(p) {
@@ -26,7 +27,7 @@ function run(p) {
   const store = {};
   const M = Object.create(Math); M.random = rnd;
   const ctx = { Math: M, console, JSON, Object, Array, String, Number, Boolean, isFinite, parseFloat, parseInt, Promise, Proxy, Infinity, NaN,
-    Date: Object.assign(function () { return new Date(T); }, { now: () => T }), performance: { now: () => T }, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
+    Date: Object.assign(function (...a) { return a.length ? new Date(...a) : new Date(T); }, { now: () => T }), performance: { now: () => T }, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
     document: { getElementById: () => cv, fonts: null, hidden: false }, getComputedStyle: () => ({ paddingTop: '0', paddingBottom: '0' }),
     Image: function () {}, localStorage: { getItem: k => store[k] || null, setItem: (k, v) => store[k] = v }, addEventListener() {}, setTimeout() {}, requestAnimationFrame() {} };
   ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx);
@@ -34,7 +35,7 @@ function run(p) {
   const g = ctx.__t; g.start();
   const S = () => g.save, dt = 0.05;
   let t = 0, online = 0, tapAcc = 0, adWatch = 0, adN = 0, adSkip = 0, lastCol = -1e9, offline = 0;
-  const dia = { buyer: 0, ad: 0, mine: 0, tukar: 0, spent: 0 }, ads = {};
+  const dia = { buyer: 0, ad: 0, mine: 0, tukar: 0, spent: 0, reward: 0 }, ads = {};
   const ev = {}; const mark = k => { if (ev[k] == null) ev[k] = t; };
   const has = k => S().unlocked.includes(k);
   const gain = k => { const s = S(), b = g.perMin(); s[k]++; const a = g.perMin(); s[k]--; return a - b; };
@@ -85,8 +86,17 @@ function run(p) {
     }
   }
   function collectMine() { g.mineTick(); const s = S(), n = Math.floor(s.mine.stock); s.mine.stock -= n; s.diamonds = (s.diamonds || 0) + n; dia.mine += n; }
+  const rw = { daily: 0, mis: 0, ach: 0 };
+  function claimAll() { // a player opens Misi and claims what is ready (counts diamonds paid out)
+    const r = g.rt; if (!r || !p.claim) return; const d0 = S().diamonds || 0;
+    r.misRoll(); if (r.dailyReady()) { r.claimDaily(); rw.daily++; }
+    if (r.mis) r.mis.list.forEach((m, i) => { if (!m.done && m.got >= m.need) { r.claimMis(i); rw.mis++; } });
+    r.claimMisBonus(); for (const a of r.ACH) while (r.achReady(a)) { r.claimAch(a); rw.ach++; }
+    dia.reward = (dia.reward || 0) + (S().diamonds || 0) - d0;
+  }
   function decide() {
     const s = S();
+    if (Math.round(online) % 60 === 0) claimAll();
     shopCity();
     if (s.city === 'balikpapan' && g.isMax('stand')) mark('bpnMax');
     if (s.city === 'yogyakarta' && g.isMax('stand')) mark('yogMax');
@@ -144,14 +154,14 @@ function median(a) { const b = a.filter(x => x != null).sort((x, y) => x - y); i
 const fmt = x => x == null ? '-' : x < 36000 ? (x / 60).toFixed(0) + 'm' : (x / 3600).toFixed(1) + 'h';
 function table(profiles, seeds) {
   const keys = ['bpnMax', 'yog', 'yogMax', 'tambang', 'lantai2', 'surabaya', 'sbyStand2', 'sbyStand4'];
-  console.log('| Bot | ' + keys.join(' | ') + ' | ads | dia buyer/ad/mine | last snap |');
+  console.log('| Bot | ' + keys.join(' | ') + ' | ads | dia buyer/ad/mine/misi | last snap |');
   console.log('|' + '---|'.repeat(keys.length + 4));
   for (const p of profiles) {
-    const rs = seeds.map(sd => run(Object.assign({}, p, { seed: sd })));
+    const rs = seeds.map(sd => run(Object.assign({ claim: true }, p, { seed: sd })));
     const cell = k => { const v = rs.map(r => r.ev[k]); const m = median(v); const got = v.filter(x => x != null); return m == null ? (got.length ? `(${got.length}/${v.length})` : '-') : fmt(m) + (got.length > 1 ? ` (${fmt(Math.min(...got))}-${fmt(Math.max(...got))})` : ''); };
     const md = k => Math.round(median(rs.map(r => r.dia[k])));
     const last = rs[0].snaps[rs[0].snaps.length - 1];
-    console.log(`| ${p.name} | ${keys.map(cell).join(' | ')} | ${Math.round(median(rs.map(r => r.ads)))} | ${md('buyer')}/${md('ad')}/${md('mine')} | ${last ? `${last.at}: ${last.city} stand ${last.stand + 1}, Lantai ${last.lantai}, Lift ${last.lift}, Gudang ${last.gudang}, ${last.minePerMin} dia/min, ${last.dia} dia` : ''} |`);
+    console.log(`| ${p.name} | ${keys.map(cell).join(' | ')} | ${Math.round(median(rs.map(r => r.ads)))} | ${md('buyer')}/${md('ad')}/${md('mine')}/${md('reward')} | ${last ? `${last.at}: ${last.city} stand ${last.stand + 1}, Lantai ${last.lantai}, Lift ${last.lift}, Gudang ${last.gudang}, ${last.minePerMin} dia/min, ${last.dia} dia` : ''} |`);
   }
 }
 const SEEDS = [7, 11, 23, 5, 31];

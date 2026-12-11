@@ -61,9 +61,77 @@ Bot runs use 5 seeds; the tables show the median with the (min-max) range. Ads t
 13. **No reason to come back daily.** No daily reward, missions or milestones; the 3 "Segera" slots are not in the bar (the bar has Upgrade, Dunia, Transfer, Gamepass).
 14. **Clock exploit risk.** Offline money and the mine trust `Date.now()`; moving the phone clock forward gives up to 24 h at once (capped), and a future daily reward would be exposed the same way.
 
-## 4. Plan (stages)
-1. Balance: ad pacing and boost value, Kecepatan/Promosi caps, Yogyakarta unlock, Surabaya coin prices, mine (richer deeper Lantai, lower maximum rate), with before/after bots.
-2. Retention: daily reward (7-day cycle, missed days do not reset it), daily missions, achievements; one new panel; save migration with defaults; clock-back guard.
-3. Recommended only (not built): prestige / rebirth for the weeks-long game, limited-time events, collections.
+## 4. Changes made (balance v2, all in `web/index.html`)
 
-Results of each stage: `indo-lemon/NOTES.md` (Balance v2 section).
+| # | Change | Old | New | Why (problem #) |
+|---|---|---|---|---|
+| 1 | Ad offer interval | 50 s | 120 s | Ads felt mandatory (1). With 25 s ads, a full-ads player is ~1.5x faster than a no-ads one instead of "no ads = stuck". |
+| 2 | Boost ads (Ketukan x3, Harga x2, Pembeli Ramai) | 60 s | 120 s | One boost lasts until the next offer, so boosts are worth about as much as the money ad (2). |
+| 3 | Kecepatan / Promosi max | 25 / 25 | 16 / 21 | Levels past the 0.6 s floor did nothing (3). Old saves above the cap show MAX. |
+| 4 | Upgrade panel text | effect only | effect + "(+Rp X/mnt)" next level; Kecepatan says "naikkan Promosi dulu!" when it would add nothing (and Promosi the other way) | Players can see which upgrade helps (4). |
+| 5 | Yogyakarta | cups x3, unlock 10Jt bank | cups x5, unlock 3Jt bank | Unlock was too far without ads; Yogya was 3.3x worse value than Balikpapan, now 2x (10). |
+| 6 | Surabaya coin prices (stand, x2 Harga) | x100 | x20 | Stand 2 took about a day (9). Cups stay x3 and Resep/Kecepatan/Promosi stay in diamonds, as you set. |
+| 7 | Mine: Lantai 1 / 2 / 3 robot rate (Lv 1 to Lv 50) | 0.2-10 / 0.1-10 / 0.1-10 | 0.2-1.5 / 0.5-3 / 1.2-6 | Deeper Lantai are richer, so opening one is a real milestone (7); max total 10.5/min instead of 30 (6). |
+| 8 | Mine level prices | x1.1 per level; every Lantai 100Rb | x1.15 per level; Lantai 1/2/3 start 100Rb / 400Rb / 1,5Jt; Lantai 3 opens at 15Jt (was 10Jt) | The old mine was maxed within days (6). |
+| 9 | Lift / Gudang top | 30/min / 18000 | 10.5/min / 8000 | Match the new maximum (Gudang Lv 50 still holds ~12 h). |
+| 10 | New upgrade "Untung Offline" (diamonds, all cities) | - | offline earnings 40% +5% per level to 80%; 50 diamonds x2 per level (12750 total) | A late diamond sink that players want (6); no red "!" badge for it, so new players keep saving for Surabaya. |
+| 11 | Misi panel (new, button under the diamond pill) | - | Daily reward, daily missions, achievements (see 6) | Reasons to come back (13). |
+
+### New mine table (value per minute; level price in bank money)
+| Level | Lantai 1 | Lantai 2 | Lantai 3 | Lift | Gudang | Lantai 1 / 2 / 3 price |
+|---|---|---|---|---|---|---|
+| 1 | 0.20 | 0.50 | 1.20 | 0.25 | 60 | 100Rb / 400Rb / 1,5Jt |
+| 10 | 0.29 | 0.69 | 1.61 | 0.50 | 147 | 350Rb / 1,4Jt / 5,3Jt |
+| 25 | 0.54 | 1.20 | 2.64 | 1.56 | 659 | 2,9Jt / 11Jt / 43Jt |
+| 40 | 0.99 | 2.08 | 4.32 | 4.90 | 2947 | 23Jt / 93Jt / 350Jt |
+| 50 | 1.50 | 3.00 | 6.00 | 10.50 | 8000 | 94Jt / 380Jt / 1,4M |
+Opening price: Lantai 2 = 2Jt, Lantai 3 = 15Jt bank. Lift and Gudang prices unchanged in base (150Rb / 100Rb) but grow x1.15.
+
+## 5. Results after the changes (same bots, 5 seeds, median)
+
+### 3 h continuous
+| Bot | BPN max | Yogya open | Yogya max | Tambang | Surabaya | diamonds buyer/ad/mine/Misi |
+|---|---|---|---|---|---|---|
+| Hardcore, all ads | 19m (was 19m) | 34m (36m) | 79m (112m) | 79m (112m) | 123m (144m) | 269/70/200/132 |
+| Normal, all ads | 23m (25m) | 36m (41m) | 82m (114m) | 82m (114m) | 135m (154m) | 233/60/164/132 |
+| Normal, 30% ads | 33m (36m) | 58m (69m) | 116m (178m) | 116m (178m) | 170m (-) | 215/35/57/142 |
+| Normal, no ads | 40m (52m) | 81m (-) | 173m (-) | 173m (-) | - (-) | 220/0/3/112 |
+| Santai, 30% ads | 31m (46m) | 51m (72m) | 144m (-) | 144m (-) | 1 of 5 runs | 195/35/26/95 |
+| Idle, 30% ads | 34m (49m) | 62m (77m) | 147m (-) | 147m (-) | - | 188/30/24/73 |
+
+### 7 days of sessions
+| Bot | Yogya open | Tambang | Surabaya | Sby stand 2 | Sby stand 4 | mine diamonds | day 7 |
+|---|---|---|---|---|---|---|---|
+| 3 tap/s, 30% ads | 4.3h (was 8.5h) | 19h (27h) | 23h (38h) | 27h (46h) | 42h (75h) | 15.5k (33k) | Lantai 36/28/22, 4.6 dia/min (12.5), 2.6k unspent (4.8k), Untung Offline max |
+| 3 tap/s, no ads | 4.3h (19h) | 19h (42h) | 27h (46h) | 38h (56h) | 46h (75h) | 15.9k (30k) | Lantai 36/29/22, 4.6 dia/min, 2.8k unspent |
+| idle 2 x 10 min, 30% ads | 16h (24h) | 33h (49h) | 41h (57h) | 49h (65h) | 57h (82h) | 16.5k (25k) | Lantai 33/26/20, 4.2 dia/min, 2.2k unspent |
+
+What changed for players:
+- Ads are a speed-up, not a gate: the no-ads player now reaches every city (Yogyakarta at 81 min of play, Surabaya on day 2 with normal sessions).
+- Lantai 2 and 3 are bought (Lantai 2 as soon as the mine opens, Lantai 3 within the first days); the mine still has goals after a week (no Lantai at 50).
+- Surabaya's stand moves again: stand 2 within ~4-11 h of opening it, stand 4 within ~1 day.
+- Diamond output in week 1 is halved; the unspent pile at day 7 is about half of before, and Untung Offline absorbs 12.7k.
+
+## 6. Retention features (implemented)
+Misi button: left side under the diamond pill (picture: `diamond_x10.webp`, green "MISI" label, red count badge when something can be claimed). Panel with 3 tabs:
+- **Harian**: 7-day cycle: 10 min income, 5 diamonds, 20 min income, Harga x2 for 5 min, 10 diamonds, 45 min income, 25 diamonds. One claim per calendar day; a missed day does not reset the cycle. Countdown to midnight when claimed.
+- **Misi**: 3 missions a day, picked by the date from 7 kinds (serve 150 buyers, 600 taps, 2x SUPER CEPAT, buy 5 upgrades, earn 30 min of income (offline money counts), 2 rich buyers, collect 1 h of mine diamonds once the mine is open). Each pays 5 min of income + 2 diamonds; all 3 pay 8 more diamonds. No mission needs an ad.
+- **Prestasi** (milestones): 9 categories with tiers (buyers, total money, cities opened, max stands, SUPER CEPAT, rich buyers, Lantai opened, mine diamonds, daily claims); each tier pays 2-25 diamonds once. Shows the next tier with a progress bar.
+- Bot effect: Misi pays ~100-140 diamonds in the first 3 h (mostly first-tier milestones) and ~25 a day after that.
+
+## 7. Save migration
+- All new fields get safe defaults when missing (old saves load unchanged; tested with an old-format save: no errors, progress kept):
+  `offline` 0; `life` (lifetime stats) built from the save's existing served/earned of every city; `daily` {n 0, last ""}; `ach` {}; `mis` rolled for today; `seenT`.
+- Kecepatan/Promosi above the new caps simply show MAX (no refund, nothing lost: those levels did nothing).
+- Mine levels keep their numbers; the rate per level is lower than before (deliberate, see 7).
+- Clock guard: `seenT` = latest time seen; if the phone clock is more than 10 min behind it, daily claims are blocked ("Jam HP mundur"). Missions and the daily reward are once per calendar day, so reopening the game gives nothing extra.
+
+## 8. Status
+Fully implemented and tested: changes 1-11, Misi panel (3 tabs), save migration, bot sim v2.
+Partly: the Misi button uses the existing `diamond_x10` picture (no own icon art yet); the clock guard only blocks the clock moving back (moving it forward still gives up to 24 h of offline money and mine time, as before).
+Recommended only (not built):
+- **Prestige / rebirth** (e.g. "Waralaba": reset the cities for a permanent income multiplier): the only real fix for the weeks-long game; after ~1 week every city is maxed and diamonds pile up again (~4.5/min with no sink left besides Surabaya Resep).
+- **Limited-time events** (weekend Harga x2, a festival buyer) and **collections** (buyer album, city souvenirs): good next steps once prestige exists.
+- Tukar (500M = 1 diamond) is a fixed rate; tie it to the current income if diamonds become too easy late.
+- Real ad SDK: rewards are already given only in the ad's success callback (`nativeShowRewardedAd().then(ok => ok ? giveAd() : closeAd())`).
+- Before release: `FREE_IAP` = false.

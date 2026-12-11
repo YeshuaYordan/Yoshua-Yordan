@@ -18,18 +18,19 @@ Short index is in the root `CLAUDE.md`. Full game facts are in `indo-lemon/NOTES
 - ElevenLabs: 2 takes per sound or music, pick the best, level it.
 - Before any release: `FREE_IAP` must be `false` (currently `true`, test purchases are free).
 
-## Economy (current numbers)
+## Economy (current numbers, balance v2 2026-12-11; full audit + reasons: `BALANCE_AUDIT.md`)
 - `price = 1000 * CC.price * stand.mult * (1 + 0.2*recipe) * 2^double`.
 - `brewTime = max(0.6, 3*0.9^speed)`, `spawnTime = max(0.6, 5*0.9^promo)`, `perMin = 60*price/max(brew, spawn)`.
-- Upgrades (coins): recipe 5e3 x1.6; speed 8e3 x1.7 (max 25); promo 6e3 x1.65 (max 25); double 1e4 x5. All x `CC.cost`.
+- Upgrades (coins): recipe 5e3 x1.6; speed 8e3 x1.7 (max 16 = brew floor); promo 6e3 x1.65 (max 21 = spawn floor); double 1e4 x5. All x `CC.cost`. Untung Offline (global, diamonds): 50 x2, max 8, offline +5%/level.
 - Surabaya diamond upgrades (`CITY_CFG.surabaya.dia`, doubled 2026-12-10): recipe 10 x1.25; speed 16 x1.22; promo 12 x1.22. Toko and x2 cost coins there.
-- Cities: Balikpapan (price 1, cost 1); Yogyakarta (price 3, cost 10, unlock Rp 10Jt bank); Tambang (unlock Rp 1Jt bank); Surabaya (price 3, cost 100, unlock 400 diamonds).
+- Cities: Balikpapan (price 1, cost 1); Yogyakarta (price 5, cost 10, unlock Rp 3Jt bank); Tambang (unlock Rp 1Jt bank); Surabaya (price 3, cost 20, unlock 400 diamonds).
 - Bank: deposit tax 0.0001 (SETOR gives 0.01%), AMBIL 100%. Tukar: 500e9 money = 1 diamond.
-- Offline: 40% of rate, max 24 h, last city only. Background cities earn 80% while open.
-- Ads: an offer every 50 s real time. Kinds: money (10 min), tap x3, sell x2, rush (60 s each), dia +5. Placeholder ad is 3 s then `giveAd`.
+- Offline: 40% of rate (+5% per Untung Offline level, max 80%), max 24 h, last city only. Background cities earn 80% while open.
+- Ads: an offer every 120 s real time. Kinds: money (10 min), tap x3, sell x2, rush (120 s each), dia +5. Placeholder ad is 3 s then `giveAd`.
 - Buyer diamond: 1 in 50 buyers pays 1 diamond through `diaFly` (drawn in `drawDiaFly`, so a sim must drain `diaFly`).
 - Fever: 200 taps = 6 s instant brews.
-- Tambang (`MINE`): levels 1-50, values grow by `mineCurve`; costs x1.1 per level; paid from bank. Robots max 10/min each at Lv 50, Lift 30/min, Gudang 18000.
+- Tambang (`MINE`): levels 1-50, values grow by `mineCurve`; costs x1.15 per level; paid from bank. Robots Lv1-50: Lantai 1 0.2-1.5, Lantai 2 0.5-3 (opens 2Jt), Lantai 3 1.2-6 (opens 15Jt) per min; Lift 0.25-10.5/min; Gudang 60-8000.
+- Misi panel (`drawMisi`, `misTap`, button `misIconBox` under the diamond pill): daily reward `DAILY` (7-day cycle, `save.daily`), daily missions `MIS_POOL` (3/day by date, `save.mis`), achievements `ACH` (`save.ach`, stats in `save.life` via `lifeAdd`). Clock guard `save.seenT` / `clockBack`.
 
 ## Art pipeline
 - Stand cut from black background: pixels with max channel <= 1 touching the border or enclosed (>40 px) become transparent; edge alpha from brightness (/28). Outlines are 2+ so they stay (threshold 10 ate them, gaps appeared).
@@ -48,7 +49,7 @@ Short index is in the root `CLAUDE.md`. Full game facts are in `indo-lemon/NOTES
 - Serve the folder: `python3 -m http.server <port> --bind 127.0.0.1` (file:// breaks audio). Kill it after.
 - Syntax check: `node -e "new Function(require('fs').readFileSync('indo-lemon/web/index.html','utf8').match(/<script>([\s\S]*)<\/script>/)[1])"`.
 - Playwright (Chromium is preinstalled, `require('playwright')`, no install): pre-seed localStorage `indo-lemon-save`. To reach internals, route `index.html` and inject `window.__t = {...}` before the final `}` of the script (as `bot_sim.js` does).
-- Balance check: `node indo-lemon/tools/bot_sim.js`. Results and last run are in `indo-lemon/NOTES.md`.
+- Balance check: `node indo-lemon/tools/bot_sim.js [index.html] [3h|week]` (5 seeds, 25 s ads, ad takers 100/30/0%, week = 3 sessions a day with offline). Results in `indo-lemon/BALANCE_AUDIT.md`.
 
 ## Publish the preview
 - Artifact URL: https://claude.ai/artifact/7KMcDKj4PVYZ9x1hTDjGjw. Publish `indo-lemon/web/index.html` (run from the repo root so `files` paths resolve). New asset files need a `files` map, e.g. `{"assets/img/x.webp": "indo-lemon/web/assets/img/x.webp"}`.
@@ -63,4 +64,4 @@ Short index is in the root `CLAUDE.md`. Full game facts are in `indo-lemon/NOTES
 ## Open items
 - Stand 1 (glow cut) has a few tiny specks. Fix only if the user asks.
 - `/tmp/cmdtools.zip` and `/opt/android-sdk` are leftovers from an earlier Android attempt. Not in the repo; delete only if asked.
-- Economy: current bot results are in NOTES (Surabaya opens at about 2 h 10 min to 2 h 40 min).
+- Economy: results in `BALANCE_AUDIT.md` (Surabaya ~2-3 h of play with ads, day 2 with normal sessions). Next big item: prestige (recommended, not built). Misi button has no own icon art yet (uses `diamond_x10`).
