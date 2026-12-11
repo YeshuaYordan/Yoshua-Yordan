@@ -146,7 +146,7 @@ Recommended only (not built):
 - **Prestige / rebirth** (e.g. "Waralaba": reset the cities for a permanent income multiplier): the proposed long-term sink. Phase 01 data: the mine makes 3.7-6.2 diamonds/min at day 7 and 9.3-10.5/min at day 30 with only Surabaya Resep left to buy (section 9). Not built, not started.
 - **Limited-time events** (weekend Harga x2, a festival buyer) and **collections** (buyer album, city souvenirs): good next steps once prestige exists.
 - Tukar (500M = 1 diamond) is a fixed rate; tie it to the current income if diamonds become too easy late.
-- Real ad SDK: NOT fully true yet. The reward is also granted by the 9999 s countdown if the SDK never answers, and can be granted twice if the SDK answers after that countdown. See section 9 and KNOWN_ISSUES.md (issue 3).
+- Real ad SDK: NOT fully true yet. The reward is also granted by the 9999 s countdown if the SDK never answers, and can be granted twice if the SDK answers after that countdown. See section 9 and KNOWN_ISSUES.md (issue 3). **Fixed in the ad hotfix (commit a57ece2, 2026-12-11)**: reward only on SDK answer `true`, once per attempt; see KNOWN_ISSUES.md "Resolved after Phase 01".
 - Before release: `FREE_IAP` = false.
 
 ## 9. Phase 01 final audit (2026-12-11): evidence and corrections
@@ -199,6 +199,7 @@ Every unlock is earlier than before for every player type. Surabaya stand 6 come
 - Ceiling per day without the mine: missions 3 x 2 + 8 bonus = 14 diamonds, daily reward average 40/7 = 5.7 diamonds, so 20 a day plus achievements. The earlier estimate of "~25 a day" in section 6 was too high.
 
 ### 9.5 Ads and No Ads (browser test, Playwright, Phase 01 end)
+- Update: the countdown bug below was fixed in commit a57ece2 (ad hotfix). Text below is the Phase 01 record.
 - Placeholder ad: reward after 3 s, no reward while it runs.
 - Native SDK that answers false: no reward, panel closes, offer resets (0 diamonds).
 - Native SDK that answers true: reward given once (+5 diamonds).

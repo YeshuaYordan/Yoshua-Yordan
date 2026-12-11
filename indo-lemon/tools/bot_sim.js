@@ -11,7 +11,7 @@ const html = fs.readFileSync(FILE, 'utf8');
 let src = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const cut = src.lastIndexOf('}');
 src = src.slice(0, cut) + `
-globalThis.__t={get save(){return save},update,tapBrew,buy,upCost,isMax,canPay,perMin,perMinFor,switchCity,CITIES,giveAd,closeAd,AD,adKind,
+globalThis.__t={get save(){return save},update,tapBrew,buy,upCost,isMax,canPay,perMin,perMinFor,switchCity,CITIES,giveAd:()=>giveAd(typeof adSeq==="undefined"?undefined:(adPend=++adSeq)),closeAd,AD,adKind,
 mineBuy,mineCost,mineTick,mineRate,digRate,liftV,shV,mineCap,get diaFly(){return diaFly},set diaFly(v){diaFly=v},start,
 get welcome(){return welcome},collectWelcome,get CC(){return CC},get STANDS(){return STANDS},DIA_RATE,TRANSFER_TAX,UP_KEYS,
 CITY_CFG,MINE,cityCost,get fever(){return fever},

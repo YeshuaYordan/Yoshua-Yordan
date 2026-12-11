@@ -6,6 +6,7 @@ Newest first. Commit hashes are on branch `ccr-804f5c6d-1c9c56`. Balance numbers
 - File: `web/index.html` (ad block only). No balance, reward or timer values changed.
 - One reward per ad attempt id; native reward only on SDK answer `true`; fail / reject / throw / 90 s timeout close with no reward; late and duplicate callbacks ignored. No Ads and web placeholder unchanged.
 - Tests: 12 Playwright cases (success, fail, reject, throw, non-true answers, timeout, late callback, late old callback during a new ad, duplicate callbacks, stray grant, No Ads, reward types): all passed, no page errors. Details in KNOWN_ISSUES.md "Resolved after Phase 01".
+- Bot sim (`tools/bot_sim.js`): it called `giveAd()` with no id, which now grants nothing. Changed to grant with a fresh id (models a completed ad). Check: `3h` set on the fixed game and on the pre-fix game gives identical output, so balance is unchanged.
 - Not started: Phase 02.
 
 ## 2026-12-11: Phase 01 final documentation
