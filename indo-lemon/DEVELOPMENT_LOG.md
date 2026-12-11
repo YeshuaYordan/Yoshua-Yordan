@@ -2,6 +2,12 @@
 
 Newest first. Commit hashes are on branch `ccr-804f5c6d-1c9c56`. Balance numbers and evidence: `BALANCE_AUDIT.md`.
 
+## 2026-12-11: Ad reward hotfix (KNOWN_ISSUES issue 3)
+- File: `web/index.html` (ad block only). No balance, reward or timer values changed.
+- One reward per ad attempt id; native reward only on SDK answer `true`; fail / reject / throw / 90 s timeout close with no reward; late and duplicate callbacks ignored. No Ads and web placeholder unchanged.
+- Tests: 12 Playwright cases (success, fail, reject, throw, non-true answers, timeout, late callback, late old callback during a new ad, duplicate callbacks, stray grant, No Ads, reward types): all passed, no page errors. Details in KNOWN_ISSUES.md "Resolved after Phase 01".
+- Not started: Phase 02.
+
 ## 2026-12-11: Phase 01 final documentation
 - Commits: this documentation set (`ROADMAP.md`, `DEVELOPMENT_LOG.md`, `KNOWN_ISSUES.md`, `BALANCE_AUDIT.md` section 9), no game code changed.
 - Corrected earlier claims (see BALANCE_AUDIT.md 9.7): Misi diamonds per day, Misi 3 h figures, Lantai 2 and 3 old timings, Surabaya stand timing, ad reward rule (not true for the no-callback case), Resep effect in Surabaya (formula, not measured), mine share of diamonds.

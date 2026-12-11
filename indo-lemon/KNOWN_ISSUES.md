@@ -20,12 +20,8 @@ Severity: **High** = breaks a stated rule or blocks release. **Medium** = econom
 - Partly guarded: moving the clock BACK is blocked (`save.seenT`, `clockBack`; daily claims refused, offline 0, mine does not grow). Forward moves are not guarded.
 - Fix: server time for daily rewards and offline claims (only option that stops it), or cap offline time per real-day.
 
-### 3. Ad reward can be granted without the ad's success callback (High, rule break)
-- Code: `showRewardedAd` (line 951): when `window.nativeShowRewardedAd` exists, it sets `adPanel.play = 9999` and then calls `giveAd()` on the promise. `updateAd` (line 940) grants `giveAd()` when `play` reaches 0.
-- Result: if the SDK never answers, the reward is granted after 9999 s (about 2.8 hours of game time) with no callback. Tested in browser: `play` = 9999 and the countdown is set (the reward path was not run to the end in the test).
-- Second path: if the SDK answers after the countdown, `giveAd()` runs again (double reward). Not tested in the browser; found from code reading.
-- Correction: the earlier audit said this was "low risk" and that rewards come only from the callback. Both were wrong.
-- Fix: remove the countdown on the native path. On timeout, close the ad with NO reward. Give each offer an id and grant only once per id.
+### 3. Ad reward without success callback: FIXED (ad hotfix, 2026-12-11)
+- Moved to "Resolved" below. Number kept so other docs still point to it.
 
 ### 4. Test purchases are free (High, release blocker)
 - `FREE_IAP = true` (line 1026). Top-ups and No Ads cost nothing. Top-ups also count toward the money mission and money achievements.
@@ -58,6 +54,30 @@ Severity: **High** = breaks a stated rule or blocks release. **Medium** = econom
 ### 12. Bot simulation limits (Info, for the next audit)
 - Taps, ads and purchases are modelled. Not modelled: real ad length variance, real play rhythm, rich buyer timing, Tukar, top-ups (free test mode), No Ads, and real phone clocks.
 - 30-day runs use 1 seed; 7-day runs use 3 seeds. Medians shown with ranges in `BALANCE_AUDIT.md`.
+
+## Resolved after Phase 01
+
+### Issue 3: ad reward without success callback, double reward (ad hotfix, 2026-12-11)
+- Was: native path set a 9999 s countdown that granted `giveAd()` at 0 with no callback; a late SDK answer could grant again.
+- Fix (`web/index.html`, ad block around lines 940-981):
+  - Each ad attempt gets an id (`adSeq`); only the pending id (`adPend`) can grant, once. `giveAd(id)` and `finishAd(id, ok)` ignore any other id.
+  - Native SDK: reward only when the promise resolves to exactly `true`. `false`, any other value, reject, or a throw closes the ad with no reward.
+  - Native timeout `AD_WAIT` = 90 s (game time): closes with NO reward and drops the id, so a late answer is ignored. Screen shows "Memuat..." while waiting.
+  - `closeAd()` also drops the id. Web placeholder (no SDK) unchanged: 3 s screen then reward. No Ads unchanged: reward at once, one per offer.
+  - Reward types and amounts unchanged (money, Ketukan x3 / Harga x2 / Pembeli Ramai 120 s, Diamond x5). Ad offer timer (120 s) unchanged.
+- Tests (Playwright, game started, `Diamond x5` offer unless noted), all passed, no page errors:
+  - Web placeholder: +0 at 1 s, +5 after 3 s, panel closed, offer cleared.
+  - Native success: +0 before callback (5 s waited), +5 after `true`, panel closed.
+  - Native fail: `false` +0, reject +0, throw +0; panel closed each time.
+  - Non-`true` answers (`1`, `"true"`, `undefined`, `{}`): +0 each.
+  - Timeout: panel still open at 89 s with +0; closed at 91 s with +0, offer cleared.
+  - Late callback after timeout: +0.
+  - Late old callback while a new ad is pending: old +0, new +5 (only the new one counts).
+  - Duplicate callbacks (`finishAd` x3 + `giveAd` with the same id): +5 once.
+  - Stray `giveAd()` with no id / 0 / unknown id: +0.
+  - No Ads: tap button gives +5 once, panel closed, SDK not called.
+  - Reward types: money offer adds money (+120,000 in test save); Harga x2 offer adds 120 s boost.
+- Not tested: a real Android ad SDK (none is connected yet). The 90 s timeout runs on game time, so it pauses if the page is paused during a full-screen ad.
 
 ## Resolved in Phase 01 (for reference)
 - Lantai 2 and 3 never bought (fixed: Lantai 2 opens with the mine; Lantai 3 0-24 h after).

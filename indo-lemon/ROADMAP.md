@@ -26,7 +26,7 @@ Not finished (carried into Phase 02, see KNOWN_ISSUES.md):
 Decision for the user first: how to remove the diamond surplus (issue 1). Options from the audit: a scaling diamond sink, a slower mine near its cap, or prestige (the audit's recommendation for weeks-long play). Phase 02 should not start until this is chosen.
 
 Recommended priorities, in order:
-1. **Fix ad rewards (issue 3).** Remove the countdown grant on the native path. Timeout closes with no reward. One grant per offer id. Test all three paths (answer true, false, never).
+1. **DONE (ad hotfix 2026-12-11). Fix ad rewards (issue 3).** Remove the countdown grant on the native path. Timeout closes with no reward. One grant per offer id. Test all three paths (answer true, false, never).
 2. **Clock and offline (issue 2).** Decide on server time (needs a backend, out of scope so far) or accept the risk and document it. At minimum cap forward offline time per real day.
 3. **Diamond balance (issue 1) and Tukar (issue 6).** Pick one sink or cap; tie Tukar to income. Re-run `long30` for all four player types and check the surplus stays flat.
 4. **Code comment and small fixes (issues 5, 8, 9).**

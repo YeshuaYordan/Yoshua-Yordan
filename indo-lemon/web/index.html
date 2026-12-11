@@ -937,21 +937,35 @@ function drawBoosts() {
   }
 }
 function adIconBox() { return { x: W - 116, y: SAFE_T + 246, w: 104, h: 104 }; }
+const AD_WAIT = 90; // native ad: max seconds to wait for the SDK answer, then close with NO reward
+let adSeq = 0, adPend = 0; // each ad attempt gets an id; only the pending id can grant, once
 function updateAd(dt) {
   if (adPanel && adPanel.play != null) {
     adPanel.play -= dt;
-    if (adPanel.play <= 0) giveAd();
+    if (adPanel.play <= 0) { if (adPanel.native) closeAd(); else giveAd(adPanel.adId); } // native timeout = no reward
     return;
   }
   // count real time (not the capped frame dt, so slow phones are not slower), skip gaps over 1 s (app in background)
   const now = performance.now(), real = AD.last ? Math.min(1, (now - AD.last) / 1000) : 0; AD.last = now;
   if (!AD.offer && !adPanel) { AD.playT += real; save.adT = AD.playT; if (AD.playT >= AD.every) { AD.offer = true; AD.playT = 0; save.adT = AD.every; rollAdKind(); sfx.bonus(); } }
 }
-function showRewardedAd(done) { // real ad SDK hook later; web: short placeholder screen
-  if (window.nativeShowRewardedAd) { window.nativeShowRewardedAd().then(ok => ok ? giveAd() : closeAd()); adPanel.play = 9999; return; }
+function showRewardedAd() { // native SDK if present; web: short placeholder screen
+  const id = adPanel.adId = adPend = ++adSeq;
+  if (window.nativeShowRewardedAd) {
+    adPanel.native = true; adPanel.play = AD_WAIT;
+    let pr; try { pr = window.nativeShowRewardedAd(); } catch (e) { finishAd(id, false); return; }
+    Promise.resolve(pr).then(ok => finishAd(id, ok === true), () => finishAd(id, false));
+    return;
+  }
   adPanel.play = 3;
 }
-function giveAd() {
+function finishAd(id, ok) { // SDK answer: ignored if late (timed out / closed) or duplicate
+  if (!id || id !== adPend) return;
+  if (ok) giveAd(id); else closeAd();
+}
+function giveAd(id) {
+  if (!id || id !== adPend) return; // one reward per attempt
+  adPend = 0;
   const a = adKind();
   adPanel = null; AD.offer = false; AD.playT = 0; save.adT = 0;
   if (a.k === "money") { earn(adReward(), W / 2, H / 2); sfx.welcome(); moneyPulse = 1; }
@@ -959,12 +973,12 @@ function giveAd() {
   else { save.boost[a.k] = (save.boost[a.k] || 0) + a.secs; sfx.unlock(); toast = { t: 0, text: a.name + " " + a.secs + " detik!" }; }
   writeSave();
 }
-function closeAd() { adPanel = null; AD.offer = false; AD.playT = 0; save.adT = 0; writeSave(); }
+function closeAd() { adPend = 0; adPanel = null; AD.offer = false; AD.playT = 0; save.adT = 0; writeSave(); }
 function adTap(x, y) {
   const p = adPanel;
   if (p.play != null) return;
   if (hit(p.close, x, y) || !hit(p.box, x, y)) { sfx.pop(); closeAd(); return; }
-  if (hit(p.btn, x, y)) { sfx.pop(); if (save.noAds) giveAd(); else showRewardedAd(); }
+  if (hit(p.btn, x, y)) { sfx.pop(); if (save.noAds) giveAd(adPend = ++adSeq); else showRewardedAd(); }
 }
 function drawAdIcon() {
   if (!AD.offer || adPanel) return;
@@ -981,7 +995,7 @@ function drawAdPanel() {
   if (p.play != null) { // placeholder ad screen
     ctx.fillStyle = "rgba(10,8,6,.92)"; ctx.fillRect(0, 0, W, H);
     text("IKLAN", W / 2, H / 2 - 40, 60, "#fff", "center", INK, 8);
-    text(p.play > 100 ? "Memuat..." : Math.ceil(p.play) + "", W / 2, H / 2 + 40, 44, "#ffe14d", "center", INK, 7);
+    text(p.native ? "Memuat..." : Math.ceil(p.play) + "", W / 2, H / 2 + 40, 44, "#ffe14d", "center", INK, 7);
     return;
   }
   const a = Math.min(1, p.t / 0.18), w = 600, h = 470, x = W / 2 - w / 2, y = H / 2 - h / 2 - 60;
