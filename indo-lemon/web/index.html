@@ -139,7 +139,8 @@ const wlGain = () => Math.max(0, wlTotal() - save.wl.stars);
 const wlSuggest = (g = wlGain()) => g >= Math.max(10, 0.25 * save.wl.stars); // approved reset suggestion: +25% of owned Bintang (at least 10)
 let CC = CITY_CFG[save.city], STANDS = CC.stands, ASP = CC.asp;
 const standImg = i => IMG[CC.stand + (i + 1)];
-function writeSave() { if (noSave) return; save.t = Date.now(); if (!(save.seenT > save.t)) save.seenT = save.t; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+let saveLock = false; // true while a Waralaba reset runs: no save path may write (autosave, hide, pagehide, helpers)
+function writeSave() { if (noSave || saveLock) return false; save.t = Date.now(); if (!(save.seenT > save.t)) save.seenT = save.t; try { localStorage.setItem(KEY, JSON.stringify(save)); return true; } catch (e) { return false; } }
 
 const price = () => Math.round(BASE_PRICE * CC.price * STANDS[save.stand].mult * (1 + 0.2 * save.recipe) * Math.pow(2, save.double) * wlMult());
 const brewTime = () => Math.max(0.6, 3 * Math.pow(0.9, save.speed));
@@ -476,9 +477,10 @@ cv.addEventListener("pointerdown", e => {
   if (welcome) { if (hit(welcome.btn, x, y)) collectWelcome(); return; }
   if (adPanel) { adTap(x, y); return; }
   if (mine) { mineDown(x, y); return; }
+  if (wlPanel) { wlTap(x, y); return; }
   if (misPanel) { misTap(x, y); return; }
-  if (!shop && !setPanel && !world && !gpPanel && !tfPanel && hit(misIconBox(), x, y)) { openMisi(); return; }
-  if (AD.offer && !shop && !setPanel && !world && !gpPanel && !tfPanel && hit(adIconBox(), x, y)) { sfx.pop(); adPanel = { t: 0 }; return; }
+  if (!shop && !setPanel && !world && !wlPanel && !gpPanel && !tfPanel && hit(misIconBox(), x, y)) { openMisi(); return; }
+  if (AD.offer && !shop && !setPanel && !world && !wlPanel && !gpPanel && !tfPanel && hit(adIconBox(), x, y)) { sfx.pop(); adPanel = { t: 0 }; return; }
   if (setPanel) { settingsTap(x, y); return; }
   if (shop) { shopTap(x, y); return; }
   if (gpPanel) { gpTap(x, y); return; }
@@ -536,7 +538,7 @@ function collectWelcome() {
   welcome = null; writeSave();
 }
 
-addEventListener("visibilitychange", () => { if (AC) { if (document.hidden) AC.suspend(); else AC.resume(); } if (document.hidden) { writeSave(); seenRef = save.seenT; } else if (started && !welcome) {
+addEventListener("visibilitychange", () => { if (wlPanel) wlPanel.step = 1; if (AC) { if (document.hidden) AC.suspend(); else AC.resume(); } if (document.hidden) { writeSave(); seenRef = save.seenT; } else if (started && !welcome) {
   checkAway();
 } });
 addEventListener("pagehide", writeSave);
@@ -713,7 +715,8 @@ const CITIES = [
 ];
 const cityOpen = c => save.unlocked.includes(c.key);
 // unlock rules: a city can only be bought once the city before it is open; price in money (CITY_CFG.unlock) or diamonds (unlockDia)
-const prevOpen = c => { const i = CITIES.indexOf(c); return i <= 0 || cityOpen(CITIES[i - 1]); };
+const prevOpen = c => { const i = CITIES.indexOf(c); return (i <= 0 || cityOpen(CITIES[i - 1])) && (c.key !== "surabaya" || save.unlocked.includes("yogyakarta")); }; // Surabaya: Yogyakarta AND Tambang (Phase 02B)
+const prevName = c => { const p = CITIES[CITIES.indexOf(c) - 1]; return !cityOpen(p) ? p.name : "Yogyakarta"; }; // first missing city for the "Buka ... dulu!" message
 const playable = c => !!(c.mine || (c.open && CITY_CFG[c.key]));
 const cityCost = c => c.unlockMoney ? { money: c.unlockMoney } : c.unlockDia ? { dia: c.unlockDia } : CITY_CFG[c.key] && CITY_CFG[c.key].unlock ? { money: CITY_CFG[c.key].unlock } : null;
 const costText = k => k.dia ? fmt(k.dia) + " Diamond" : rp(k.money) + " Bank"; // money prices are paid from the World Bank
@@ -752,6 +755,7 @@ function maxScroll(m) { return Math.max(0, mapH() - m.h); }
 function worldDown(x, y) {
   const b = worldBox();
   if (hit(world.close || { x: -1, y: -1, w: 0, h: 0 }, x, y) || !hit(b, x, y)) { sfx.pop(); world = null; return; }
+  if (wlShow() && hit(wlBtnBox(), x, y)) { openWl(); return; }
   if (hit(b.map, x, y)) world.drag = { x, y, s0: world.scroll, moved: 0, lastY: y, t: performance.now() };
 }
 cv.addEventListener("pointermove", e => {
@@ -773,7 +777,7 @@ cv.addEventListener("pointerup", e => {
     if (world && Math.hypot(x - p.x, y - p.y) < 90) {
       if (c.key === save.city) { sfx.pop(); world.msg = { t: 0, text: "Kamu sedang di " + c.name + "!" }; }
       else if (cityOpen(c)) { sfx.travel(); world = null; if (c.mine) openMine(); else switchCity(c.key); }
-      else if (c.name !== "???" && !prevOpen(c)) { sfx.no(); world.msg = { t: 0, text: "Buka " + CITIES[CITIES.indexOf(c) - 1].name + " dulu!" }; }
+      else if (c.name !== "???" && !prevOpen(c)) { sfx.no(); world.msg = { t: 0, text: "Buka " + prevName(c) + " dulu!" }; }
       else if (!playable(c) && cityCost(c)) { sfx.no(); world.msg = { t: 0, text: c.name + " segera hadir! (Buka: " + costText(cityCost(c)) + ")" }; }
       else if (playable(c) && cityCost(c)) {
         const k = cityCost(c), have = k.dia ? (save.diamonds || 0) >= k.dia : save.bank >= k.money;
@@ -789,6 +793,139 @@ cv.addEventListener("pointerup", e => {
   });
 });
 cv.addEventListener("wheel", e => { if (!world) return; const m = worldBox().map; world.scroll = Math.max(0, Math.min(maxScroll(m), world.scroll - e.deltaY)); }, { passive: true });
+
+// ---------- Waralaba (Phase 02B): button on the Dunia map, panel, reset ----------
+// PLACEHOLDER ART: the Waralaba button and the panel star are drawn in code until real art exists.
+let wlPanel = null, wlBusy = false;
+const WL_PREV = KEY + "-prev"; // backup of the full save written just before a reset; never read by the game (manual recovery only)
+const WL_MODAL = [0, 1e6, 3e6, 1e7, 3e7, 1e8]; // start bank per Modal Awal level (bought in 02C; level 0 = Rp 0)
+const wlShow = () => save.wl.n > 0 || save.unlocked.includes("surabaya");
+const wlSurStand = () => !save.unlocked.includes("surabaya") ? -1 : save.city === "surabaya" ? save.stand : ((save.cities.surabaya || {}).stand || 0);
+const wlNeed = () => save.wl.n ? 1 : 10; // first Waralaba needs +10 Bintang, later ones +1
+const wlCanReset = (g = wlGain()) => wlSurStand() >= 5 && g >= wlNeed() && !welcome && !adPanel && !adPend && !mine;
+const wlMultTxt = m => "x" + (m < 1000 ? m.toFixed(2) : fmt(m));
+function wlRate() { // Bintang per jam this run, unrounded (information only)
+  const raw = Math.max(0, 10 * Math.cbrt(save.wl.earn / 1e13) - save.wl.stars), hrs = Math.max(0.01, (Date.now() - save.wl.runAt) / 3.6e6);
+  return raw / hrs;
+}
+function wlTimeTxt(ms) { const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60); return h ? h + "j " + (m % 60) + "m" : m + "m"; }
+function wlBtnBox() { const m = worldBox().map; return { x: m.x + m.w - 162, y: m.y + m.h - 142, w: 150, h: 124 }; } // bottom-right: open sea when the map opens (scroll 0)
+function wlBox() { const w = 640, h = 830; return { x: W / 2 - w / 2, y: Math.max(SAFE_T + 40, H / 2 - h / 2), w, h }; }
+function openWl() { sfx.pop(); wlPanel = { t: 0, step: 1, armAt: 0, scroll: world ? world.scroll : 0 }; world = null; }
+function closeWl() { sfx.pop(); const sc = wlPanel ? wlPanel.scroll : 0; wlPanel = null; world = { t: 1, scroll: sc, drag: null, v: 0, msg: null }; }
+function wlTap(x, y) {
+  const p = wlPanel;
+  if (!p.box || hit(p.close, x, y) || !hit(p.box, x, y)) { closeWl(); return; }
+  if (p.step === 1) {
+    if (hit(p.go, x, y)) { if (wlCanReset()) { sfx.pop(); p.step = 2; p.armAt = performance.now(); } else sfx.no(); }
+    else if (hit(p.no, x, y)) closeWl();
+  } else {
+    if (hit(p.no, x, y)) { sfx.pop(); p.step = 1; }
+    else if (hit(p.go, x, y)) { if (performance.now() - p.armAt < 1000) { sfx.no(); return; } doWaralaba(); }
+  }
+}
+// the reset: one synchronous change, one save write (section 21.7 of PHASE_02_DESIGN.md)
+function doWaralaba() {
+  if (wlBusy || noSave || !wlCanReset()) { sfx.no(); return false; }
+  wlBusy = true; saveLock = true; // saving is off for the whole reset
+  try {
+    try { localStorage.setItem(WL_PREV, JSON.stringify(save)); } catch (e) { saveLock = false; sfx.no(); toast = { t: 0, text: "Gagal menyimpan cadangan" }; return false; } // nothing changed yet
+    for (const k of coins) if (!k.done) { k.done = true; if (k.v) { save.money += k.v; save.earned += k.v; lifeAdd("earned", k.v); if (!k.ns) wlAdd(k.v); } } // coins in flight land once
+    coins = [];
+    for (const f of diaFly) save.diamonds = (save.diamonds || 0) + (f.v ?? 1); // diamonds in flight land once
+    diaFly = [];
+    mineTick(); // mine stock: whole diamonds collected, the fraction (< 1) stays in the Gudang (D8)
+    const md = Math.floor(save.mine.stock);
+    if (md >= 1) { save.mine.stock -= md; save.diamonds = (save.diamonds || 0) + md; lifeAdd("mineDia", md); }
+    const w = save.wl, now = Date.now(), gain = wlGain();
+    if (w.n >= 1 && now > w.runAt) w.best = w.best > 0 ? Math.min(w.best, now - w.runAt) : now - w.runAt; // first run never recorded (D5)
+    w.stars += gain; w.n += 1; w.runAt = now;
+    for (const f of CITY_FIELDS) save[f] = 0;
+    save.cities = {}; save.city = "balikpapan"; CC = CITY_CFG.balikpapan; STANDS = CC.stands; ASP = CC.asp;
+    save.unlocked = ["balikpapan", "tambang"].concat(w.rank >= 2 ? ["yogyakarta"] : [], w.rank >= 4 ? ["surabaya"] : []); // rank shortcuts arrive in 02D
+    save.bank = WL_MODAL[Math.min(5, w.modal | 0)] || 0;
+    customers = []; brew = null; floats = []; bubbles = []; stars = []; spawnT = 0; sellerMake = 0;
+    fever = { v: 0, idle: 0, on: 0, flash: 0 };
+    layout(); standPop = 1;
+    wlPanel = null; world = null; sfx.unlock();
+    toast = { t: 0, text: "Waralaba! +" + fmt(gain) + " Bintang" };
+    saveLock = false; // saving back on only for the one reset write; a failed write counts as a failed reset
+    if (!writeSave()) throw new Error("main save write failed");
+    return true;
+  } catch (e) { wlFail(); return false; }
+  finally { wlBusy = false; }
+}
+// a reset that failed part-way: never save the half-changed memory; reload from the untouched save on disk
+function wlFail() {
+  noSave = true; saveLock = true;
+  wlPanel = null; world = null; sfx.no();
+  toast = { t: 0, text: "Waralaba gagal. Memuat ulang..." };
+  setTimeout(() => location.reload(), 1500);
+}
+function wlStar(cx, cy, r, fill) { // PLACEHOLDER ART: code-drawn gold star
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r * 0.45 : r; ctx.lineTo(cx + Math.cos(a) * k, cy + Math.sin(a) * k); }
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+}
+function drawWlBtn() { // PLACEHOLDER ART: Waralaba button on the Dunia map
+  const b = wlBtnBox(), can = wlCanReset(), pul = can && wlSuggest() ? 1 + Math.sin(time * 5) * 0.05 : 1;
+  ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.scale(pul, pul); ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
+  ctx.fillStyle = "#1e120a"; rr(b.x, b.y + 6, b.w, b.h, 24); ctx.fill();
+  ctx.fillStyle = can ? "#fff7d6" : "#d8cfbd"; rr(b.x, b.y, b.w, b.h, 24); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+  wlStar(b.x + b.w / 2, b.y + 48, 38, can ? "#ffd523" : "#b9ad96");
+  fitText("WARALABA", b.x + b.w / 2, b.y + b.h - 24, 26, b.w - 16, can ? "#e8483f" : "#7d6a52", "center", INK, can ? 5 : 0);
+  ctx.restore();
+}
+function drawWl() {
+  const p = wlPanel; p.t += 1 / 60;
+  const b = wlBox(), a = Math.min(1, p.t / 0.18), x = b.x, y = b.y, w = b.w, cx = W / 2, mw = w - 60;
+  p.box = b;
+  ctx.save();
+  p.close = panelFrame(x, y, w, b.h, null, "", a);
+  wlStar(x + 90, y + 62, 44, "#ffd523");
+  text("Waralaba", x + 150, y + 62, 50, "#fff", "left", INK, 9);
+  const g = wlGain(), can = wlCanReset(g), st = save.wl.stars, mNow = wlMult(), mNext = (1 + 0.10 * (st + g)) * Math.pow(1.05, save.wl.rr);
+  text("Bintang kamu: " + fmt(st), cx, y + 170, 40, INK);
+  text("+" + fmt(g) + " Bintang", cx, y + 232, 48, "#3ab36c", "center", INK, 8);
+  fitText("Bonus penjualan: " + wlMultTxt(mNow) + "  >  " + wlMultTxt(mNext), cx, y + 292, 30, mw, INK);
+  fitText("Bintang per jam: " + wlRate().toFixed(1), cx, y + 336, 26, mw, "#7d6a52");
+  let line, col;
+  const ss = wlSurStand();
+  if (ss < 0) { line = "Buka Surabaya lagi, lalu capai Stand 6"; col = "#e8483f"; }
+  else if (ss < 5) { line = "Butuh Surabaya Stand 6 (sekarang Stand " + (ss + 1) + ")"; col = "#e8483f"; }
+  else if (g < wlNeed()) { line = "Butuh minimal +" + wlNeed() + " Bintang"; col = "#e8483f"; }
+  else if (!can) { line = "Tunggu sebentar..."; col = "#e8483f"; }
+  else if (wlSuggest(g)) { line = "Saatnya Waralaba!"; col = "#3ab36c"; }
+  else { line = "Saran: tunggu sampai +" + fmt(Math.ceil(Math.max(10, 0.25 * st))) + " Bintang"; col = "#7d6a52"; }
+  fitText(line, cx, y + 390, 30, mw, col, "center", INK, col === "#3ab36c" ? 6 : 0);
+  ctx.fillStyle = "#e8d9b0"; ctx.fillRect(x + 30, y + 426, w - 60, 4);
+  if (p.step === 1) {
+    text("Direset:", x + 34, y + 466, 28, "#e8483f", "left");
+    fitText("Uang, stand, upgrade kota, World Bank,", x + 34, y + 504, 24, mw, INK, "left");
+    fitText("kota lain kecuali Tambang (juga upgrade Surabaya)", x + 34, y + 536, 24, mw, INK, "left");
+    text("Tetap:", x + 34, y + 584, 28, "#3ab36c", "left");
+    fitText("Diamond, Tambang + isinya, Bintang,", x + 34, y + 622, 24, mw, INK, "left");
+    fitText("Untung Offline, boost, misi, pencapaian", x + 34, y + 654, 24, mw, INK, "left");
+    if (save.wl.best > 0) fitText("Run tercepat: " + wlTimeTxt(save.wl.best), cx, y + 700, 24, mw, "#7d6a52");
+    p.go = { x: x + 40, y: y + b.h - 110, w: 300, h: 84 }; p.no = { x: x + w - 260, y: y + b.h - 110, w: 220, h: 84 };
+    drawBtnArt(can ? "green" : "brown", p.go.x, p.go.y, p.go.w, p.go.h);
+    fitText("WARALABA", p.go.x + p.go.w / 2, p.go.y + p.go.h / 2 - 3, 36, p.go.w - 30, "#fff", "center", INK, 7);
+    drawBtnArt("brown", p.no.x, p.no.y, p.no.w, p.no.h);
+    text("Tutup", p.no.x + p.no.w / 2, p.no.y + p.no.h / 2 - 3, 36, "#fff", "center", INK, 7);
+  } else {
+    text("Yakin?", cx, y + 500, 52, "#e8483f", "center", INK, 9);
+    fitText("Semua kota mulai dari awal.", cx, y + 570, 30, mw, INK);
+    fitText("Diamond, Tambang dan Bintang tetap aman.", cx, y + 612, 26, mw, "#7d6a52");
+    p.go = { x: x + 40, y: y + b.h - 110, w: 330, h: 84 }; p.no = { x: x + w - 250, y: y + b.h - 110, w: 210, h: 84 };
+    const arm = Math.min(1, (performance.now() - p.armAt) / 1000);
+    drawBtnArt("red", p.go.x, p.go.y, p.go.w, p.go.h);
+    if (arm < 1) { ctx.fillStyle = "rgba(30,18,10,.45)"; rr(p.go.x + p.go.w * arm, p.go.y, p.go.w * (1 - arm), p.go.h, 20); ctx.fill(); }
+    fitText("Ya, Waralaba!", p.go.x + p.go.w / 2, p.go.y + p.go.h / 2 - 3, 34, p.go.w - 30, "#fff", "center", INK, 7);
+    drawBtnArt("brown", p.no.x, p.no.y, p.no.w, p.no.h);
+    text("Batal", p.no.x + p.no.w / 2, p.no.y + p.no.h / 2 - 3, 36, "#fff", "center", INK, 7);
+  }
+  ctx.restore();
+}
 function island(cx, cy, r, seed) { // wobbly island blob
   ctx.beginPath();
   for (let i = 0; i <= 24; i++) {
@@ -797,6 +934,13 @@ function island(cx, cy, r, seed) { // wobbly island blob
     i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
   }
   ctx.closePath();
+}
+// map message pill. With the Waralaba button shown it sits above the button and shrinks to fit the map, so its full text stays visible
+function worldMsgBox(t, m) {
+  ctx.font = "28px " + FONT; let size = 28, mw = ctx.measureText(t).width + 50;
+  if (!wlShow()) return { x: W / 2 - mw / 2, y: m.y + m.h - 80, w: mw, h: 56, size };
+  const max = m.w - 24; if (mw > max) { size = Math.floor(28 * (max - 50) / (mw - 50)); mw = max; }
+  return { x: W / 2 - mw / 2, y: wlBtnBox().y - 14 - 56, w: mw, h: 56, size };
 }
 function drawWorld() {
   const wd = world; wd.t += 1 / 60;
@@ -893,8 +1037,9 @@ function drawWorld() {
   if (wd.msg) {
     wd.msg.t += 1 / 60; const ma = Math.min(1, wd.msg.t / 0.12, (2 - wd.msg.t) / 0.3);
     if (ma <= 0) wd.msg = null;
-    else { ctx.globalAlpha = ma; ctx.font = "28px " + FONT; const mw = ctx.measureText(wd.msg.text).width + 50; ctx.fillStyle = "#3b2412"; rr(W / 2 - mw / 2, m.y + m.h - 80, mw, 56, 28); ctx.fill(); text(wd.msg.text, W / 2, m.y + m.h - 52, 28, "#fff"); ctx.globalAlpha = 1; }
+    else { ctx.globalAlpha = ma; const q = worldMsgBox(wd.msg.text, m); ctx.fillStyle = "#3b2412"; rr(q.x, q.y, q.w, q.h, 28); ctx.fill(); text(wd.msg.text, W / 2, q.y + 28, q.size, "#fff"); ctx.globalAlpha = 1; }
   }
+  if (wlShow()) drawWlBtn(); // on top of islands and map messages
   ctx.restore();
 }
 
@@ -1643,6 +1788,7 @@ function draw() {
   if (shop) drawShop();
   if (setPanel) drawSettings();
   if (world) drawWorld();
+  if (wlPanel) drawWl();
   if (gpPanel) drawGamepass();
   if (tfPanel) drawTransfer();
   if (misPanel) drawMisi();
