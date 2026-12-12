@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pocket Sanctuary</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: #0b0d18; color: #eee; font-family: system-ui, sans-serif; }
+    body { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
+    h1 { font-size: 20px; margin: 0; }
+    #hud { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; font-size: 15px; }
+    #hud b { color: #ffd76a; }
+    canvas { background: #1d1f2b; max-width: 100%; height: auto; border-radius: 8px; cursor: pointer; }
+    #palette { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    button { background: #1f2437; color: #eee; border: 2px solid #444; border-radius: 8px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button.selected { background: #3a4470; }
+    #actions { display: flex; gap: 8px; }
+    #message { min-height: 20px; font-size: 14px; opacity: 0.85; }
+    p { font-size: 13px; opacity: 0.6; margin: 0; }
+  </style>
+</head>
+<body>
+  <h1>Pocket Sanctuary</h1>
+  <div id="hud">
+    <span>Sunstones: <b id="sunstones">0</b></span>
+    <span>Shards: <b id="shards">0</b></span>
+    <span id="rate"></span>
+  </div>
+  <canvas id="game" width="800" height="520"></canvas>
+  <div id="palette"></div>
+  <div id="actions">
+    <button id="boost">Watch ad: 2x harvest</button>
+    <button id="stabilize" disabled>Stabilize island</button>
+  </div>
+  <div id="message"></div>
+  <p>Click debris to clear it. Pick a flora, then click an empty tile to plant. Esc clears the selection.</p>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
