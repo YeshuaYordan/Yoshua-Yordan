@@ -85,7 +85,7 @@ const LOAD = { total: 0, done: 0, t0: performance.now(), finished: false, fade: 
 // ---- Platform: "crazygames" when the CrazyGames build script sets window.PLATFORM (it also adds their SDK script) ----
 const ON_CG = window.PLATFORM === "crazygames";
 const CG_ADS = ON_CG && window.CG_ADS !== false; // CrazyGames "Basic launch" builds set window.CG_ADS = false: no ads allowed there
-// Tester mode is OFF for players everywhere. The developer turns it on for their own device by tapping the "v1.1.0" text on the
+// Tester mode is OFF for players everywhere. The developer turns it on for their own device by tapping the "v1.1.1" text on the
 // loading screen 5 times (saved in localStorage; tap 5 more times to turn it off). It shows the TEST button and the free test shop.
 let TESTER_ON = false; try { TESTER_ON = localStorage.getItem("arcane-fusion-tester") === "1"; } catch (e) {}
 // real-money items only exist in the Android app (Google Play); every web build hides them unless tester mode is on
@@ -98,6 +98,7 @@ const NO_IAP = CG_SOON ? false : ON_CG || (!window.AndroidBilling && !TESTER_ON)
 // ---- Fast start on the web: heavy files (epic animations, Myth/Legend/Divine art, battle sounds) wait until the player
 // presses PLAY or opens the card library (startLazy). The Android app has every file on the phone, so it loads all at once. ----
 const WEB_LAZY = !window.AndroidBilling;
+const EPIC_OD = !WEB_LAZY; // Android: epic sheets load on demand instead (T9)
 const LAZY = { started: false, imgs: [] };
 function lazyImg(img, src) { if (WEB_LAZY && !LAZY.started) { LOAD.total--; LAZY.imgs.push([img, src]); } else img.src = src; }
 const EARLY_AUDIO = name => /^(ui_|summon_)/.test(name) || name === "lobby_loop";
@@ -713,18 +714,145 @@ function rollRarity(wave) {
 const randomBase = () => BASE[Math.floor(Math.random() * BASE.length)];
 const describe = (el, r, st = 0, boost = 1) => EL[el].laser ? `Divine ${EL[el].name}: unlimited damage. ${EL[el].desc}` : EL[el].idol ? `${EL[el].name} Lv${lvlOfBoost(boost)}: never attacks. ${idolText(EL[el].totem, lvlOfBoost(boost))}. Drop another ${EL[el].name} on it to power it up (max Lv5).` : EL[el].totem ? `${EL[el].name} x${1 + boost}: never attacks. The cards right next to it (left and right) ${EL[el].totem === "spd" ? `attack x${1 + boost} faster` : `deal x${1 + boost} damage`}. Drop another ${EL[el].name} on it for +0.5x.` : `${RARITY_NAMES[r]} ${EL[el].name}${st ? " " + "\u2605".repeat(st) : ""}: ${Math.round(damageOf(el, r) * (1 + st))} dmg, ${rateOf(el, r).toFixed(1)} shots/s. ${EL[el].desc}`;
 
-const save = { discovered: {}, best: 0, gems: 0, pity: 0, copies: {}, levels: {}, specials: {}, tut: {} };
-try {
-  const raw = localStorage.getItem("arcane-fusion-save");
-  if (raw) Object.assign(save, JSON.parse(raw));
-} catch (e) {  }
-for (const old of ["solarflare", "tidalwave", "earthquake", "tempest"]) {
-  if (save.specials && save.specials[old]) { save.specials.totem = true; delete save.specials[old]; }
-  if (save.copies && save.copies[old]) { save.copies.totem = (save.copies.totem || 0) + save.copies[old]; delete save.copies[old]; }
-  if (save.levels && save.levels[old]) { save.levels.totem = Math.max(save.levels.totem || 1, save.levels[old]); delete save.levels[old]; }
+// ---- Save storage v2 (Phase 00 T1) ----
+// Copies: localStorage main + backup, and on Android a native copy (window.AndroidSave, AtomicFile + fsync).
+// Every save has v, seq (+1 per successful save; decides which copy is newest, never the clock), epoch (random
+// 128-bit id of this save's life), savedAt, seqStamp (= savedAt of the same write) and stampHash (CRC32 of the
+// content). Only copies of the ACTIVE epoch load; Delete My Data retires the epoch before clearing the slots.
+// The backup slot only ever receives lastGood: the validated text of the last load or last successful save.
+const SAVE_V = 2;
+const SK = { main: "arcane-fusion-save", bak: "arcane-fusion-save.bak", corrupt: "arcane-fusion-save.corrupt", quar: "arcane-fusion-save.quarantine", imp: "arcane-fusion-save.import", epochs: "arcane-fusion-epochs" };
+const SAVE_DEFAULTS = () => ({ discovered: {}, best: 0, gems: 0, pity: 0, copies: {}, levels: {}, specials: {}, tut: {} });
+const nativeSave = () => { try { return window.AndroidSave || null; } catch (e) { return null; } };
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
+const EPOCH_RE = /^[0-9a-f]{32}$/;
+function newEpochId() {
+  const a = new Uint8Array(16);
+  try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < 16; i++) a[i] = Math.floor(Math.random() * 256); }
+  return Array.from(a, b => b.toString(16).padStart(2, "0")).join("");
 }
-for (const sp of ["totem", "flight"]) if (save.copies) delete save.copies[sp];
-save.castleUp = save.castleUp || {}; save.spellLv = save.spellLv || {};
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(s) { let c = 0xFFFFFFFF; for (let i = 0; i < s.length; i++) { const ch = s.charCodeAt(i); c = CRC_T[(c ^ ch) & 0xFF] ^ (c >>> 8); c = CRC_T[(c ^ (ch >>> 8)) & 0xFF] ^ (c >>> 8); } return (c ^ 0xFFFFFFFF) >>> 0; }
+// key order never matters: objects are hashed with sorted keys
+function canon(v) {
+  if (Array.isArray(v)) return "[" + v.map(x => x === undefined ? "null" : canon(x)).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).sort().filter(k => v[k] !== undefined && typeof v[k] !== "function").map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}";
+  return JSON.stringify(v === undefined ? null : v);
+}
+const STAMP_SKIP = new Set(["savedAt", "seqStamp", "stampHash"]);
+function stampHashOf(o) { const c = {}; for (const k in o) if (!STAMP_SKIP.has(k)) c[k] = o[k]; return crc32(canon(c)); }
+const isObj = o => !!o && typeof o === "object" && !Array.isArray(o);
+// T6: a copy written by an older app version since our last save (it updates savedAt but not seqStamp / stampHash)
+function rawTaint(raw) { try { const f = typeof raw === "string" ? JSON.parse(raw) : raw; return isObj(f) && f.seqStamp !== undefined && (f.savedAt !== f.seqStamp || stampHashOf(f) !== f.stampHash); } catch (e) { return false; } }
+// Field-by-field check. Returns null (rejected) or { o, rep: [repaired fields], legacy }. Unknown fields are kept;
+// purchase entries (iap) are never dropped: a damaged one is kept as { damaged: true }.
+const SAVE_NUM0 = ["gems", "best", "pity", "bossBest"];
+const SAVE_NUMS = ["bossReadyAt", "bossAdFor", "maxSeen", "starterAt", "starterBoughtAt", "hexDealAt", "hexDealBoughtAt", "pickDealAt", "bookSeen", "savedAt", "seqStamp", "stampHash"];
+const SAVE_MAPS = ["discovered", "copies", "levels", "specials", "tut", "castleUp", "spellLv", "stats", "ach", "quests", "iap"];
+const SAVE_OPT_OBJS = ["chal", "missions", "daily", "fusePity", "profile"];
+const SAVE_NUM_MAPS = ["copies", "levels", "castleUp", "spellLv", "stats"];
+function validateSave(o) {
+  if (!isObj(o)) return null;
+  const legacy = o.v === undefined;
+  if (!legacy && (typeof o.v !== "number" || o.v > SAVE_V || o.v < 2)) return null;
+  if (!legacy && (typeof o.seq !== "number" || !isFinite(o.seq) || o.seq < 0 || Math.floor(o.seq) !== o.seq || typeof o.epoch !== "string" || !EPOCH_RE.test(o.epoch))) return null;
+  const rep = [];
+  for (const k of SAVE_NUM0) if (o[k] !== undefined && !(typeof o[k] === "number" && isFinite(o[k]) && o[k] >= 0)) { o[k] = 0; rep.push(k); }
+  if (o.gems > 1e9) { o.gems = 1e9; rep.push("gems"); }
+  for (const k of SAVE_NUMS) if (o[k] !== undefined && !(typeof o[k] === "number" && isFinite(o[k]) && o[k] >= 0)) { delete o[k]; rep.push(k); }
+  for (const k of SAVE_MAPS) if (o[k] !== undefined && !isObj(o[k])) { o[k] = {}; rep.push(k); }
+  for (const k of SAVE_OPT_OBJS) if (o[k] !== undefined && !isObj(o[k])) { delete o[k]; rep.push(k); }
+  for (const k of SAVE_NUM_MAPS) if (isObj(o[k])) for (const j of Object.keys(o[k])) { const v = o[k][j]; if (!(typeof v === "number" && isFinite(v) && v >= 0)) { delete o[k][j]; rep.push(k + "." + j); } }
+  if (o.pickDealChoice !== undefined && !(Array.isArray(o.pickDealChoice) && o.pickDealChoice.every(x => typeof x === "string"))) { delete o.pickDealChoice; rep.push("pickDealChoice"); }
+  if (isObj(o.iap)) for (const t of Object.keys(o.iap)) if (!isObj(o.iap[t])) { o.iap[t] = { damaged: true }; rep.push("iap." + t.slice(0, 8)); }
+  return { o, rep, legacy };
+}
+// Migrations: v1 (no version) -> v2. The old Special renames run on every load (they are harmless when there is nothing to do).
+function migrateSave(o) {
+  for (const old of ["solarflare", "tidalwave", "earthquake", "tempest"]) {
+    if (o.specials && o.specials[old]) { o.specials.totem = true; delete o.specials[old]; }
+    if (o.copies && o.copies[old]) { o.copies.totem = (o.copies.totem || 0) + o.copies[old]; delete o.copies[old]; }
+    if (o.levels && o.levels[old]) { o.levels.totem = Math.max(o.levels.totem || 1, o.levels[old]); delete o.levels[old]; }
+  }
+  for (const sp of ["totem", "flight"]) if (o.copies) delete o.copies[sp];
+  if (o.v === undefined) { o.v = SAVE_V; o.seq = 0; }
+  return o;
+}
+// Epoch log: Android keeps it in the native ledger file (durable); web builds keep it in localStorage.
+// Ordered list [{id, idx, status: active|retired}]; epochs are only ever compared by their place in this list.
+function readEpochs() {
+  const ns = nativeSave();
+  if (ns) { try { const e = JSON.parse(ns.epochs() || "null"); if (e) return { native: true, log: e.log || [], active: e.active || "", restored: !!e.restored, lost: !!e.lost }; } catch (e) {} return { native: true, log: [], active: "", restored: false, lost: false, broken: true }; }
+  try { const l = JSON.parse(lsGet(SK.epochs) || "[]"); if (Array.isArray(l)) { const a = l.find(e => e && e.status === "active"); return { native: false, log: l, active: a ? a.id : "", restored: false }; } } catch (e) {}
+  return { native: false, log: [], active: "", restored: false };
+}
+function epochStatus(E, id) { const e = E.log.find(x => x && x.id === id); return e ? e.status : "unknown"; }
+function adoptEpoch(E, id) {
+  if (!EPOCH_RE.test(id || "")) id = newEpochId();
+  if (E.native) { try { const r = JSON.parse(nativeSave().adoptEpoch(id) || "null"); if (r && r.active) return Object.assign(E, { log: r.log, active: r.active }); } catch (e) {} }
+  else { const log = [{ id, idx: 0, status: "active" }]; lsSet(SK.epochs, JSON.stringify(log)); return Object.assign(E, { log, active: id }); }
+  return Object.assign(E, { log: [{ id, idx: 0, status: "active" }], active: id, unsaved: true }); // native write failed: use it for this session
+}
+// Retire the active epoch and start a new one. Returns false if it could not be stored (then nothing may be deleted).
+function retireEpoch(E) {
+  if (E.native) { try { const r = JSON.parse(nativeSave().newEpoch() || "null"); if (r && r.active) { Object.assign(E, { log: r.log, active: r.active }); return true; } } catch (e) {} return false; }
+  const log = E.log.map(e => ({ ...e, status: "retired" })); const id = newEpochId(); log.push({ id, idx: log.length, status: "active" });
+  if (!lsSet(SK.epochs, JSON.stringify(log))) return false;
+  Object.assign(E, { log, active: id }); return true;
+}
+const SAVE_EPOCHS = readEpochs();
+let lastGood = null, bakWritten = null, mainLocked = false, saveFailing = false, saveFailTries = 0, saveDisabled = false;
+let restoredMode = SAVE_EPOCHS.restored, saveLoadInfo = { src: "new", repairs: [], quarantined: [], corrupt: false };
+const save = SAVE_DEFAULTS();
+(function loadSave() {
+  const ns = nativeSave(), info = saveLoadInfo;
+  const read = (src, raw) => {
+    if (!raw) return null;
+    let o; try { o = JSON.parse(raw); } catch (e) { return { src, raw, bad: true }; }
+    const r = validateSave(o); if (!r) return { src, raw, bad: true };
+    return { src, raw, o: r.o, rep: r.rep, legacy: r.legacy };
+  };
+  const mainRaw = lsGet(SK.main), bakRaw = lsGet(SK.bak);
+  let natRaw = ""; if (ns) { try { natRaw = ns.load() || ""; } catch (e) {} }
+  bakWritten = bakRaw;
+  const cands = [read("main", mainRaw), read("native", natRaw), read("bak", bakRaw)].filter(Boolean);
+  const main = cands.find(c => c.src === "main");
+  if (main && main.bad) { info.corrupt = true; if (!lsSet(SK.corrupt, main.raw)) mainLocked = true; } // keep the broken copy; never overwrite it if it can't be kept
+  const good = cands.filter(c => !c.bad);
+  const order = { main: 0, native: 1, bak: 2 };
+  const best = list => list.slice().sort((a, b) => ((b.o.seq || 0) - (a.o.seq || 0)) || (order[a.src] - order[b.src]))[0] || null;
+  const E = SAVE_EPOCHS;
+  if (!E.active) { const b = best(good); adoptEpoch(E, b && !b.legacy ? b.o.epoch : null); }  // first launch with this code: start the log
+  const active = good.filter(c => !c.legacy && c.o.epoch === E.active);
+  for (const c of good) if (!c.legacy && epochStatus(E, c.o.epoch) === "unknown") { info.quarantined.push(c.src); lsSet(SK.quar, c.raw); }
+  let pick = best(active) || best(good.filter(c => c.legacy)); // a v1 save only when the active epoch has no copy
+  // a save handed over by the cloud / CrazyGames: adopt it into this phone's active epoch, newer than every copy
+  const impRaw = lsGet(SK.imp);
+  if (impRaw) {
+    const imp = read("import", impRaw);
+    if (imp && !imp.bad) { const top = Math.max(0, ...good.map(c => c.o.seq || 0), imp.legacy ? 0 : imp.o.seq || 0); imp.o.v = SAVE_V; imp.o.seq = top; imp.o.epoch = E.active; imp.legacy = false; imp.adopt = true; const tnt = imp.o.taint === true || rawTaint(impRaw); for (const k of ["seqStamp", "stampHash", "taint", "restoredReview"]) delete imp.o[k]; if (tnt) { imp.o.taint = true; delete imp.o.ledgerComplete; } pick = imp; info.importPending = true; }
+    else lsDel(SK.imp);
+  }
+  if (pick) {
+    // written by an older app version since our last save (it updates savedAt but not seqStamp/stampHash): remember it.
+    // Checked on the copy exactly as stored, before any repair or migration changes it.
+    if (!pick.adopt && rawTaint(pick.raw)) pick.o.taint = true;
+    migrateSave(pick.o);
+    if (pick.legacy || !EPOCH_RE.test(pick.o.epoch || "")) pick.o.epoch = E.active;
+    Object.assign(save, pick.o);
+    info.src = pick.src; info.repairs = pick.rep || [];
+    lastGood = JSON.stringify(save);
+    info.needWrite = pick.src !== "main" || pick.legacy || pick.adopt || (pick.rep && pick.rep.length > 0) || pick.raw !== mainRaw;
+  } else {
+    save.v = SAVE_V; save.seq = 0; save.epoch = E.active; info.needWrite = false;
+    save.ledgerComplete = true; // T6: made by this code, so every purchase credit it ever gets is in save.iap
+  }
+  save.castleUp = save.castleUp || {}; save.spellLv = save.spellLv || {};
+  // data came back from an Android backup restore: kept until the cloud check is done (also across restarts)
+  if (restoredMode) save.restoredReview = true; else if (save.restoredReview) restoredMode = true;
+})();
 let netOffset = 0;
 const gameNow = () => Date.now() + netOffset;
 const CLOCK_SLACK = 5 * 60e3;
@@ -750,8 +878,45 @@ async function timeOk() {
 }
 syncTime().then(() => { if (!clockWentBack()) noteTime(); });
 setInterval(() => { if (!clockWentBack()) { noteTime(); writeSave(); } }, 30000);
-function writeSave() { save.savedAt = Date.now(); try { localStorage.setItem("arcane-fusion-save", JSON.stringify(save)); } catch (e) {}
-  try { if (typeof CG !== "undefined" && CG.ready) CG.sdk.data.setItem("arcane-fusion-save", JSON.stringify(save)); } catch (e) {} try { cloudPush(false); } catch (e) {} }
+// Clears every save slot of this device (main, backup, corrupt, quarantine, import, native copy). Only call after retireEpoch.
+function wipeSaveSlots() {
+  for (const k of [SK.main, SK.bak, SK.corrupt, SK.quar, SK.imp]) lsDel(k);
+  const ns = nativeSave(); if (ns) try { ns.clear(); } catch (e) {}
+}
+const SAVE_RETRY = [30, 60, 120];
+let saveRetryT = null;
+function saveFailed() {
+  saveFailing = true;
+  try { shopToast = { text: "Progress can't be saved on this device. Free some storage space.", color: "#ff9a8a", t: 0, top: true }; } catch (e) {}
+  if (!saveRetryT) { const s = SAVE_RETRY[Math.min(saveFailTries, SAVE_RETRY.length - 1)]; saveFailTries++; saveRetryT = setTimeout(() => { saveRetryT = null; writeSave(); }, s * 1000); }
+}
+// Strict order: validate -> backup slot = lastGood -> main -> native copy. Counts as saved when main or native worked;
+// if both failed, seq and the stamps go back to what they were, so the next save reuses the number.
+function writeSave() {
+  if (saveDisabled) return false;
+  const keep = { seq: save.seq || 0, savedAt: save.savedAt, seqStamp: save.seqStamp, stampHash: save.stampHash };
+  const undo = () => { for (const k in keep) { if (keep[k] === undefined) delete save[k]; else save[k] = keep[k]; } };
+  save.v = SAVE_V; save.epoch = SAVE_EPOCHS.active;
+  if (!validateSave(save)) { undo(); return false; } // repairs bad fields in memory (e.g. a NaN that slipped in)
+  save.seq = keep.seq + 1;
+  const now = Date.now(); save.savedAt = now; save.seqStamp = now; save.stampHash = stampHashOf(save);
+  let text = null; try { text = JSON.stringify(save); const back = validateSave(JSON.parse(text)); if (!back || back.rep.length) text = null; } catch (e) { text = null; }
+  if (!text) { undo(); return false; }
+  if (lastGood && lastGood !== bakWritten && lsSet(SK.bak, lastGood)) bakWritten = lastGood;
+  if (mainLocked && lsSet(SK.corrupt, lsGet(SK.main) || "")) mainLocked = false; // the broken main copy is kept now, so main may be replaced
+  let okMain = !mainLocked && lsSet(SK.main, text);
+  if (!okMain && !mainLocked) { lsDel(SK.quar); lsDel(SK.corrupt); okMain = lsSet(SK.main, text); } // storage full: drop the diagnostic copies, try once more
+  let okNat = false; const ns = nativeSave(); if (ns) try { okNat = ns.write(text) === true; } catch (e) {}
+  if (!okMain && !okNat) { undo(); saveFailed(); return false; }
+  lastGood = text;
+  if (saveFailing) { saveFailing = false; saveFailTries = 0; try { shopToast = { text: "Progress saved again.", color: "#9cff9c", t: 0, top: true }; } catch (e) {} }
+  if (saveLoadInfo.importPending) { lsDel(SK.imp); saveLoadInfo.importPending = false; }
+  try { if (Object.keys(iapNotify).length) iapAfterSave(); } catch (e) {} // grants that were waiting for a successful save (T2)
+  try { if (typeof CG !== "undefined" && CG.ready) CG.sdk.data.setItem(SK.main, text); } catch (e) {}
+  try { cloudPush(false); } catch (e) {}
+  return true;
+}
+setTimeout(() => { if (saveLoadInfo.needWrite) writeSave(); }, 0);
 const STAGE_LEN = 10;
 const GEMS_PER_STAGE = 20;
 const PULL_COST = 100;
@@ -1047,9 +1212,14 @@ const SPRITES = {};
 for (const [el, src] of Object.entries(SPRITE_SRC)) {
   const img = new Image(), slot = { img, ready: false };
   img.onload = () => { slot.ready = true; };
-  if (EL[el] ? EL[el].tier === 3 : el.endsWith("_medal")) lazyImg(img, src); else img.src = src; // epic animations and Myth medals load late on the web
+  if (EPIC_OD && EL[el] && EL[el].tier === 3) { LOAD.total--; slot.od = src; img.onload = () => { slot.ready = true; epicLoaded(el); }; } // Android: loads when first drawn (T9)
+  else if (EL[el] ? EL[el].tier === 3 : el.endsWith("_medal")) lazyImg(img, src); else img.src = src; // epic animations and Myth medals load late on the web
   SPRITES[el] = slot;
 }
+// T9 memory: on Android the 105 epic animation sheets (~74 MB decoded) are not all loaded at start. A sheet loads from the phone
+// the first time its card is drawn (after the loading screen's warm-up); then card pictures that may hold the placeholder are dropped.
+function needSprite(s) { if (s && s.od && (WARM.done || LOAD.finished)) { const src = s.od; s.od = null; s.img.src = src; } }
+function epicLoaded(el) { CARD_SNAP.clear(); for (const k of [...SPR_CACHE.keys()]) if (String(k).includes(el)) SPR_CACHE.delete(k); }
 function drawSpriteFrame(slot, frame, x, y, size) {
   const fs = slot.img.height || SPRITE_SIZE;
   ctx.drawImage(slot.img, clamp(frame, 0, SPRITE_FRAMES - 1) * fs, 0, fs, fs, x - size / 2, y - size / 2, size, size);
@@ -1057,7 +1227,8 @@ function drawSpriteFrame(slot, frame, x, y, size) {
 function spriteKey(el, rarity) { return rarity >= 2 ? el + "3" : rarity === 1 ? el + "2" : el; }
 function drawSprite(el, x, y, size, t, rarity = 0) {
   let s = SPRITES[spriteKey(el, rarity)];
-  if (!s || !s.ready) s = SPRITES[el];
+  if (s && s.od) needSprite(s);
+  if (!s || !s.ready) { s = SPRITES[el]; if (s && s.od) needSprite(s); }
   if (!s || !s.ready) return false;
   const f = Math.floor(t * SPRITE_FPS) % SPRITE_FRAMES;
   const fs = s.img.height || SPRITE_SIZE;
@@ -6347,7 +6518,8 @@ async function watchAdForBoss() {
   if (adBusy || !bossAdAvailable()) return;
   if (CG_SOON) return soonToast();
   adBusy = true;
-  const ok = await showRewardedAd();
+  const bossOk = () => { save.bossAdFor = save.bossReadyAt; save.bossReadyAt = 0; writeSave(); shopToast = { text: "Boss Break Out is ready!", color: "#ff8a6a", t: 0 }; };
+  const ok = await showRewardedAd(() => { if (bossAdAvailable()) bossOk(); });
   adBusy = false;
   if (ok) { save.bossAdFor = save.bossReadyAt; save.bossReadyAt = 0; writeSave(); shopToast = { text: "Boss Break Out is ready!", color: "#ff8a6a", t: 0 }; }
   else shopToast = { text: "Ad not available, try later", color: "#ff9a8a", t: 0 };
@@ -6646,6 +6818,7 @@ function waveCleared(w) {
   if (lvlNow > lvlBefore) fxs.push(new Fx("text", { x: W / 2, y: HUD_H + 200, text: `LEVEL UP!  Lv ${lvlNow}`, color: GOLD, size: 36, duration: 2 }));
   if (w % STAGE_LEN === 0) {
     profile().stages = (profile().stages || 0) + 1;
+    if (!training && !save.tut.gpgAsked && gamesApi() && !gamesSignedIn) save.tut.gpgDue = true; // D8: ask once in the lobby
     save.gems += GEMS_PER_STAGE; runGems += GEMS_PER_STAGE; cgHappy(); flyReward("gem", GEMS_PER_STAGE, W / 2, HUD_H + 220);
     showBanner(`Stage ${stageNum(w)} cleared!  +${bonus} gold  +${GEMS_PER_STAGE} gems`, "#7fe6ff");
     if (!challenge && !training) modPending = true;
@@ -6799,18 +6972,25 @@ function damageCastle(a) {
   }
 }
 function updateRevive(realDt) {
-  if (!reviveOffer || adSim || adBusy) return;
+  if (!reviveOffer) return;
+  if (reviveOffer.fail > 0) reviveOffer.fail -= realDt;
+  if (adSim || adBusy) return; // the timer waits while the ad loads / shows
   reviveOffer.t -= realDt;
   if (reviveOffer.t <= 0) { reviveOffer = null; gameOver(); }
 }
 async function watchAdToRevive() {
   if (!reviveOffer || adBusy) return;
   if (CG_SOON) return showInfo(SOON_MSG);
-  adBusy = true;
-  const ok = await showRewardedAd();
+  adBusy = true; const offer = reviveOffer;
+  const ok = await showRewardedAd(() => { if (reviveOffer === offer && !adBusy) doRevive(); }); // late reward: only while this offer is still open
   adBusy = false;
   if (!reviveOffer) return;
-  if (!ok) { showInfo("Ad not available."); reviveOffer = null; gameOver(); return; }
+  // D1: a failed ad never ends the run and never revives for free: the offer stays open, +3 s, the player can try again
+  if (!ok) { reviveOffer.t = Math.min(REVIVE_TIME + REVIVE_FAIL_BONUS, reviveOffer.t + REVIVE_FAIL_BONUS); reviveOffer.fail = 2.5; playUi("ui_pick"); return; }
+  doRevive();
+}
+const REVIVE_FAIL_BONUS = 3;
+function doRevive() {
   reviveOffer = null; reviveUsed = true;
   for (const e of enemies.slice()) if (!e.dead) { e.noGold = true; e.takeDamage(e.hp + 1); }
   castleHp = castleMax; wallFlash = 0;
@@ -6830,7 +7010,8 @@ function drawReviveOffer() {
   ctx.strokeStyle = k > 0.33 ? GOLD : "#e0533f"; ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
   text(String(Math.ceil(Math.max(0, r.t))), cx, cy + 2, 64, PARCH, { font: DISPLAY, weight: 900, outline: 10, baseline: "middle" });
   text(save.noAds ? "Revive to clear the field and restore the castle." : "Watch an ad to clear the field and restore the castle.", W / 2, H * 0.5 + 120, 21, PARCH, { weight: 600, outline: 6 });
-  text("You can only revive once per run.", W / 2, H * 0.5 + 150, 19, hexA(PARCH, 0.75), { weight: 600, outline: 5 });
+  if (r.fail > 0) text("Ad not ready, try again", W / 2, H * 0.5 + 150, 22, "#ff9a8a", { weight: 800, outline: 6 });
+  else text(adBusy ? "Loading the ad... (the timer waits)" : "You can only revive once per run.", W / 2, H * 0.5 + 150, 19, hexA(PARCH, 0.75), { weight: 600, outline: 5 });
   btn.revive.label = save.noAds ? "Revive (No Ads)" : "Watch ad: Revive";
   btn.revive.y = H * 0.5 + 190; drawBtn(btn.revive, adBusy);
   const px = btn.revive.x + 34, py = btn.revive.y + btn.revive.h / 2;
@@ -9390,8 +9571,12 @@ const btn = {
   deleteData: Object.assign(makeBtn("Delete my data", 0, 0, 290, 56, () => { deleteAsk = true; playUi("ui_pick"); }, 20), { fill: "#e9a59a", fillDown: "#d98478" }),
   deleteYes: Object.assign(makeBtn("Delete everything", 0, 0, 280, 76, () => deleteMyData(), 24), { fill: "#e0604f", fillDown: "#c44a3a" }),
   deleteNo: makeBtn("Cancel", 0, 0, 200, 76, () => { deleteAsk = false; playUi("ui_pick"); }, 24),
+  gpgSettings: Object.assign(makeBtn("Sign in to Google Play Games to keep your progress", 0, 0, 600, 70, () => { playUi("ui_pick"); gpgSignIn(); }, 20), { fill: "#4f9be0", fillDown: "#3a7fc4" }),
+  gpgYes: Object.assign(makeBtn("Sign in", 0, 0, 240, 76, () => { gpgAsk = false; playUi("ui_pick"); gpgSignIn(); }, 26), { fill: "#6cc56a", fillDown: "#4fa84d" }),
+  gpgNo: makeBtn("Not now", 0, 0, 240, 76, () => { gpgAsk = false; playUi("ui_pick"); }, 26),
+  pickRecOk: Object.assign(makeBtn("Unlock", 0, 0, 300, 84, () => confirmPickRec(), 30), { fill: "#6cc56a", fillDown: "#4fa84d" }),
   cloudUse: Object.assign(makeBtn("Use cloud save", 0, 0, 300, 76, () => applyCloud(), 26), { fill: "#6cc56a", fillDown: "#4fa84d" }),
-  cloudKeep: makeBtn("Keep this phone's save", 0, 0, 360, 64, () => { cloudOffer = null; cloudChecked = true; cloudPush(true); playUi("ui_pick"); }, 22),
+  cloudKeep: makeBtn("Keep this phone's save", 0, 0, 360, 64, () => { const c = cloudOffer && cloudOffer.c; cloudOffer = null; keepPhone(c); playUi("ui_pick"); }, 22),
   volDown: makeBtn("-", 0, 0, 66, 56, () => changeVolume(-0.2), 32),
   volUp: makeBtn("+", 0, 0, 66, 56, () => changeVolume(0.2), 32),
   sfxDown: makeBtn("-", 0, 0, 66, 56, () => changeSfx(-0.1), 32),
@@ -9506,6 +9691,8 @@ function baseButtons() {
     if (castleOpen) return castleButtons();
     if (shopOpen) return shopButtons();
     if (cloudOffer) return [btn.cloudUse, btn.cloudKeep];
+    if (gpgAsk) return [btn.gpgYes, btn.gpgNo];
+    if (pickRec) return [btn.pickRecOk, ...pickTiles];
     if (starterOpen) return shopBusy ? [] : [btn.starterBuy, btn.starterClose, ...(curDeal().pick ? pickTiles : [])];
     if (adSim || adBusy) return [];
     if (bioOpen) return [btn.bioAvatar, btn.bioName, btn.bioClose, ...(TESTER_RESET ? [btn.resetAll] : [])];
@@ -10414,7 +10601,7 @@ function wrapText(s, x, y, maxW, size, lh) {
 function dim(a) { ctx.fillStyle = `rgba(15,8,20,${a})`; ctx.fillRect(0, -TOP, W, H + TOP); panelPopApply(); }
 // ---- Panel pop: when a panel opens, everything drawn after its dim() scales in with a small bounce (reset at frame end) ----
 const POP = { t: 9, n: 0, applied: false, dur: 0.24 };
-const openPanels = () => [shopOpen, castleOpen, missionsOpen, settingsOpen, dailyOpen, questsOpen, paused, chamberOpen, bookOpen, chalOpen, bioOpen, starterOpen, ratesOpen, cardInfo, relicOffer, speedOffer, reviveOffer, altarIntro, bringPick, testPick].filter(Boolean).length;
+const openPanels = () => [gpgAsk, shopOpen, castleOpen, missionsOpen, settingsOpen, dailyOpen, questsOpen, paused, chamberOpen, bookOpen, chalOpen, bioOpen, starterOpen, ratesOpen, cardInfo, relicOffer, speedOffer, reviveOffer, altarIntro, bringPick, testPick].filter(Boolean).length;
 function panelPopFrame(dt) { const n = openPanels(); if (n > POP.n) POP.t = 0; POP.n = n; POP.t += dt; POP.applied = false; }
 function panelPopApply() {
   if (POP.applied || POP.t >= POP.dur) return; POP.applied = true;
@@ -10658,7 +10845,9 @@ function applyLayout() {
   for (const r in rows) rows[r].forEach((c, i) => { if (c) { const p = slotPos(r, i); c.setHome(p.x, p.y, true); } });
 }
 window.addEventListener("resize", applyLayout);
+let appAway = false;
 function setAway(away) {
+  appAway = !!away;
   if (away) shakeT = 0;
   if (!Sfx.ctx) return;
   if (away) { if (Sfx.ctx.state === "running") Sfx.ctx.suspend(); }
@@ -10805,7 +10994,7 @@ function lobbyDown(p) {
 function lobbyMove(p) {
   const s = lobbySwipe, dx = p.x - s.x0;
   if (cardInfo) { const dy = p.y - s.y0; if (Math.abs(dy) > 8) { s.vscroll = true; if (s.btn) s.btn.down = false; cardInfo.scroll = clamp((s.scroll0 ?? (s.scroll0 = cardInfo.scroll || 0)) - dy, 0, cardInfo.maxScroll || 0); } return; }
-  if (summonReveal || ratesOpen || cardInfo || castleOpen || shopOpen || dailyOpen || bioOpen || guide || settingsOpen || exitAsk || tutBlocking()) return;
+  if (summonReveal || ratesOpen || cardInfo || castleOpen || shopOpen || dailyOpen || bioOpen || guide || settingsOpen || exitAsk || gpgAsk || tutBlocking()) return;
   if (missionsOpen) { if (missionsTab === 1) { const dy = p.y - s.y0; if (Math.abs(dy) > 10) { s.vscroll = true; if (s.btn) s.btn.down = false; achScroll = (s.scroll0 ?? (s.scroll0 = achScroll)) - dy; } } return; }
   const dy = p.y - s.y0;
   if (s.onPlay) {
@@ -11416,7 +11605,8 @@ function drawTestPicker(dt) {
 }
 function resetAllProgress() {
   if (resetArmed <= 0) { resetArmed = 3; playUi("ui_pick"); return; }
-  try { localStorage.removeItem("arcane-fusion-save"); } catch (e) {}
+  if (!retireEpoch(SAVE_EPOCHS)) { shopToast = { text: "Couldn't reset: storage is not writable.", color: "#ff9a8a", t: 0 }; return; }
+  saveDisabled = true; wipeSaveSlots();
   location.reload();
 }
 function profile() {
@@ -11563,11 +11753,15 @@ const settingRows = [
 // Delete my data (Settings): wipes this phone's save and the cloud save; purchases stay with the Google account and come back
 let deleteAsk = false, deleting = false;
 function deleteMyData() {
-  if (deleting) return; deleting = true; playUi("ui_sell");
-  const g = cloudApi(); try { if (g) g.cloudSave(JSON.stringify({ deleted: Date.now() })); } catch (e) {}
-  try { if (typeof CG !== "undefined" && CG.ready) CG.sdk.data.removeItem("arcane-fusion-save"); } catch (e) {}
-  try { localStorage.removeItem("arcane-fusion-save"); localStorage.removeItem("arcane-fusion-settings"); } catch (e) {}
-  writeSave = () => {}; // nothing may write the old save back before the reload
+  if (deleting) return;
+  // 1) retire this save's epoch first (durable), so any copy that survives (or comes back) is never loaded again
+  if (!retireEpoch(SAVE_EPOCHS)) { deleteAsk = false; shopToast = { text: "Couldn't delete: storage is not writable. Try again.", color: "#ff9a8a", t: 0, top: true }; return; }
+  deleting = true; playUi("ui_sell"); saveDisabled = true; // nothing may write the old save back before the reload
+  const gone = SAVE_EPOCHS.log.filter(e => e && e.status === "retired").map(e => e.id).slice(-20);
+  const g = cloudApi(); try { if (g) g.cloudSave(JSON.stringify({ deleted: Date.now(), deletedEpochs: gone })); } catch (e) {}
+  try { if (typeof CG !== "undefined" && CG.ready) CG.sdk.data.removeItem(SK.main); } catch (e) {}
+  // 2) then clear every save slot (purchases come back from Google Play; the native purchase ledger is kept)
+  wipeSaveSlots(); lsDel("arcane-fusion-settings");
   setTimeout(() => location.reload(), g ? 2500 : 300);
 }
 function drawDeleteAsk() {
@@ -11615,12 +11809,12 @@ function drawExitAskBody() {
   exitYesBtn.x = x + 40; exitNoBtn.x = x + w - 40 - exitNoBtn.w; exitYesBtn.y = exitNoBtn.y = y + h - 110;
   drawBtn(exitYesBtn); drawBtn(exitNoBtn);
 }
-const BACK_CLOSERS = ["deleteNo", "cuClose", "recipeClose", "shopCancel", "closeRates", "closeInfo", "revealOk", "settingsClose", "shopClose", "starterClose", "dailyClose", "bioClose", "chalClose", "missionsClose", "questsClose", "testClose", "speedNo", "aiLater", "guideClose", "closeBook", "cancelSpell", "closeAltar", "resume"];
+const BACK_CLOSERS = ["gpgNo", "deleteNo", "cuClose", "recipeClose", "shopCancel", "closeRates", "closeInfo", "revealOk", "settingsClose", "shopClose", "starterClose", "dailyClose", "bioClose", "chalClose", "missionsClose", "questsClose", "testClose", "speedNo", "aiLater", "guideClose", "closeBook", "cancelSpell", "closeAltar", "resume"];
 window.onBackKey = function () {
   try {
     if (exitAsk) { exitAsk = false; return true; }
     if (nameOpen) { if (!nameFirst) closeNameBox(); return true; }
-    if (drag || fusion || adSim || adBusy || shopBusy || deleting) return true;
+    if (drag || fusion || adSim || adBusy || shopBusy || deleting || pickRec) return true; // the Pick 2 recovery panel must be answered
     const vis = visibleButtons();
     for (const k of BACK_CLOSERS) { const b = btn[k]; if (b && vis.includes(b)) { b.onTap(); return true; } }
     if (castleOpen) { castleOpen = false; return true; }
@@ -11631,11 +11825,11 @@ window.onBackKey = function () {
 };
 function drawSettings() {
   dim(0.75);
-  const x = 40, w = W - 80, h = ON_CG ? 1090 : 1180, y = Math.max(30, H / 2 - h / 2);
+  const x = 40, w = W - 80, h = ON_CG ? 1090 : 1180, y = Math.max(30, H / 2 - h / 2), gpg = !!gamesApi();
   questFrame(x, y, w, h, 24);
   text("Settings", W / 2, y + 64, 44, INK, { font: DISPLAY, weight: 900 });
   settingRows.forEach((r, i) => {
-    const ry = y + 130 + i * 130;
+    const ry = y + 130 + i * (gpg ? 116 : 130);
     ctx.fillStyle = "rgba(42,26,18,0.12)"; ctx.fillRect(x + 28, ry - 20, w - 56, 2);
     text(r.label, x + 32, ry + 24, 26, INK, { align: "left", weight: 800 });
     if (r.kind === "vol") {
@@ -11652,6 +11846,11 @@ function drawSettings() {
       text(r.note, x + 32, ry + 66, 17, "#6b3a22", { align: "left", weight: 600 });
     }
   });
+  if (gpg) { // D8: Play Games sign-in keeps progress in the cloud
+    const g = btn.gpgSettings; g.x = W / 2 - g.w / 2; g.y = y + h - 372;
+    if (gamesSignedIn) text("\u2714 Signed in to Play Games: progress is saved to the cloud", W / 2, g.y + 38, 19, "#2f7a2d", { weight: 800 });
+    else drawBtn(g);
+  }
   btn.settingsClose.y = y + h - 100; drawBtn(btn.settingsClose);
   const two = adPrivacyNeeded();
   btn.deleteData.y = btn.adPrivacy.y = y + h - 186;
@@ -11667,7 +11866,7 @@ function drawSettings() {
 const settingToggles = {};
 for (const r of settingRows) if (r.kind === "bool") settingToggles[r.key] = makeBtn("On", 0, 0, 120, 60, () => { settings[r.key] = !settings[r.key]; saveSettings(); playUi("ui_pick"); }, 24);
 const adPrivacyNeeded = () => { try { return !!(window.AndroidAds && window.AndroidAds.privacyRequired()); } catch (e) { return false; } };
-const settingsButtons = () => deleteAsk ? (deleting ? [] : [btn.deleteYes, btn.deleteNo]) : [...(ON_CG ? [] : [rateBtn, shareBtn]), ...(adPrivacyNeeded() ? [btn.adPrivacy] : []), btn.deleteData, btn.settingsClose, btn.volDown, btn.volUp, btn.sfxDown, btn.sfxUp, ...Object.values(settingToggles)];
+const settingsButtons = () => deleteAsk ? (deleting ? [] : [btn.deleteYes, btn.deleteNo]) : [...(ON_CG ? [] : [rateBtn, shareBtn]), ...(gamesApi() && !gamesSignedIn ? [btn.gpgSettings] : []), ...(adPrivacyNeeded() ? [btn.adPrivacy] : []), btn.deleteData, btn.settingsClose, btn.volDown, btn.volUp, btn.sfxDown, btn.sfxUp, ...Object.values(settingToggles)];
 function changeSfx(d) { settings.sfx = clamp(Math.round((settings.sfx + d) * 10) / 10, 0, 1); saveSettings(); playSfx("fire", "atk"); }
 function changeVolume(d) { settings.vol = clamp(Math.round((settings.vol + d) * 5) / 5, 0, 1); saveSettings(); if (settings.vol > 0) playUi("ui_pick"); }
 
@@ -11692,6 +11891,7 @@ function claimQuest(q) {
 function track(type, n = 1) {
   const st = (save.stats = save.stats || {}); st[type] = (st[type] || 0) + n;
   if (runStats && runStats.ev && (state === "wave" || state === "break")) runStats.ev[type] = (runStats.ev[type] || 0) + n;
+  if (training) { metaDirty = true; return; } // T8: the guided training gives no quest or daily mission progress
   for (const q of QUESTS) if (q.ev === type) { const qs = questOf(q); qs.p = Math.min(q.goals[qs.step], qs.p + n); }
   const m = dailyMissions();
   for (const it of m.list) { const def = MISSION_POOL.find(d => d.id === it.id); if (def && def.ev === type && !it.claimed) it.prog = Math.min(def.n, (it.prog || 0) + n); }
@@ -12076,7 +12276,7 @@ function drawSpeedOffer() {
   text("Play the battle twice as fast.", W / 2, y + 120, 23, "#4a2c1c", { weight: 700 });
   text("Buy once, then switch 1x / 2x any time.", W / 2, y + 156, 20, "#6b3a22", { weight: 600 });
   if (storeIsTest()) text("Test mode: nothing is charged.", W / 2, y + 196, 18, "#c0392b", { weight: 700 });
-  btn.speedBuy.label = shopBusy ? "..." : `Buy ${SPEED_PRODUCT.price}`;
+  btn.speedBuy.label = shopBusy ? "..." : `Buy ${iapPrice(SPEED_PRODUCT)}`;
   btn.speedBuy.x = x + 34; btn.speedNo.x = x + w - 34 - btn.speedNo.w; btn.speedBuy.y = btn.speedNo.y = y + h - 120;
   drawBtn(btn.speedBuy); drawBtn(btn.speedNo);
 }
@@ -12145,10 +12345,21 @@ OFFER_ICON.img.onload = () => { OFFER_ICON.ready = true; }; OFFER_ICON.img.src =
 const CAL_ICON = {};
 for (const [k, srcUrl] of Object.entries({"calendar": "assets/img/calendar.webp", "calendar_notify": "assets/img/calendar_notify.webp"})) { const img = new Image(), slot = { img, ready: false }; img.onload = () => { slot.ready = true; }; img.src = srcUrl; CAL_ICON[k] = slot; }
 const adsAreTest = () => !CG_SOON && typeof window.nativeShowRewardedAd !== "function";
-function showRewardedAd() {
+// T5: an ad that gives no answer counts as failed after AD_TIMEOUT seconds of time the game is on screen (an ad that is really
+// showing covers the game, so its time doesn't count). A reward that still arrives later goes to onLate (only if its offer is still open).
+const AD_TIMEOUT = 20;
+function showRewardedAd(onLate) {
   if (CG_SOON) return Promise.resolve(false);
   if (save.noAds) return Promise.resolve(true);
-  if (!adsAreTest()) return Promise.resolve(window.nativeShowRewardedAd()).catch(() => false);
+  if (!adsAreTest()) return new Promise(res => {
+    let settled = false, seen = 0, last = performance.now();
+    const tick = setInterval(() => { const n = performance.now(); if (!document.hidden && !appAway) seen += (n - last) / 1000; last = n;
+      if (seen >= AD_TIMEOUT && !settled) { settled = true; clearInterval(tick); res(false); } }, 250);
+    Promise.resolve().then(() => window.nativeShowRewardedAd()).catch(() => false).then(ok => {
+      clearInterval(tick);
+      if (!settled) { settled = true; res(!!ok); } else if (ok && typeof onLate === "function") onLate();
+    });
+  });
   if (!TESTER_ON) return Promise.resolve(true); // public web build with no ad network (e.g. itch.io): the bonus is simply given
   return new Promise(res => { adSim = { t: 0, dur: 5, res }; });
 }
@@ -12157,7 +12368,7 @@ async function watchAdForDaily() {
   if (CG_SOON) return soonToast();
   if (!(await timeOk())) return;
   adBusy = true;
-  const ok = await showRewardedAd();
+  const ok = await showRewardedAd(() => { if (dailyReady()) claimDaily(2); });
   adBusy = false;
   if (ok) claimDaily(2);
   else shopToast = { text: "Ad not available, try later", color: "#ff9a8a", t: 0 };
@@ -12173,7 +12384,7 @@ function drawAdSim() {
   const g = ctx.createLinearGradient(0, H * 0.3, 0, H * 0.7); g.addColorStop(0, "#2a1d40"); g.addColorStop(1, "#151022");
   ctx.fillStyle = g; ctx.fillRect(40, H * 0.3, W - 80, H * 0.4);
   text("TEST AD", W / 2, H * 0.42, 54, GOLD, { font: DISPLAY, weight: 900, outline: 10 });
-  text("ngetest cuan cuy 🤑🤑", W / 2, H * 0.48, 26, PARCH, { weight: 700 });
+  text("Tester mode: no real ad is shown", W / 2, H * 0.48, 26, PARCH, { weight: 700 });
   text(`Reward in ${left}s`, W / 2, H * 0.56, 30, "#9cff9c", { weight: 800, outline: 6 });
   rrect(W / 2 - 200, H * 0.6, 400, 14, 7); ctx.fillStyle = "rgba(255,255,255,0.15)"; ctx.fill();
   rrect(W / 2 - 200, H * 0.6, 400 * Math.min(1, a.t / a.dur), 14, 7); ctx.fillStyle = GOLD; ctx.fill();
@@ -12236,25 +12447,108 @@ function cloudPush(force) {
 }
 setInterval(() => { if (cloudDirty) cloudPush(false); }, 30000);
 document.addEventListener("visibilitychange", () => { if (document.hidden && cloudDirty) cloudPush(true); });
+const cloudDone = () => { cloudChecked = true; if (restoredMode) { restoredMode = false; delete save.restoredReview; writeSave(); } cloudPush(true); };
+// ---- T6: ledger-based cloud merge ----
+// base = the save the player keeps (all progress comes from it); other = the save being dropped. Every purchase token of
+// the other save is copied into base.iap (the base's own entry wins), its unlocks are applied, and its gems are credited
+// only when it is provable that the base never credited them: the base is not tainted, and either it is a fresh
+// new-code save (ledgerComplete) or it has an anchor (first ledgered purchase, Play's time) earlier than the token's
+// Play time; the entry is not damaged and its order ID is not already used in the base. Anything else: 0 gems,
+// "merge-unverified", one support notice with the order ID. Balances are never added or compared; no clock is read.
+// Deterministic and repeat-safe (a second merge finds every token already present).
+function mergeSaves(baseIn, otherIn, baseTaint) {
+  const o = JSON.parse(JSON.stringify(baseIn)), other = isObj(otherIn) ? otherIn : {};
+  if (baseTaint) o.taint = true;
+  if (o.taint) delete o.ledgerComplete;
+  delete o.seqStamp; delete o.stampHash; delete o.savedAt; // the result is a new write: writeSave / the import stamps it again
+  const iap = o.iap = isObj(o.iap) ? o.iap : {}, from = isObj(other.iap) ? other.iap : {};
+  const okBase = !o.taint, anchor = typeof o.anchor === "number" && o.anchor > 0 ? o.anchor : 0;
+  const usedOrders = new Set(Object.values(iap).filter(isObj).map(e => String(e.o || "")).filter(x => x && x !== "TEST"));
+  const unverified = []; let credited = 0;
+  for (const t of Object.keys(from).sort()) {
+    if (iap[t] !== undefined) continue; // same token in both: the base's entry wins
+    const e = from[t];
+    if (!isObj(e) || e.damaged) { iap[t] = { damaged: true, w: "merge-unverified", g: 0 }; unverified.push(""); continue; }
+    const pr = typeof e.p === "string" ? productById(e.p) : null, ord = String(e.o || "").slice(0, 40), pt = Number(e.t) || 0;
+    const cards = pickList(e.cards) || [];
+    if (pr) iapUnlock(pr, pr.deal === "pick" ? cards : pr.starter ? pr.cards : [], o, pt);
+    const amt = Math.max(0, Number(e.g) || 0) + Math.max(0, Number(e.comp) || 0);
+    const dupOrder = ord && ord !== "TEST" && usedOrders.has(ord);
+    const proven = okBase && !e.conflict && !dupOrder && !!pr && (o.ledgerComplete === true || (anchor > 0 && pt > anchor));
+    const n = { p: e.p, o: ord, t: pt, e: o.epoch, ...(cards.length ? { cards } : {}), ...(e.need > 0 ? { need: e.need } : {}) };
+    if (amt > 0 && proven) { o.gems = (Number(o.gems) || 0) + amt; credited += amt; iap[t] = { ...n, g: Math.max(0, Number(e.g) || 0), ...(e.comp > 0 ? { comp: Number(e.comp) } : {}), w: "merge" }; }
+    else if (amt > 0) { iap[t] = { ...n, g: 0, w: "merge-unverified" }; unverified.push(ord); }
+    else iap[t] = { ...n, g: 0, w: "merge" };
+    if (ord && ord !== "TEST") usedOrders.add(ord);
+  }
+  if (unverified.length) { const prev = Array.isArray(o.mergeNotice) ? o.mergeNotice : []; o.mergeNotice = [...new Set([...prev, ...unverified])]; o.mergeNoticeShown = false; }
+  return { o, credited, unverified };
+}
+const cloudTaint = (c, raw) => !!(c && (c.taint === true || rawTaint(raw)));
+// keep this phone's save, merging the cloud copy's purchases into it, then upload
+function keepPhone(c) {
+  if (c) { const m = mergeSaves(save, c, false); if (stampHashOf(m.o) !== stampHashOf(save)) { for (const k of Object.keys(save)) if (!(k in m.o) && !STAMP_SKIP.has(k)) delete save[k]; Object.assign(save, m.o); writeSave();
+    if (m.credited > 0) shopToast = { text: `Purchases from your other phone: +${fmtNum(m.credited)} gems`, color: "#7fe6ff", t: 0, top: true }; } }
+  cloudDone();
+}
+const phoneFresh = () => saveScore(save) === 0 && !Object.keys(isObj(save.iap) ? save.iap : {}).length && !save.noAds && !save.speed2x && !Object.values(save.specials || {}).some(Boolean);
+function showMergeNotice() {
+  const n = save.mergeNotice; if (!Array.isArray(n) || !n.length || save.mergeNoticeShown) return;
+  save.mergeNoticeShown = true; writeSave();
+  const ids = n.filter(Boolean).join(", ");
+  shopToast = { text: `A purchase couldn't be checked${ids ? ` (order ${ids})` : ""}. Please contact support.`, color: "#ffd77a", t: -4, top: true };
+}
 window.onCloudLoaded = raw => {
   let c = null; try { c = raw ? JSON.parse(raw) : null; } catch (e) {}
-  if (!c || saveScore(c) <= saveScore(save)) { cloudChecked = true; cloudPush(true); return; }
-  if (saveScore(save) === 0 || (!(save.best > 0) && !((save.profile && save.profile.waves) > 0))) { cloudOffer = { c, raw }; applyCloud(); return; }
+  if (c && !isObj(c)) c = null;
+  // this save was deleted on another device (same epoch = it came back through a backup/transfer): wipe it here too
+  if (c && c.deleted && Array.isArray(c.deletedEpochs) && c.deletedEpochs.includes(save.epoch)) {
+    if (retireEpoch(SAVE_EPOCHS)) { saveDisabled = true; wipeSaveSlots(); location.reload(); return; }
+  }
+  if (c && c.deleted) c = null;
+  if (c && !isObj(c.iap)) c.iap = {};
+  if (c && c.epoch === save.epoch && typeof c.seq === "number" && c.seq > (save.seq || 0)) { cloudOffer = { c, raw }; applyCloud(); return; } // same save, newer
+  if (restoredMode && c && !(c.epoch === save.epoch && c.seq === save.seq)) { cloudOffer = { c, raw }; return; } // restored data never wins on its own: ask
+  if (!c || saveScore(c) <= saveScore(save)) { keepPhone(c); return; }
+  if (phoneFresh() && !restoredMode) { cloudOffer = { c, raw }; applyCloud(); return; } // only a phone with no progress, purchases or unlocks
   cloudOffer = { c, raw };
 };
-function applyCloud() { if (!cloudOffer) return; try { localStorage.setItem("arcane-fusion-save", cloudOffer.raw); } catch (e) {} location.reload(); }
+// the cloud copy goes through the import slot: on reload it is adopted into this device's epoch with a higher seq
+function applyCloud() { if (!cloudOffer) return; let base = cloudOffer.c; try { const b = JSON.parse(cloudOffer.raw); if (isObj(b)) base = b; } catch (e) {} // the copy exactly as the cloud sent it
+  const m = mergeSaves(base, save, cloudTaint(base, cloudOffer.raw)); if (!lsSet(SK.imp, JSON.stringify(m.o))) { cloudOffer = null; shopToast = { text: "Not enough storage to load the cloud save.", color: "#ff9a8a", t: 0, top: true }; return; } saveDisabled = true; location.reload(); }
 function cloudSummary(o) { const w = (o.profile && o.profile.waves) || 0; let lvl = 1, need = 50, left = w * XP_PER_WAVE; while (left >= need) { left -= need; lvl++; need += 50; }
   return `Lv ${lvl}  ·  Best wave ${o.best || 0}  ·  ${fmtNum(o.gems || 0)} gems  ·  ${Object.values(o.specials || {}).filter(Boolean).length} Specials`; }
 function drawCloudOffer() {
   dim(0.8); const x = 50, w = W - 100, h = 560, y = H / 2 - h / 2;
   questFrame(x, y, w, h, 24);
   text("Cloud Save Found", W / 2, y + 70, 40, GOLD, { font: DISPLAY, weight: 900, outline: 8, outlineColor: "#140a20" });
-  text("Your Google Play Games account has a saved game", W / 2, y + 112, 19, "#e9d3a6", { weight: 700 });
-  text("with more progress than this phone.", W / 2, y + 138, 19, "#e9d3a6", { weight: 700 });
+  text(restoredMode ? "This phone's save came back from a phone backup." : "Your Google Play Games account has a saved game", W / 2, y + 112, 19, "#e9d3a6", { weight: 700 });
+  text(restoredMode ? "Which save do you want to keep?" : "with more progress than this phone.", W / 2, y + 138, 19, "#e9d3a6", { weight: 700 });
   text("CLOUD", W / 2, y + 190, 16, "#9cff9c", { weight: 900 }); text(cloudSummary(cloudOffer.c), W / 2, y + 220, 18, "#ffffff", { weight: 800 });
   text("THIS PHONE", W / 2, y + 266, 16, "#ffb87a", { weight: 900 }); text(cloudSummary(save), W / 2, y + 296, 18, "#ffffff", { weight: 800 });
   const u = btn.cloudUse, k = btn.cloudKeep; u.x = W / 2 - u.w / 2; u.y = y + 340; k.x = W / 2 - k.w / 2; k.y = y + 434; drawBtn(u); drawBtn(k);
   text("Keeping this phone's save replaces the cloud copy.", W / 2, y + h - 22, 15, "#c9b8a8", { weight: 600 });
+}
+// ---- D8: Play Games sign-in prompt (Settings button + once in the lobby after the first stage clear) ----
+let gpgAsk = false;
+function gpgSignIn() {
+  const g = gamesApi();
+  try { if (g && typeof g.signIn === "function") { g.signIn(); return; } } catch (e) {}
+  shopToast = { text: "Play Games is not available", color: "#ff9a8a", t: 0 };
+}
+const gpgDueNow = () => !!(save.tut && save.tut.gpgDue && !save.tut.gpgAsked && !gamesSignedIn && gamesApi() && !openPanels() && !cloudOffer && !exitAsk && !nameOpen && !summonReveal && !deleteAsk && !tutBlocking());
+function openGpgAsk() { gpgAsk = true; save.tut.gpgAsked = true; delete save.tut.gpgDue; writeSave(); }
+function drawGpgAsk() { PANEL_DARK++; try { drawGpgAskBody(); } finally { PANEL_DARK--; } }
+function drawGpgAskBody() {
+  dim(0.6);
+  const w = 600, h = 420, x = W / 2 - w / 2, y = H / 2 - h / 2;
+  questFrame(x, y, w, h, 24);
+  text("Keep your progress", W / 2, y + 76, 38, INK, { font: DISPLAY, weight: 900 });
+  text("Sign in to Google Play Games to keep your progress.", W / 2, y + 140, 20, "#6b3a22", { weight: 700 });
+  text("Your save goes to the cloud, so a new or reset phone", W / 2, y + 176, 19, "#6b3a22", { weight: 600 });
+  text("can get it back. You can also sign in later in Settings.", W / 2, y + 204, 19, "#6b3a22", { weight: 600 });
+  btn.gpgYes.x = x + 40; btn.gpgNo.x = x + w - 40 - btn.gpgNo.w; btn.gpgYes.y = btn.gpgNo.y = y + h - 120;
+  drawBtn(btn.gpgYes); drawBtn(btn.gpgNo);
 }
 window.onGamesReady = ok => { gamesSignedIn = !!ok; if (ok) { submitScore("wave", save.best || 0); submitScore("boss", save.bossBest || 0); if (!cloudChecked) { try { window.AndroidGames.cloudLoad(); } catch (e) { cloudChecked = true; } } } };
 window.onGamesFail = () => { shopToast = { text: "Play Games failed", color: "#ff9a8a", t: 0 }; };
@@ -12409,12 +12703,33 @@ const SHOP_GEMS = [
 const SHOP_SPECIAL_PRICE = "$2.99";
 // Limited deals, one after another: the Beginner Deal (24 h), then after a 1 day break the Hex Deal (24 h).
 const STARTER_DEAL = { id: "starter_deal", starter: true, deal: "starter", price: "$1.00", was: "$15.00", off: 93, name: "Beginner Deal", sub: "For new wizards only",
-  gemsAmt: 2000, cards: ["totem", "flight", "chalice"], unlock: "Fight, Flight and Chalice are unlocked for good.", note: "Worth over $15 in the shop. This deal never comes back." };
+  gemsAmt: 2000, cards: ["totem", "flight", "chalice"], unlock: "Fight, Flight and Chalice are unlocked for good.", note: "Worth over {was} in the shop. This deal never comes back." };
 const HEX_DEAL = { id: "hex_deal", starter: true, deal: "hex", price: "$3.00", was: "$15.00", off: 80, name: "Hex Deal", sub: "A dark bargain for brave wizards",
-  gemsAmt: 5000, cards: ["hex"], unlock: "Hex is unlocked for good: cursed foes take more damage.", note: "Worth $15 in the shop. Gone when the timer ends." };
+  gemsAmt: 5000, cards: ["hex"], unlock: "Hex is unlocked for good: cursed foes take more damage.", note: "Worth {was} in the shop. Gone when the timer ends." };
 const PICK_DEAL = { id: "pick2_deal", starter: true, deal: "pick", pick: 2, price: "$3.00", was: "$5.98", off: 50, name: "Pick 2 Deal", sub: "Choose any 2 Specials you don't own yet",
   gemsAmt: 0, cards: [], unlock: "Your 2 picks are unlocked for good.", note: "Gone when the timer ends." };
 let dealPicks = [], pickDeny = null;
+// T4 / D4 / D7: a Pick 2 purchase whose choice is missing (e.g. the app was closed while Google Play was open) asks again here
+const SPECIAL_COMP_GEMS = 900;
+const pickList = a => { if (!Array.isArray(a)) return null; const o = [...new Set(a.filter(e => typeof e === "string" && EL[e] && EL[e].special))].slice(0, 2); return o.length ? o : null; };
+let pickRec = null; // token whose picks are being chosen
+const pickRecDue = () => { const iap = isObj(save.iap) ? save.iap : {}; return Object.keys(iap).find(t => isObj(iap[t]) && iap[t].need > 0) || null; };
+const pickRecNeed = () => Math.min(2, SPECIALS.filter(e => !save.specials[e]).length);
+function openPickRec(t) { pickRec = t; dealPicks = []; pickDeny = null; }
+function confirmPickRec() {
+  const t = pickRec, e = t && save.iap && save.iap[t]; if (!isObj(e)) { pickRec = null; return; }
+  dealPicks = dealPicks.filter(x => !save.specials[x]);
+  const need = pickRecNeed();
+  if (dealPicks.length < need) { pickDeny = { el: null, t: lobbyT }; return; }
+  const cards = dealPicks.slice(0, need), comp = (e.w === "new" || e.w === "rollback") ? (2 - cards.length) * SPECIAL_COMP_GEMS : 0;
+  iapUnlock(PICK_DEAL, cards);
+  e.cards = cards; delete e.need; if (comp) { e.comp = (e.comp || 0) + comp; save.gems += comp; }
+  iapNotify[t] = { epoch: save.epoch, seq: 0, credit: 0, rb: false, cards, comp };
+  pickRec = null; dealPicks = [];
+  if (writeSave()) iapAfterSave();
+  playUi("ui_sell"); if (comp) flyReward("gem", comp, W / 2, H / 2);
+  shopToast = { text: (cards.length ? `${cards.map(x => EL[x].name).join(" + ")} unlocked!` : "") + (comp ? `${cards.length ? " " : ""}+${fmtNum(comp)} gems` : ""), color: GOLD, t: 0 };
+}
 const STARTER_TIME = 24 * 3600 * 1000, DEAL_GAP = 24 * 3600 * 1000;
 let starterOpen = false;
 // the deal on offer right now (or null) and how long it has left
@@ -12441,19 +12756,21 @@ function fmtClock(ms) { const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600)
 function openStarter() { starterOpen = true; playUi("ui_pick"); }
 async function buyStarter() {
   if (shopBusy || !starterAvailable()) return;
+  if (iapLocked()) return iapLockToast();
   if (CG_SOON) return soonToast();
   shopBusy = true; let ok = false;
   const D = curDeal();
   if (D.pick) { dealPicks = dealPicks.filter(e => !save.specials[e]); if (dealPicks.length < 2) { shopBusy = false; pickDeny = { el: null, t: lobbyT }; return; } save.pickDealChoice = dealPicks.slice(); writeSave(); }
-  try { ok = storeIsTest() ? true : await window.nativePurchase(D.id); } catch (e) { ok = false; }
+  try { ok = await iapBuy(D, D.pick ? dealPicks.slice() : null); } catch (e) { ok = false; }
   shopBusy = false;
-  if (ok) { grantProduct(D); starterOpen = false; }
+  if (ok) starterOpen = false;
   else buyFailToast();
 }
 const dealCards = { pick: [] };
 const pickTiles = SPECIALS.map(el => Object.assign(makeBtn("", 0, -999, 104, 150, () => {
   if (save.specials[el]) { pickDeny = { el, t: lobbyT }; playUi("ui_pick"); return; }
-  const i = dealPicks.indexOf(el); if (i >= 0) dealPicks.splice(i, 1); else { if (dealPicks.length >= 2) dealPicks.shift(); dealPicks.push(el); } playUi("ui_pick");
+  const max = pickRec ? Math.max(1, pickRecNeed()) : 2;
+  const i = dealPicks.indexOf(el); if (i >= 0) dealPicks.splice(i, 1); else { if (dealPicks.length >= max) dealPicks.shift(); dealPicks.push(el); } playUi("ui_pick");
 }), { el }));
 const pickCards = Object.fromEntries(SPECIALS.map(el => { const c = new Card(el, SPECIAL); c.noLabel = true; return [el, c]; }));
 for (const D of [STARTER_DEAL, HEX_DEAL]) dealCards[D.deal] = D.cards.map(el => { const c = new Card(el, SPECIAL); c.noLabel = true; return c; });
@@ -12492,6 +12809,31 @@ function drawDealSticker(cx, cy, r, t) {
   text("OFF", 0, r * 0.36, r * 0.32, "#ffe38a", { weight: 900, baseline: "middle", outline: 3, outlineColor: "#6a0a04" });
   ctx.restore();
 }
+function drawPickGrid(x, w, ty, th, dt, max) { // 5 x 2 grid of every Special: tap to pick (owned ones are greyed out)
+    dealPicks = dealPicks.filter(e => !save.specials[e]);
+    const cw = (w - 40) / 5, ch = 140;
+    pickTiles.forEach((b, i) => { const el = b.el, owned = !!save.specials[el], on = dealPicks.includes(el), tx = x + 20 + (i % 5) * cw, tyy = ty + 6 + Math.floor(i / 5) * (ch + 8);
+      b.x = tx + 2; b.y = tyy; b.w = cw - 4; b.h = ch;
+      const deny = pickDeny && pickDeny.el === el && lobbyT - pickDeny.t < 0.5, shake = deny ? Math.sin((lobbyT - pickDeny.t) * 60) * 4 * (1 - (lobbyT - pickDeny.t) / 0.5) : 0; b.x += shake;
+      rrect(b.x, b.y, b.w, b.h, 12); ctx.fillStyle = deny ? "#5a1420" : on ? "#4a3a12" : "#2a1d40"; ctx.fill(); ctx.strokeStyle = deny ? "#ff6a5a" : on ? GOLD : INK; ctx.lineWidth = on || deny ? 4 : 2.5; ctx.stroke();
+      const c = pickCards[el]; c.t += dt; c.x = c.hx = b.x + b.w / 2; c.y = c.hy = b.y + 58; c.scale = 0.62 * (on ? 1.06 : 1) * (b.down ? 0.94 : 1);
+      if (owned) { ctx.save(); ctx.globalAlpha = 0.35; c.draw(); ctx.restore(); } else c.draw();
+      text(owned ? "Owned" : EL[el].name, b.x + b.w / 2, b.y + b.h - 10, 14, owned ? "#9a8ab8" : on ? GOLD : PARCH, { weight: 800, outline: 3 });
+      if (on) { circle(b.x + b.w - 14, b.y + 14, 12, "#6cc56a"); ring(b.x + b.w - 14, b.y + 14, 12, INK, 2.5); ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(b.x + b.w - 20, b.y + 14); ctx.lineTo(b.x + b.w - 15, b.y + 19); ctx.lineTo(b.x + b.w - 8, b.y + 9); ctx.stroke(); } });
+    const nudge = pickDeny && !pickDeny.el && lobbyT - pickDeny.t < 0.6;
+    text(nudge ? `Pick ${max} card${max > 1 ? "s" : ""} first!` : `Picked ${dealPicks.length} / ${max}` + (dealPicks.length ? `: ${dealPicks.map(e => EL[e].name).join(" + ")}` : ""), W / 2, ty + th + 22, nudge ? 20 : 18, nudge ? "#c0392b" : dealPicks.length === max ? "#2f9a3a" : "#7a3fb0", { weight: 900 });
+}
+function drawPickRec(dt) { PANEL_DARK++; try { drawPickRecBody(dt); } finally { PANEL_DARK--; } }
+function drawPickRecBody(dt) {
+  const need = pickRecNeed(), w = W - 80, h = 640, x = 40, y = Math.max(96, H / 2 - h / 2);
+  dim(0.8);
+  questFrame(x, y, w, h, 24);
+  text("Choose your Specials", W / 2, y + 70, 34, INK, { font: DISPLAY, weight: 900 });
+  text("Your Pick 2 Deal is paid, but your choice was lost.", W / 2, y + 112, 19, "#6b3a22", { weight: 700 });
+  text(need >= 2 ? "Pick 2 Specials to unlock." : need === 1 ? "Pick 1 Special. The other pick becomes " + fmtNum(SPECIAL_COMP_GEMS) + " gems." : "You own every Special: you get " + fmtNum(2 * SPECIAL_COMP_GEMS) + " gems.", W / 2, y + 140, 19, "#6b3a22", { weight: 700 });
+  drawPickGrid(x, w, y + 166, 300, dt, need);
+  const b = btn.pickRecOk; b.x = W / 2 - b.w / 2; b.y = y + h - 112; drawBtn(b);
+}
 function drawStarter(dt) {
   const D = curDeal(), starterCards = dealCards[D.deal];
   const w = W - 80, h = 860, x = 40, y = Math.max(96, H / 2 - h / 2), t = lobbyT, left = starterLeft(), hurry = left < 3600 * 1000;
@@ -12508,19 +12850,7 @@ function drawStarter(dt) {
   text(`⏰ Ends in ${fmtClock(left)}`, W / 2, y + 150, ts, "#c0392b", { weight: 900 });
   if (storeIsTest()) text("TEST MODE: purchases are free (no real money)", W / 2, y + 178, 15, "#c0392b", { weight: 700 });
   const th = 300, ty = y + 196;
-  if (D.pick) { // 5 x 2 grid of every Special: tap to pick 2 (owned ones are greyed out)
-    dealPicks = dealPicks.filter(e => !save.specials[e]);
-    const cw = (w - 40) / 5, ch = 140;
-    pickTiles.forEach((b, i) => { const el = b.el, owned = !!save.specials[el], on = dealPicks.includes(el), tx = x + 20 + (i % 5) * cw, tyy = ty + 6 + Math.floor(i / 5) * (ch + 8);
-      b.x = tx + 2; b.y = tyy; b.w = cw - 4; b.h = ch;
-      const deny = pickDeny && pickDeny.el === el && lobbyT - pickDeny.t < 0.5, shake = deny ? Math.sin((lobbyT - pickDeny.t) * 60) * 4 * (1 - (lobbyT - pickDeny.t) / 0.5) : 0; b.x += shake;
-      rrect(b.x, b.y, b.w, b.h, 12); ctx.fillStyle = deny ? "#5a1420" : on ? "#4a3a12" : "#2a1d40"; ctx.fill(); ctx.strokeStyle = deny ? "#ff6a5a" : on ? GOLD : INK; ctx.lineWidth = on || deny ? 4 : 2.5; ctx.stroke();
-      const c = pickCards[el]; c.t += dt; c.x = c.hx = b.x + b.w / 2; c.y = c.hy = b.y + 58; c.scale = 0.62 * (on ? 1.06 : 1) * (b.down ? 0.94 : 1);
-      if (owned) { ctx.save(); ctx.globalAlpha = 0.35; c.draw(); ctx.restore(); } else c.draw();
-      text(owned ? "Owned" : EL[el].name, b.x + b.w / 2, b.y + b.h - 10, 14, owned ? "#9a8ab8" : on ? GOLD : PARCH, { weight: 800, outline: 3 });
-      if (on) { circle(b.x + b.w - 14, b.y + 14, 12, "#6cc56a"); ring(b.x + b.w - 14, b.y + 14, 12, INK, 2.5); ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(b.x + b.w - 20, b.y + 14); ctx.lineTo(b.x + b.w - 15, b.y + 19); ctx.lineTo(b.x + b.w - 8, b.y + 9); ctx.stroke(); } });
-    const nudge = pickDeny && !pickDeny.el && lobbyT - pickDeny.t < 0.6;
-    text(nudge ? "Pick 2 cards first!" : `Picked ${dealPicks.length} / 2` + (dealPicks.length ? `: ${dealPicks.map(e => EL[e].name).join(" + ")}` : ""), W / 2, ty + th + 22, nudge ? 20 : 18, nudge ? "#c0392b" : dealPicks.length === 2 ? "#2f9a3a" : "#7a3fb0", { weight: 900 });
+  if (D.pick) { drawPickGrid(x, w, ty, th, dt, 2);
   } else {
   const items = [[fmtNum(D.gemsAmt), "Gems"], ...D.cards.map(el => ["1x", EL[el].idol ? EL[el].name : `${EL[el].name} Totem`])];
   const gapI = 12, tw = (w - 40 - gapI * (items.length - 1)) / items.length;
@@ -12540,17 +12870,20 @@ function drawStarter(dt) {
   }
   text(D.unlock, W / 2, ty + th + (D.pick ? 48 : 30), 18, "#6b3a22", { weight: 600 });
   const py = ty + th + 92;
-  ctx.font = `800 34px ${FONT}`; const ow = ctx.measureText(D.was).width;
-  const ox = W / 2 - 120;
-  text(D.was, ox, py, 34, "#8a6a5a", { weight: 800, baseline: "middle" });
+  const was = dealWas(D), now = iapPrice(D);
+  ctx.font = `800 34px ${FONT}`; let ow = ctx.measureText(was).width; ctx.font = `900 56px ${FONT}`; const nw = ctx.measureText(now).width;
+  // USD keeps the old layout; longer local prices ("Rp 240.000,00") get a wider split and shrink to fit
+  const wide = ow > 150 || nw > 200, ox = wide ? W / 2 - 160 : W / 2 - 120, ax = wide ? W / 2 - 42 : W / 2 - 20, nx = wide ? W / 2 + 100 : W / 2 + 90;
+  const ws = ow > 170 ? 34 * 170 / ow : 34; ow = Math.min(ow, 170);
+  text(was, ox, py, ws, "#8a6a5a", { weight: 800, baseline: "middle" });
   ctx.strokeStyle = "#e0301e"; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(ox - ow / 2 - 6, py + 8); ctx.lineTo(ox + ow / 2 + 6, py - 8); ctx.stroke();
-  text("→", W / 2 - 20, py, 34, INK, { weight: 900, baseline: "middle" });
+  text("→", ax, py, 34, INK, { weight: 900, baseline: "middle" });
   const pk = 1 + 0.05 * Math.sin(t * 4);
-  ctx.save(); ctx.translate(W / 2 + 90, py); ctx.scale(pk, pk);
-  text(D.price, 0, 0, 56, "#2f9a3a", { weight: 900, baseline: "middle", outline: 6, outlineColor: "#fff6e0" });
+  ctx.save(); ctx.translate(nx, py); ctx.scale(pk, pk);
+  fitText(now, 0, 0, 56, wide ? 200 : 230, "#2f9a3a", { weight: 900, baseline: "middle", outline: 6, outlineColor: "#fff6e0" });
   ctx.restore();
-  text(D.note, W / 2, py + 50, 17, "#c0392b", { weight: 800 });
-  const b = btn.starterBuy; b.label = shopBusy ? "..." : `Buy now ${D.price}`;
+  text(dealNote(D), W / 2, py + 50, 17, "#c0392b", { weight: 800 });
+  const b = btn.starterBuy; b.label = shopBusy ? "..." : `Buy now ${iapPrice(D)}`;
   b.x = W / 2 - b.w / 2; b.y = y + h - 176;
   ctx.save(); ctx.shadowColor = `rgba(110,230,110,${0.6 + 0.35 * Math.sin(t * 5)})`; ctx.shadowBlur = 26; rrect(b.x, b.y, b.w, b.h, 24); ctx.fillStyle = "rgba(108,197,106,0.01)"; ctx.fill(); ctx.restore();
   drawBtn(b);
@@ -12566,35 +12899,169 @@ const buyFailToast = () => { const w = lastBuyWhy; lastBuyWhy = ""; shopToast = 
 const storeIsTest = () => !CG_SOON && typeof window.nativePurchase !== "function";
 let shopOpen = false, shopConfirm = null, shopBusy = false, shopToast = null;
 function openShop() { if (NO_IAP) return; shopOpen = true; shopConfirm = null; playUi("ui_pick"); }
-function grantProduct(pr) {
-  if (pr.noads) { save.noAds = true; writeSave(); playUi("ui_sell"); showBanner("No more ads!", GOLD); shopToast = { text: "No Ads: rewards are instant!", color: GOLD, t: 0 }; return; }
-  if (pr.speed) { save.speed2x = true; writeSave(); playUi("ui_sell"); showBanner("2x Speed unlocked!", GOLD); shopToast = { text: "2x Speed unlocked!", color: GOLD, t: 0 }; return; }
-  if (pr.starter) {
-    const cards = pr.deal === "pick" ? (save.pickDealChoice || []) : pr.cards;
-    save.gems += pr.gemsAmt; for (const el of cards) save.specials[el] = true;
-    if (pr.deal === "hex") { save.hexDealBought = true; save.hexDealBoughtAt = Date.now(); }
-    else if (pr.deal === "pick") { save.pickDealBought = true; dealPicks = []; }
-    else { save.starterBought = true; save.starterBoughtAt = Date.now(); }
-    flyReward("gem", pr.gemsAmt, W / 2, H / 2);
-    shopToast = { text: pr.deal === "pick" ? `${cards.map(e => EL[e].name).join(" + ")} unlocked!` : `+${fmtNum(pr.gemsAmt)} gems + ${cards.length} card${cards.length > 1 ? "s" : ""}!`, color: GOLD, t: 0 };
-  } else if (pr.gems) { const n = pr.gems + pr.bonus; save.gems += n; shopToast = { text: `+${fmtNum(n)} gems!`, color: "#7fe6ff", t: 0 }; }
-  else {
-    const el = pr.special;
-    save.specials[el] = true;
-    shopToast = { text: `${EL[el].name} unlocked!`, color: "#ff8af0", t: 0 };
+// ---- Purchases (Phase 00 T2) ----
+// Every grant comes from one place: __purchases(list), sent by the Android app only after its durable "seen" record (J1).
+// Each purchase token is reconciled against save.iap (what this save already got) and the native grant record (rec.g):
+//   token already in save.iap -> 0 gems | granted in a retired epoch (Delete My Data) -> 0 | granted in the active epoch and the
+//   save is older than that grant (rollback) -> credit once | granted, active epoch, save not older -> 0 (logged) | unknown epoch -> 0,
+//   review flag | no grant record, not finished on Play -> full credit | one-time product already acknowledged -> 0 (D2: deal gems never
+//   come back on a restore). Unlocks (Specials, No Ads, 2x Speed, deal flags, Pick 2 cards) are always applied and are idempotent.
+// Only after a successful save (T1) is the Android app told granted(token, ...); it then records J3 and consumes / acknowledges.
+const IAP_ONE = id => id.startsWith("special_") || ["speed_2x", "starter_deal", "hex_deal", "pick2_deal", "no_ads"].includes(id);
+const iapWait = {}; let iapSeq = 0, iapQueue = [], iapFlushT = null;
+const iapNotify = {}; // token -> granted note waiting for a successful save
+const iapSession = {}; // token -> what this session granted for it (so a second delivery of the same token keeps the first result)
+const iapGems = pr => pr.gems ? pr.gems + pr.bonus : pr.starter ? pr.gemsAmt : 0;
+function iapAnswer(k, ok, why) { if (iapLock && iapLock.k === k) iapLock = null; const r = iapWait[k]; delete iapWait[k]; if (!ok) lastBuyWhy = why || ""; if (r) r(!!ok); }
+// T5: one purchase at a time. After IAP_TIMEOUT s with no answer the screen is freed ("no answer yet"), but Buy stays locked while
+// Google Play still has the purchase open (AndroidBilling.busy()); a late answer still goes through __purchases and the ledger.
+const IAP_TIMEOUT = 120;
+let iapLock = null;
+function iapLocked() {
+  if (!iapLock) return false;
+  if (!iapLock.late) return true;
+  try { if (window.AndroidBilling && typeof window.AndroidBilling.busy === "function" && window.AndroidBilling.busy()) return true; } catch (e) {}
+  iapLock = null; return false;
+}
+const iapLockToast = () => { shopToast = { text: "A purchase is still open. Please wait a moment.", color: "#ff9a8a", t: 0 }; };
+window.__purchaseDone = (k, ok, why) => iapAnswer(k, ok, why);
+window.__purchases = list => {
+  if (!Array.isArray(list)) return;
+  for (const m of list) if (m && typeof m.token === "string" && typeof m.product === "string") iapQueue.push(m);
+  if (!iapFlushT) iapFlushT = setTimeout(iapFlush, 30); // a burst of restores is saved once
+};
+function iapUnlock(pr, cards, sv = save, at = Date.now()) { // idempotent; true when something changed
+  const save = sv; if (!isObj(save.specials)) save.specials = {};
+  let ch = false; const set = (o, k) => { if (!o[k]) { o[k] = true; ch = true; } };
+  if (pr.noads) set(save, "noAds");
+  else if (pr.speed) set(save, "speed2x");
+  else if (pr.special) set(save.specials, pr.special);
+  else if (pr.starter) {
+    for (const el of cards) if (EL[el] && EL[el].special) set(save.specials, el);
+    if (pr.deal === "hex") { set(save, "hexDealBought"); if (!save.hexDealBoughtAt) save.hexDealBoughtAt = at; }
+    else if (pr.deal === "pick") set(save, "pickDealBought");
+    else { set(save, "starterBought"); if (!save.starterBoughtAt) save.starterBoughtAt = at; }
   }
-  writeSave(); playUi("ui_sell");
+  return ch;
+}
+function iapReconcile(m) { // -> { key, ok, why, note, changed }
+  const pr = productById(m.product), key = typeof m.key === "string" ? m.key : null;
+  if (!pr) return { key, ok: false, why: "Unknown item" };
+  if (m.state === "PENDING") return { key, ok: false, why: "Payment pending: the item arrives when the payment completes." };
+  if (m.state !== "PURCHASED") return { key, ok: false, why: "" };
+  const iap = save.iap = isObj(save.iap) ? save.iap : {};
+  const have = iap[m.token], g = m.rec && isObj(m.rec.g) ? m.rec.g : null;
+  let gems = 0, why;
+  if (have) why = "have";
+  else if (g) {
+    const st = epochStatus(SAVE_EPOCHS, g.e);
+    if (st === "retired") why = "retired";
+    else if (st === "unknown") { why = "unknown"; save.iapReview = true; }
+    else if ((save.seq || 0) < (g.s || 0) && !g.rb) { why = "rollback"; gems = iapGems(pr); }
+    else why = "missing";
+  } else if (IAP_ONE(m.product) && m.ack) why = "restore";
+  else { why = "new"; gems = iapGems(pr); }
+  if (why === "new" && !have && !(typeof save.anchor === "number" && save.anchor > 0) && Number(m.time) > 0 && !save.taint) save.anchor = Number(m.time); // T6: first ledgered purchase (Play's time)
+  let cards = pr.starter && !pr.pick ? pr.cards : [], comp = 0, need = 0;
+  if (pr.deal === "pick") { // T4 / D4 / D7: the choice bound to this token; owned or missing picks become 900 gems each, paid once per token
+    const pays = why === "new" || why === "rollback";
+    const bound = pickList((m.rec && m.rec.cards) || (g && g.cards));
+    const legacy = !bound && !(m.rec && m.rec.req) && m.ack ? pickList(save.pickDealChoice) : null; // bought before T4: the old saved choice
+    if (have) { cards = pickList(have.cards) || []; need = have.need || 0; }
+    else if (bound || legacy) { cards = bound || legacy; if (why === "new") comp = cards.filter(e => save.specials[e]).length * SPECIAL_COMP_GEMS; }
+    else { const free = SPECIALS.filter(e => !save.specials[e]);
+      if (free.length >= 2) need = 2; // the recovery panel asks
+      else { cards = free; if (pays) comp = (2 - free.length) * SPECIAL_COMP_GEMS; } }
+    if (why === "rollback") comp = Math.max(0, Number(g.comp) || 0);
+  }
+  let changed = iapUnlock(pr, cards);
+  if (!have) {
+    iap[m.token] = { p: m.product, o: String(m.orderId || "").slice(0, 40), t: Number(m.time) || 0, g: gems, w: why, e: save.epoch, ...(cards.length ? { cards } : {}), ...(comp ? { comp } : {}), ...(need ? { need } : {}) };
+    save.gems += gems + comp; changed = true;
+    iapSession[m.token] = { gems: gems + comp, why };
+  }
+  const first = iapSession[m.token]; // the buyer's own answer may arrive after a restore delivered the same token
+  if (key && pr.deal === "pick") dealPicks = [];
+  const note = { epoch: save.epoch, seq: 0, credit: gems, rb: why === "rollback", cards, comp };
+  if (need) { if (key) iapAnswer(key, true); playUi("ui_sell"); return { key: null, ok: true, token: m.token, note, changed: changed || !!iapNotify[m.token] }; } // the panel opens in the lobby
+  if (key) iapFeedback(pr, first ? first.gems : gems + comp, cards, first ? first.why : why);
+  else if (gems + comp > 0) shopToast = { text: `Purchase restored: +${fmtNum(gems + comp)} gems`, color: "#7fe6ff", t: 0 };
+  return { key, ok: true, token: m.token, note, changed: changed || !!iapNotify[m.token] };
+}
+function iapFlush() {
+  iapFlushT = null;
+  const done = iapQueue.splice(0).map(m => Object.assign(iapReconcile(m), { token: m.token }));
+  const granted = done.filter(d => d.ok);
+  for (const d of granted) { // a token delivered twice keeps its first (real) credit and rollback flag
+    const o = iapNotify[d.token];
+    iapNotify[d.token] = o ? { ...o, credit: Math.max(o.credit, d.note.credit), rb: o.rb || d.note.rb, cards: o.cards.length ? o.cards : d.note.cards, comp: Math.max(o.comp || 0, d.note.comp || 0) } : d.note;
+  }
+  const saved = granted.some(d => d.changed) ? writeSave() : true; // nothing new: the tokens are already on storage
+  if (saved) iapAfterSave();
+  for (const d of done) if (d.key) iapAnswer(d.key, d.ok, d.why);
+}
+function iapAfterSave() { // tell the Android app about every grant that is now saved (J3 -> consume / acknowledge)
+  const b = window.AndroidBilling;
+  for (const t of Object.keys(iapNotify)) { const n = iapNotify[t]; delete iapNotify[t]; n.seq = save.seq; if (b && typeof b.granted === "function") try { b.granted(t, JSON.stringify(n)); } catch (e) {} }
+}
+function iapFeedback(pr, gems, cards, why) {
+  playUi("ui_sell");
+  if (why === "have" || (!gems && pr.gems)) { shopToast = { text: "Purchase restored", color: GOLD, t: 0 }; return; }
+  if (pr.noads) { showBanner("No more ads!", GOLD); shopToast = { text: "No Ads: rewards are instant!", color: GOLD, t: 0 }; }
+  else if (pr.speed) { showBanner("2x Speed unlocked!", GOLD); shopToast = { text: "2x Speed unlocked!", color: GOLD, t: 0 }; }
+  else if (pr.starter) {
+    if (gems) flyReward("gem", gems, W / 2, H / 2);
+    shopToast = { text: pr.deal === "pick" ? `${cards.map(e => EL[e] ? EL[e].name : e).join(" + ")} unlocked!` + (gems ? ` +${fmtNum(gems)} gems` : "") : gems ? `+${fmtNum(gems)} gems + ${cards.length} card${cards.length > 1 ? "s" : ""}!` : `${cards.length} card${cards.length > 1 ? "s" : ""} unlocked!`, color: GOLD, t: 0 };
+  } else if (pr.gems) shopToast = { text: `+${fmtNum(gems)} gems!`, color: "#7fe6ff", t: 0 };
+  else if (pr.special) shopToast = { text: `${EL[pr.special].name} unlocked!`, color: "#ff8af0", t: 0 };
+}
+// Buy: resolves true once the item is granted (the grant itself happens in __purchases). Test mode (no store) makes a test token.
+function iapBuy(pr, cards) {
+  return new Promise(res => {
+    const k = "p" + (++iapSeq); iapWait[k] = res;
+    if (storeIsTest()) { window.__purchases([{ token: "test-" + newEpochId(), product: pr.id, state: "PURCHASED", ack: false, time: Date.now(), orderId: "TEST", key: k, ...(cards ? { rec: { cards } } : {}) }]); return; }
+    iapLock = { k, late: false };
+    let seen = 0, last = performance.now();
+    const tick = setInterval(() => { const n = performance.now(); if (!document.hidden && !appAway) seen += (n - last) / 1000; last = n;
+      if (!iapWait[k]) clearInterval(tick);
+      else if (seen >= IAP_TIMEOUT) { clearInterval(tick); const r = iapWait[k]; delete iapWait[k]; if (iapLock && iapLock.k === k) iapLock.late = true;
+        lastBuyWhy = "No answer from Google Play yet. If you paid, the item arrives by itself."; r(false); } }, 500);
+    try { // T4: the Pick 2 choice is stored by the Android app (req:<id>) before Google Play opens, then bound to the token
+      const b = window.AndroidBilling;
+      if (cards && b && typeof b.buyPick === "function") b.buyPick(pr.id, k, newEpochId().slice(0, 16), JSON.stringify(cards));
+      else window.nativePurchase(pr.id, k);
+    } catch (e) { iapAnswer(k, false, ""); }
+  });
 }
 async function buyProduct(pr) {
   if (shopBusy) return;
+  if (iapLocked()) { shopConfirm = null; return iapLockToast(); }
   if (CG_SOON) { shopConfirm = null; return soonToast(); }
   shopBusy = true;
   let ok = false;
-  try { ok = storeIsTest() ? true : await window.nativePurchase(pr.id); } catch (e) { ok = false; }
+  try { ok = await iapBuy(pr); } catch (e) { ok = false; }
   shopBusy = false; shopConfirm = null;
-  if (ok) grantProduct(pr);
-  else buyFailToast();
+  if (!ok) buyFailToast();
 }
+// ---- Local prices (T12): Google Play's own price strings; the USD prices below are only the fallback ----
+let IAP_PRICES = {};
+window.__iapPrices = o => { if (isObj(o)) { IAP_PRICES = o; try { BTN_CACHE.clear(); } catch (e) {} } };
+try { if (window.AndroidBilling && typeof window.AndroidBilling.prices === "function") window.__iapPrices(JSON.parse(window.AndroidBilling.prices() || "{}")); } catch (e) {}
+const iapPrice = pr => { const p = IAP_PRICES[pr.id]; return p && typeof p.p === "string" && p.p ? p.p : pr.price; };
+const usdOf = s => parseFloat(String(s).replace(/[^0-9.]/g, "")) || 0;
+// factor x the product's local price, written in the same style as Google Play's own price string
+// ("Rp 16.000,00" -> "Rp 240.000,00", "4,99 \u20ac" -> "9,98 \u20ac"); null when Play gave no price
+function iapMoney(id, factor) {
+  const p = IAP_PRICES[id]; if (!p || !(p.m > 0) || typeof p.p !== "string") return null;
+  const amt = p.m / 1e6 * factor, m = p.p.match(/\d(?:[\d.,\u00a0\u202f ']*\d)?/); if (!m) return null;
+  const num = m[0], dm = num.match(/([.,])(\d{1,2})$/), dec = dm && (num.split(dm[1]).length === 2 || dm[2].length !== 3) ? dm : null;
+  const digits = dec ? dec[2].length : 0, grp = (num.slice(0, dec ? -dec[0].length : undefined).match(/[^\d]/) || [""])[0];
+  const fixed = (Math.round(amt * 10 ** digits) / 10 ** digits).toFixed(digits), [ip, fp] = fixed.split(".");
+  const out = ip.replace(/\B(?=(\d{3})+(?!\d))/g, grp) + (digits ? dec[1] + fp : "");
+  return p.p.slice(0, m.index) + out + p.p.slice(m.index + num.length);
+}
+const dealWas = D => (D.pick ? iapMoney("special_totem", 2) : iapMoney(D.id, usdOf(D.was) / usdOf(D.price))) || D.was;
+const dealNote = D => D.note.replace("{was}", dealWas(D));
 const gemTiles = SHOP_GEMS.map(pr => ({ ...makeBtn("", 0, 0, 0, 0, () => { shopConfirm = pr; playUi("ui_pick"); }), pr }));
 const specialTiles = SPECIALS.map(el => {
   const pr = { id: "special_" + el, special: el, price: SHOP_SPECIAL_PRICE, name: EL[el].name };
@@ -12609,8 +13076,8 @@ if (ON_CG && window.CrazyGames && window.CrazyGames.SDK) {
     CG.ready = true;
     try { CG.sdk.game.loadingStart(); } catch (e) {}
     // saves: mirror to the CrazyGames account (data module) so logged-in players keep progress on other devices
-    try { const cloud = CG.sdk.data.getItem("arcane-fusion-save"), local = localStorage.getItem("arcane-fusion-save");
-      if (cloud && !local) { localStorage.setItem("arcane-fusion-save", cloud); location.reload(); } } catch (e) {}
+    try { const cloud = CG.sdk.data.getItem(SK.main), local = lsGet(SK.main) || lsGet(SK.bak);
+      if (cloud && !local && !lsGet(SK.imp) && lsSet(SK.imp, cloud)) { saveDisabled = true; location.reload(); } } catch (e) {}
   }).catch(() => {});
   const muteFor = on => { try { setAway(on); } catch (e) {} };
   if (CG_ADS) window.nativeShowRewardedAd = () => new Promise(res => {
@@ -12636,9 +13103,8 @@ if (window.AndroidAds) {
   window.__adDone = (k, ok) => { const r = adWait[k]; delete adWait[k]; if (r) r(!!ok); };
 }
 if (window.AndroidBilling) {
-  const waiting = {}; let seq = 0;
-  window.nativePurchase = id => new Promise(res => { const k = "p" + (++seq); waiting[k] = res; try { window.AndroidBilling.buy(id, k); } catch (e) { delete waiting[k]; res(false); } });
-  window.__purchaseDone = (k, ok, why) => { const r = waiting[k]; delete waiting[k]; if (!ok) lastBuyWhy = why || ""; if (r) r(!!ok); };
+  window.nativePurchase = (id, k) => window.AndroidBilling.buy(id, k); // the answer comes as __purchases (granted) or __purchaseDone (failed)
+  setTimeout(() => { try { window.AndroidBilling.ready(); } catch (e) {} }, 0); // save is loaded: send every purchase (again)
 }
 function productById(id) {
   if (id === STARTER_DEAL.id) return STARTER_DEAL;
@@ -12649,11 +13115,6 @@ function productById(id) {
   if (id.startsWith("special_") && EL[id.slice(8)]) return { id, special: id.slice(8), price: SHOP_SPECIAL_PRICE, name: EL[id.slice(8)].name };
   return SHOP_GEMS.find(p => p.id === id) || null;
 }
-window.__grantOwned = id => {
-  const pr = productById(id); if (!pr) return false;
-  if ((pr.noads && save.noAds) || (pr.speed && save.speed2x) || (pr.starter && (pr.deal === "hex" ? save.hexDealBought : pr.deal === "pick" ? save.pickDealBought : save.starterBought)) || (pr.special && save.specials[pr.special])) return true;
-  grantProduct(pr); return true;
-};
 function shopPanel() { const h = 1160; return { x: 24, y: Math.max(96, H / 2 - h / 2), w: W - 48, h }; }
 function shopButtons() {
   if (shopConfirm) return shopBusy ? [] : [btn.shopBuy, btn.shopCancel];
@@ -12661,8 +13122,10 @@ function shopButtons() {
 }
 function priceTag(x, y, w, label) {
   rrect(x, y, w, 40, 20); ctx.fillStyle = "#6cc56a"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
-  text(label, x + w / 2, y + 21, 22, INK, { weight: 800, baseline: "middle" });
+  fitText(label, x + w / 2, y + 21, 22, w - 12, INK, { weight: 800, baseline: "middle" });
 }
+// text shrunk to fit a width (local prices like "Rp 15.000" or "4,99 \u20ac" are longer than "$0.99")
+function fitText(t, x, y, size, maxW, color, o) { ctx.font = `${(o && o.weight) || 700} ${size}px ${(o && o.font) || FONT}`; const w = ctx.measureText(t).width; text(t, x, y, w > maxW ? Math.max(10, size * maxW / w) : size, color, o); }
 function gemPile(cx, cy, n) {
   const spots = [[0, 0], [-22, 10], [22, 10], [-12, -14], [12, -14], [0, 22]].slice(0, n);
   for (const [dx, dy] of spots) drawGem(cx + dx, cy + dy, 16);
@@ -12691,7 +13154,7 @@ function drawShop(dt) {
       rrect(b.x + tw - 124, b.y - 10 + press, 116, 28, 14); ctx.fillStyle = "#e0533f"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
       text(`+${fmtNum(pr.bonus)} free`, b.x + tw - 66, b.y + 5 + press, 16, "#fff", { weight: 800, baseline: "middle" });
     }
-    priceTag(b.x + tw - 132, b.y + th - 44 + press, 116, pr.price);
+    priceTag(b.x + tw - 132, b.y + th - 44 + press, 116, iapPrice(pr));
   });
   const sy = gy + 16 + 3 * (th + 12) + 24;
   text("Special Cards", x + 24, sy, 26, INK, { align: "left", weight: 800 });
@@ -12704,7 +13167,7 @@ function drawShop(dt) {
     const c = b.card; c.t += dt; c.x = c.hx = b.x + sw / 2; c.y = c.hy = b.y + 60 + press; c.scale = 0.62; c.draw();
     const ty = b.y + sh - 34 + press;
     rrect(b.x + 8, ty, sw - 16, 26, 13); ctx.fillStyle = owned ? "#5a4a6a" : "#6cc56a"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-    text(owned ? "\u2713 Owned" : b.pr.price, b.x + sw / 2, ty + 14, 16, owned ? "#e3d4ff" : INK, { weight: 800, baseline: "middle" });
+    fitText(owned ? "\u2713 Owned" : iapPrice(b.pr), b.x + sw / 2, ty + 14, 16, sw - 8, owned ? "#e3d4ff" : INK, { weight: 800, baseline: "middle" });
   });
   btn.shopClose.y = y + h - 92; drawBtn(btn.shopClose);
   if (shopConfirm) drawShopConfirm();
@@ -12729,7 +13192,7 @@ function drawNoAdsBanner(x, y, w, h) {
     text(owned ? "Active: every reward is instant" : "Claim every reward instantly • no ads ever", x + 112, y + 72, 17, owned ? PARCH : "#5a2a0a", { align: "left", weight: 800 });
   });
   if (owned) lightTheme(() => text("\u2713 Owned", x + w - 70, y + h / 2 + 1, 20, "#86e890", { weight: 900, baseline: "middle" }));
-  else priceTag(x + w - 132, y + h / 2 - 20, 116, NOADS_PRODUCT.price);
+  else priceTag(x + w - 132, y + h / 2 - 20, 116, iapPrice(NOADS_PRODUCT));
 }
 function drawShopConfirm() {
   const pr = shopConfirm, w = 520, h = 330, x = W / 2 - w / 2, y = H / 2 - h / 2;
@@ -12738,15 +13201,15 @@ function drawShopConfirm() {
   const what = pr.gems ? `${fmtNum(pr.gems + pr.bonus)} gems` : `${pr.name} (unlock)`;
   text("Buy", W / 2, y + 62, 30, "#6b3a22", { weight: 700 });
   text(what, W / 2, y + 112, what.length > 18 ? 32 : 40, INK, { font: DISPLAY, weight: 900 });
-  text(`for ${pr.price}?`, W / 2, y + 158, 30, INK, { weight: 700 });
+  text(`for ${iapPrice(pr)}?`, W / 2, y + 158, 30, INK, { weight: 700 });
   if (storeIsTest()) text("Test mode: nothing is charged.", W / 2, y + 194, 18, "#c0392b", { weight: 700 });
-  btn.shopBuy.label = shopBusy ? "..." : `Buy ${pr.price}`;
+  btn.shopBuy.label = shopBusy ? "..." : `Buy ${iapPrice(pr)}`;
   btn.shopBuy.x = x + 30; btn.shopCancel.x = x + w - 30 - btn.shopCancel.w; btn.shopBuy.y = btn.shopCancel.y = y + h - 106;
   drawBtn(btn.shopBuy); drawBtn(btn.shopCancel);
 }
 function drawShopToast(dt) {
-  const s = shopToast; s.t += dt; if (s.t > 1.8) { shopToast = null; return; }
-  const a = Math.min(1, (1.8 - s.t) * 3), yy = H * 0.42 - s.t * 30;
+  const s = shopToast, life = s.top ? 4 : 1.8; s.t += dt; if (s.t > life) { shopToast = null; return; }
+  const a = Math.min(1, (life - s.t) * 3), yy = H * 0.42 - Math.min(s.t, 1.8) * 30;
   ctx.save(); ctx.globalAlpha = a;
   text(s.text, W / 2, yy, s.text.length > 24 ? 26 : 52, s.color, s.text.length > 24 ? { weight: 800, outline: 7 } : { font: DISPLAY, weight: 900, outline: 12 });
   ctx.restore();
@@ -12758,7 +13221,7 @@ function shadowArtReady(el) {
   const d = EL[el], r = showRarity(el), frames = [...CARD_ART, ...CARD_ART_V2, CARD_ART_EPIC, CARD_ART_MYTH, CARD_ART_LEGEND];
   if (!frames.every(f => !f || f.ready)) return false;
   if (d.art && !(CARD_ILLUS[d.art] && CARD_ILLUS[d.art].ready)) return false;
-  if (!d.art && !d.totem) { const sp = SPRITES[spriteKey(el, r)] || SPRITES[el]; if (sp && !sp.ready) return false; }
+  if (!d.art && !d.totem) { const sp = SPRITES[spriteKey(el, r)] || SPRITES[el]; if (sp && sp.od) needSprite(sp); if (sp && !sp.ready) return false; }
   return true;
 }
 function drawShadowCard(el, x, y) {
@@ -13075,7 +13538,7 @@ function drawLobbyUi() {
   if (starterOpen) { if (starterAvailable()) drawStarter(dt); else starterOpen = false; }
   if (bioOpen) drawBio();
   updateAdSim(dt); if (adSim) drawAdSim();
-  if (shopToast && !castleOpen) drawShopToast(dt);
+  if (shopToast && !castleOpen && !shopToast.top) drawShopToast(dt);
 }
 
 let playMode = 0, playModeT = 0, playDrag = 0, lobbyBossK = 0, playSliderLast = 0;
@@ -13848,7 +14311,7 @@ function drawLoading(now) {
   text("TIP", 102, by + 98, 18, "#ffd75a", { weight: 900, baseline: "middle" });
   text(LOAD_TIPS[ti], W / 2 + 26, by + 98, LOAD_TIPS[ti].length > 46 ? 16 : 18, "#f3e3c3", { weight: 600, baseline: "middle" });
   ctx.restore();
-  text(TESTER_ON ? "v1.1.0 · TESTER" : "v1.1.0", W - 20, H - 18, 15, TESTER_ON ? "rgba(255,150,120,0.8)" : "rgba(243,227,195,0.45)", { align: "right", weight: 600 });
+  text(TESTER_ON ? "v1.1.1 · TESTER" : "v1.1.1", W - 20, H - 18, 15, TESTER_ON ? "rgba(255,150,120,0.8)" : "rgba(243,227,195,0.45)", { align: "right", weight: 600 });
   if (LOAD.go) {
     const f = clamp((now - LOAD.go) / 450, 0, 1);
     ctx.save(); ctx.globalCompositeOperation = "lighter";
@@ -13924,8 +14387,13 @@ function frame(now) {
   if (testPick && state !== "title") drawTestPicker(dt);
   if (settingsOpen) drawSettings();
   if (cloudOffer && state === "title") drawCloudOffer();
+  if (state === "title" && !gpgAsk && gpgDueNow()) openGpgAsk();
+  if (state === "title" && save.mergeNotice && !save.mergeNoticeShown && !cloudOffer && !openPanels()) showMergeNotice();
+  if (state === "title" && !pickRec && !gpgAsk && !cloudOffer && !openPanels() && !exitAsk && !nameOpen && !summonReveal && !deleteAsk && !tutBlocking()) { const t = pickRecDue(); if (t) openPickRec(t); }
+  if (gpgAsk && state === "title") drawGpgAsk();
+  if (pickRec && state === "title") drawPickRec(1 / 60);
   if (exitAsk) drawExitAsk();
-  if (shopToast && state !== "title") drawShopToast(dt);
+  if (shopToast && (state !== "title" || shopToast.top)) drawShopToast(dt); // save warnings show above any open panel
   if (state !== "title") { updateAdSim(dt); if (adSim) drawAdSim(); }
   panelPopEnd(); drawFly();
   if (fadeIn > 0) { drawIris(Math.min(1, fadeIn / 0.6)); fadeIn = Math.max(0, fadeIn - dt); }

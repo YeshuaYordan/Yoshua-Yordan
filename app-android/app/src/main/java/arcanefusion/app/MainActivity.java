@@ -24,6 +24,23 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        buildWeb();
+        // Android 13+ back gesture (predictive back is on by default when targeting Android 16): the game handles it (closes a panel,
+        // pauses, or asks "Exit the game?"); if the page can't answer, the game goes to the background as before
+        if (android.os.Build.VERSION.SDK_INT >= 33)
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        hideBars();
+        if (state != null) web.restoreState(state);
+        else web.loadUrl(GAME_URL);
+    }
+
+    private static final String GAME_URL = "https://appassets.androidplatform.net/assets/game/index.html";
+    private int crashes = 0;
+    private long lastCrash = 0;
+
+    /** The WebView, its client and every JS bridge (they all hold the WebView, so a new WebView gets new bridges). */
+    @SuppressLint("SetJavaScriptEnabled")
+    private void buildWeb() {
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
@@ -43,23 +60,33 @@ public class MainActivity extends Activity {
                 return loader.shouldInterceptRequest(r.getUrl());
             }
             @Override
-            public void onPageFinished(WebView v, String url) { sendSafeTop(); if (billing != null) billing.onPageReady(); if (games != null) games.notifyPage(); }
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { if (billing != null) billing.onPageGone(); }
+            @Override
+            public void onPageFinished(WebView v, String url) { sendSafeTop(); if (games != null) games.notifyPage(); } // billing waits for the game's AndroidBilling.ready()
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { // T9: WebView renderer crashed or was killed for memory
+                if (v != web) { v.destroy(); return true; }
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (now - lastCrash < 60000) crashes++; else crashes = 1;
+                lastCrash = now;
+                if (crashes > 3) { finish(); return true; } // keeps crashing: close instead of looping (the save is on storage)
+                recreateWeb();
+                return true;
+            }
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !"appassets.androidplatform.net".equals(r.getUrl().getHost());
             }
         });
-        billing = new PlayBilling(this, web);
+        Ledger ledger = Ledger.get(getFilesDir()); // one owner of files/iap/ledger.json (epoch log + purchase records)
+        billing = new PlayBilling(this, web, ledger);
         web.addJavascriptInterface(billing, "AndroidBilling");
         games = new PlayGamesBridge(this, web);
         web.addJavascriptInterface(games, "AndroidGames");
         ads = new AdsBridge(this, web);
         web.addJavascriptInterface(ads, "AndroidAds");
         web.addJavascriptInterface(new AppBridge(this), "AndroidApp");
-        // Android 13+ back gesture (predictive back is on by default when targeting Android 16): the game handles it (closes a panel,
-        // pauses, or asks "Exit the game?"); if the page can't answer, the game goes to the background as before
-        if (android.os.Build.VERSION.SDK_INT >= 33)
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        web.addJavascriptInterface(new SaveStore(this, ledger), "AndroidSave"); // native save copy + epoch log (Phase 00 T1)
         web.setOnApplyWindowInsetsListener((v, insets) -> {
             int top = 0;
             if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) top = insets.getDisplayCutout().getSafeInsetTop();
@@ -68,9 +95,19 @@ public class MainActivity extends Activity {
             return v.onApplyWindowInsets(insets);
         });
         setContentView(web);
+    }
+
+    /** T9: a dead renderer can't be reused: drop the WebView and its bridges, build new ones and reload the game (it loads its save). */
+    private void recreateWeb() {
+        WebView old = web;
+        if (billing != null) billing.destroy();
+        billing = null; games = null; ads = null;
+        android.view.ViewGroup parent = (android.view.ViewGroup) old.getParent();
+        if (parent != null) parent.removeView(old);
+        old.destroy();
+        buildWeb();
         hideBars();
-        if (state != null) web.restoreState(state);
-        else web.loadUrl("https://appassets.androidplatform.net/assets/game/index.html");
+        web.loadUrl(GAME_URL);
     }
 
     private void hideBars() {
@@ -92,7 +129,7 @@ public class MainActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); }
     @Override protected void onPause() { super.onPause(); web.evaluateJavascript("window.setAway&&setAway(true)", null); web.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); web.evaluateJavascript("window.setAway&&setAway(false)", null); hideBars(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); web.evaluateJavascript("window.setAway&&setAway(false)", null); hideBars(); if (billing != null) billing.onResume(); }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
     private void handleBack() {
         web.evaluateJavascript("window.onBackKey?onBackKey():false", v -> { if (!"true".equals(v)) moveTaskToBack(true); });

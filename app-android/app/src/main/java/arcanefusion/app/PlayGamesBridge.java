@@ -76,6 +76,20 @@ public class PlayGamesBridge {
         });
     }
 
+    /** Signs in to Play Games without opening any screen afterwards (Settings / "keep your progress" prompt). */
+    @JavascriptInterface
+    public void signIn() {
+        if (!configured()) return;
+        act.runOnUiThread(() -> {
+            if (signedIn) { notifyPage(); return; }
+            PlayGames.getGamesSignInClient(act).signIn().addOnCompleteListener(t -> {
+                signedIn = t.isSuccessful() && t.getResult().isAuthenticated();
+                notifyPage();
+                if (!signedIn) web.evaluateJavascript("window.onGamesFail&&onGamesFail()", null);
+            });
+        });
+    }
+
     private void openBoards() {
         PlayGames.getLeaderboardsClient(act).getAllLeaderboardsIntent()
                 .addOnSuccessListener(i -> act.startActivityForResult(i, RC_BOARDS))

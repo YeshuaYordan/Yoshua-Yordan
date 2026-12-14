@@ -32,6 +32,7 @@ public class AdsBridge {
     private RewardedAd ad;
     private boolean loading = false;
     private int failures = 0;
+    private String showing = null; // one ad at a time
 
     public AdsBridge(Activity act, WebView web) {
         this.act = act;
@@ -71,13 +72,15 @@ public class AdsBridge {
     @JavascriptInterface
     public void show(final String key) {
         main.post(() -> {
+            if (showing != null) { done(key, false); return; } // another ad is still on screen
             if (ad == null) { done(key, false); load(); return; }
             final boolean[] earned = { false };
             final RewardedAd a = ad;
             ad = null;
+            showing = key;
             a.setFullScreenContentCallback(new FullScreenContentCallback() {
-                @Override public void onAdDismissedFullScreenContent() { done(key, earned[0]); load(); }
-                @Override public void onAdFailedToShowFullScreenContent(@NonNull AdError e) { done(key, false); load(); }
+                @Override public void onAdDismissedFullScreenContent() { showing = null; done(key, earned[0]); load(); }
+                @Override public void onAdFailedToShowFullScreenContent(@NonNull AdError e) { showing = null; done(key, false); load(); }
             });
             a.show(act, item -> earned[0] = true);
         });
