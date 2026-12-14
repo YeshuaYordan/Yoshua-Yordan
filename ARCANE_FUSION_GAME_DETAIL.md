@@ -174,6 +174,7 @@ Made only at the Divine Altar. Unique: one of each per board (a duplicate recipe
 - Correct recipe: always succeeds, 7.2 s "Divine Ascension" sequence.
 - Wrong recipe: tapping Ascend first opens an **Unstable Offering** warning ("The altar hums unstably — no known recipe matches. Offer these cards anyway?") that says how many cards would be destroyed; "Take them back" (or Back / ESC) keeps the cards on the altar, only "Offer anyway" consumes them ("The gods refused..."). A recipe for a Divine card the player already has gets the same warning with its own text.
 - The recipe book inside the altar lists every recipe as text, with names in green when that card is on the board.
+- Since Phase 02 the Altar (and Chamber) button glows gold while the board holds a complete recipe (see 8.5).
 
 ---
 
@@ -267,7 +268,13 @@ Ember Heart / Tide Pearl / Stone Idol / Gale Feather / Night Veil / Sun Crest (+
 ### 8.4 Stage blessings (pick 1 of 3 for the next stage)
 Inferno, Tidal Surge, Stoneheart, Tempest, Umbral Night, Radiance (element +50%, the element it beats −25%), Gold Rush, Glass Cannon, Swarm, Giants, Frenzy (cards +25% speed, enemies +15% speed), Bounty Hunt, Arcane Tide. Not in training or the Daily Challenge.
 
-### 8.5 Wild cards
+### 8.5 Combat feedback (Phase 02)
+- **Merge chain:** every merge in one break raises a chime one pentatonic step (C5 upward, a fifth and an octave on top), bounces the merged card a little more (scale 1.35 up to 1.60) and, from the 2nd merge, sprays more gold sparkles and shows "Chain xN!". Moves and swaps don't break the chain; it resets when the next wave or a new run starts. Merges during a wave don't count.
+- **Ready glow:** a pulsing gold glow (with three sparks running round it, off in Low settings) surrounds the Chamber button while the board, storage and Chamber hold 3+ Epic/Myth cards, and the Altar button while they hold every ingredient of a Divine recipe the player doesn't already own (wildcards count). It is only drawn while the button itself is shown (Chamber from wave 5, Altar from wave 25). It is checked every 0.4 s.
+- **Reaction tags:** small floating tags above hit enemies: "WEAK x2" (x3 with Sage's Eye) the first time an enemy is hit by the stage-weakness element, and the real element multiplier ("x1.5!", "x1.6!" vs flying, "x2.4!") at most once per 1.2 s per enemy. Across the field, at most one tag shows every 0.1 s. Tags follow the damage-number setting.
+- **Card tooltip:** tapping a card in the attack row (during a break or a wave) opens a small panel above it: damage per hit, attacks per second and DPS (live, same formulas as the game), then every active bonus, green for a bonus and red for a penalty (card level, stage weakness, element relics, Whetstone, Divine scaling, synergy, blessing, Hera's aura, adjacent totems, War Drums, stars, combo, jackpot, curses, speed bonuses, dragon roar, ink). Beams show DPS, Elyndor shows its laser interval, totems show their support role. Any tap, Back or ESC closes it; so does a drag, a spell, the Chamber, pause, or the card leaving the row. It closes on its own after 8 s.
+
+### 8.6 Wild cards
 Dropped by bosses (always) and rarely by enemies (1.5%, 15 s cooldown): Pause (field stops 15 s), Stalwart (+25 wall HP, +0.5% armour), Spike Trap, Barricade (stops enemies 20 s), Tar Pit (−40% speed 10 s).
 
 ---
@@ -357,6 +364,8 @@ Deal order: Beginner Deal → 1-day break → Hex Deal → 1-day break → Pick 
 - **Audio:** recorded sound effects for cards, bosses, Specials and summons (ElevenLabs, packed into a few files), music loops for the lobby, battle, special bosses and the jackpot. Music streams through HTML `<audio>` elements routed into Web Audio (`MUSIC_STREAM`, `musicNode`): no decoded PCM buffers (a 60 s loop is ~21 MB as PCM, ~1 MB as mp3); plain files stream from disk, the jackpot loop (packed) plays from a small blob URL; tracks pause in the background and carry on where they stopped.
 
 ---
+
+- Music resumes where it stopped after the app returns from the background (the saved position is put back if the browser resets it to 0).
 
 ## 12. Technical notes
 

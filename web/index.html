@@ -655,6 +655,8 @@ function synMult(c) {
   return 1 + b;
 }
 const powerMult = c => (jackpotT > 0 ? JACKPOT.dmg : 1) * comboDmg() * synMult(c) * modDmg(c) * heraAura(c) * starMult(c) * (c && c.stars && hasRelic("stars") ? 1.2 : 1) * (hasRelic("drums") && (totemMult(c, "dmg") > 1 || totemMult(c, "spd") > 1) ? 1.15 : 1) * totemMult(c, "dmg") * curseDmgMult();
+// attack-speed factor of a card in the attack row (card loop + the card tooltip use the same formula)
+const cardSpd = c => (jackpotT > 0 ? JACKPOT.spd : 1) * (speedT > 0 ? SPEED_MULT : 1) * totemMult(c, "spd") * curseSpdMult() * (hasRelic("haste") ? 1.15 : 1) * modRate() * (dragonRoarT > 0 ? DRAGON_ROAR_SLOW : 1);
 const canStar = (el, r) => r === MYTH || r === LEGEND_R;
 function merge(aEl, aR, bEl, bR, aS = 0, bS = 0) {
   if (EL[aEl].totem && aEl === bEl) return { element: aEl, rarity: aR, totem: true };
@@ -5230,6 +5232,38 @@ function boardHasToken(recipe, tok, n) {
   for (const c of boardCards()) { if (!tokenMatches(tok, c.element)) continue; seen[c.element] = (seen[c.element] || 0) + 1; if (seen[c.element] > (reserved[c.element] || 0)) have++; }
   return have >= n;
 }
+// Phase 02: golden "ready" glow on the Chamber / Altar buttons while the board holds a valid combination (checked every 0.4 s, not every frame)
+// recipeSubset = some cards of els can cover every ingredient once (exact cards first, then wildcards; backtracking)
+function recipeSubset(parts, els) {
+  if (parts.length > els.length) return false;
+  const order = [...parts].sort((a, b) => (isWild(a) ? (a.split(":").length === 3 ? 1 : 2) : 0) - (isWild(b) ? (b.split(":").length === 3 ? 1 : 2) : 0));
+  const used = new Array(els.length).fill(false);
+  const go = k => { if (k === order.length) return true; for (let i = 0; i < els.length; i++) if (!used[i] && tokenMatches(order[k], els[i])) { used[i] = true; if (go(k + 1)) return true; used[i] = false; } return false; };
+  return go(0);
+}
+let readyAt = -1, readyC = false, readyA = false;
+const GLOW = { c: -1, a: -1 }; // last draw time of each glow (tests)
+function readyCheck() {
+  const now = performance.now(); if (readyAt >= 0 && now - readyAt < 400) return; readyAt = now;
+  const pool = [...rows.active, ...rows.storage, ...rows.chamber, ...rows.altar].filter(Boolean);
+  readyC = pool.filter(c => canGoOnAltar(c)).length >= 3; // 3+ Epic / Myth cards = a Chamber fusion is possible
+  const els = pool.filter(c => { const d = EL[c.element]; return !d.special && !d.totem && !d.divine; }).map(c => c.element), have = new Set(pool.map(c => c.element));
+  readyA = DIVINE_RECIPES.some(r => !have.has(r.result) && recipeSubset(r.parts, els)); // a Divine already on the board doesn't count (one of each)
+}
+const chamberReady = () => { readyCheck(); return readyC; };
+const altarReady = () => { readyCheck(); return readyA; };
+function rectPt(b, u, pad) { // point at fraction u along the rectangle's edge
+  const x = b.x - pad, y = b.y - pad, w = b.w + pad * 2, h = b.h + pad * 2, L = 2 * (w + h); let d = ((u % 1) + 1) % 1 * L;
+  if (d < w) return [x + d, y]; d -= w; if (d < h) return [x + w, y + d]; d -= h; if (d < w) return [x + w - d, y + h]; d -= w; return [x, y + h - d];
+}
+function drawReadyGlow(b, key) {
+  GLOW[key] = time;
+  const pl = 0.5 + 0.5 * Math.sin(time * 4);
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (let i = 3; i >= 1; i--) { rrect(b.x - i * 4, b.y - i * 4, b.w + i * 8, b.h + i * 8, 14 + i * 4); ctx.strokeStyle = `rgba(255,210,90,${(0.18 + 0.24 * pl) / i})`; ctx.lineWidth = 6; ctx.stroke(); }
+  if (!LOWFX()) for (let k = 0; k < 3; k++) { const [x, y] = rectPt(b, time * 0.3 + k / 3, 5); circle(x, y, 5 + 2 * pl, "rgba(255,236,150,0.35)"); circle(x, y, 2.2, "rgba(255,255,235,0.95)"); }
+  ctx.restore();
+}
 let restartArmed = 0;
 let enemies = [], projectiles = [], zones = [], fxs = [];
 let castleMax = CASTLE_MAX, castleArmor = 0;
@@ -6600,7 +6634,7 @@ function drawBringPick(dt) {
   ctx.restore();
 }
 function startRun() {
-  startLazy(); runSnapOn = false; runAsk = false;
+  startLazy(); runSnapOn = false; runAsk = false; mergeChain = 0;
   training = false; clearBoard(); totemBuys = {}; bossMode = false; bossModeOver = false;
   resetSpecialBag(); gold = START_GOLD; curses = new Set(); cureHint = null; runeBT = 0; curseHpCut = 0; curseBurnT = CURSE_BURN_CD; spellUses = {}; wildDropCd = 0; timeStopT = 0; timeStopSpells = 0; castleMax = CASTLE_MAX; castleArmor = 0; wilds = []; wildFly = []; wildScroll = 0; wildDrag = null; wildFan = null; wallGlow = 0; castleHp = CASTLE_MAX; wave = 0; wavesCleared = 0; runGems = 0; reviveOffer = null; reviveUsed = false; testPick = null; runStats = { dmg: {}, kills: {}, ev: {}, time: 0, best0: save.best }; gameSpeed = save.speed2x && save.speedOn ? 2 : 1; speedOffer = false; freeCard = true; rerollCost = REROLL_BASE;
   state = "break"; breakTimer = -1; paused = false; bookOpen = false;
@@ -6646,7 +6680,7 @@ const hasRunSnap = () => runSnapOk(save.run);
 function clearRunSnap() { runSnapOn = false; if (save.run !== undefined) { delete save.run; writeSave(); } }
 function newCampaignRun() { if (save.run !== undefined) delete save.run; startRun(); runSnapOn = true; snapRun(); }
 function continueRun() {
-  const r = save.run; runAsk = false;
+  const r = save.run; runAsk = false; mergeChain = 0;
   if (!runSnapOk(r)) { clearRunSnap(); shopToast = { text: "The saved run couldn't be loaded.", color: "#ff9a8a", t: 0 }; return; }
   startRun(); bringPick = null; runSnapOn = true;
   const put = (row, list) => list.forEach((o, i) => { const c = cardFrom(o); rows[row][i] = c; if (c) { const q = slotPos(row, i); c.setHome(q.x, q.y, true);
@@ -6687,7 +6721,7 @@ function beginWave(fromTimer = false) {
     } else quickStreak = 0;
   }
   quickT = 0; quickArmed = false;
-  wave++; state = "wave"; breakTimer = -1; callCd = CALL_COOLDOWN; rerollCost = REROLL_BASE * rerollMult();
+  wave++; state = "wave"; mergeChain = 0; breakTimer = -1; callCd = CALL_COOLDOWN; rerollCost = REROLL_BASE * rerollMult();
   if (idolRow("time")) playSpecial("sp_hourglass", 0.8, 1);
   if (bossMode) {
     const n = Math.min(wave, BOSS_MAX_PER_WAVE);
@@ -6913,7 +6947,7 @@ function waveCleared(w) {
   writeSave();
 }
 function toBreak() {
-  state = "break"; breakTimer = BREAK_TIME;
+  state = "break"; breakTimer = BREAK_TIME; mergeChain = 0;
   refreshShop();
   if (!bossMode && (wave + 1) % STAGE_LEN === 0) {
     showBanner("Next wave: BOSS!", "#e0533f");
@@ -8242,7 +8276,12 @@ function musicNode(name) {
   const el = new Audio(); el.preload = "auto"; el.loop = name !== "jackpot_loop"; el.src = url;
   let gain = null;
   try { const src = ac.createMediaElementSource(el); gain = ac.createGain(); gain.gain.value = 0.0001; src.connect(gain); gain.connect(Sfx.master); } catch (e) { gain = null; }
-  return (MUSIC_EL[name] = { el, gain, stopT: 0, failT: 0 });
+  const m = { el, gain, stopT: 0, failT: 0, savedT: null };
+  // resume guard: some browsers reset currentTime to 0 after a pause in the background; put it back where it stopped
+  const fix = () => { if (m.savedT != null && el.currentTime < m.savedT - 0.25) try { el.currentTime = m.savedT; } catch (e) {} };
+  for (const ev of ["loadedmetadata", "canplay", "playing"]) el.addEventListener(ev, fix);
+  el.addEventListener("timeupdate", () => { if (m.savedT != null && el.currentTime >= m.savedT + 0.3) m.savedT = null; });
+  return (MUSIC_EL[name] = m);
 }
 const Music = { node: null, gain: null, name: null };
 const MUSIC_VOL = { lobby_loop: 0.55, battle_loop: 0.4, dragon_loop: 0.45, jackpot_loop: 0.6 };
@@ -8256,12 +8295,13 @@ function syncMusic() {
   const ac = Sfx.ctx;
   const name = state === "title" ? "lobby_loop" : (state === "wave" || state === "break") ? (jackpotT > 0 ? "jackpot_loop" : dragon && !dragon.dying ? "dragon_loop" : "battle_loop") : null;
   // while the app is in the background the context is suspended: keep the current track (paused), so it carries on later
-  const want = ac && !Sfx.muted && name && (ac.state === "running" || (appAway && Music.name === name)) ? name : null;
+  // (also while the context is still resuming after coming back: dropping the track here made it restart from 0)
+  const want = ac && !Sfx.muted && name && (ac.state === "running" || ((appAway || ac.state === "suspended") && Music.name === name)) ? name : null;
   if (Music.node && Music.name !== want) { musicStop(Music.node, true); Music.node = null; Music.gain = null; Music.name = null; }
-  if (Music.node && want && Music.node.el.paused && !appAway) { const p = Music.node.el.play(); if (p && p.catch) p.catch(() => {}); } // back from the background: carry on where it stopped
+  if (Music.node && want && Music.node.el.paused && !appAway && ac.state === "running") { const m = Music.node; if (m.savedT != null && m.el.currentTime < m.savedT - 0.25) try { m.el.currentTime = m.savedT; } catch (e) {} const p = m.el.play(); if (p && p.catch) p.catch(() => {}); } // back from the background: carry on where it stopped
   if (want && !Music.node && ac.state === "running") {
     const m = musicNode(want), now = performance.now(); if (!m || now < m.failT) return;
-    clearTimeout(m.stopT); try { m.el.currentTime = 0; } catch (e) {}
+    clearTimeout(m.stopT); m.savedT = null; try { m.el.currentTime = 0; } catch (e) {}
     if (m.gain) { const g = m.gain.gain; g.cancelScheduledValues(ac.currentTime); g.setValueAtTime(0.0001, ac.currentTime); g.exponentialRampToValueAtTime(MUSIC_VOL[want], ac.currentTime + (want === "jackpot_loop" ? 0.05 : 1.2)); }
     else m.el.volume = clamp(MUSIC_VOL[want] * 0.32 * (typeof settings !== "undefined" ? settings.vol : 1), 0, 1);
     const p = m.el.play(); if (p && p.catch) p.catch(() => { if (Music.node === m) { Music.node = null; Music.gain = null; Music.name = null; } m.failT = performance.now() + 2000; });
@@ -8566,6 +8606,21 @@ function hitEnemy(e, el, r, dmg, sm = 1) {
   const col = crit ? "#e0a0ff" : mult > 1.01 ? "#ffe34a" : mult < 0.99 ? "#a89878" : PARCH;
   if ((settings.dmgNums || crit) && soulShieldT <= 0) { const big = crit || amount >= e.maxHp * 0.33;
     fxs.push(dmgFx({ x: x + rand(-10, 10), y: y - 26, vx: rand(-60, 60), vy: rand(-230, -170), text: crit ? `${fmtShort(amount)}!` : fmtShort(amount), color: big && !crit && col === PARCH ? "#ffd84a" : col, size: crit ? 26 : big ? 23 : 18, big, duration: 0.75 })); }
+  if (settings.dmgNums && soulShieldT <= 0) reactTag(e, x, y, el, mult);
+}
+// Phase 02: small reaction tags. WEAK x2 (x3 with Sage's Eye) once per enemy for the stage weakness, "x1.5!" (the real element multiplier) at most
+// once per 1.2 s per enemy; never more than one tag every 0.1 s on the whole field, so they stay readable.
+let reactLast = 0, reactN = 0;
+function reactTag(e, x, y, el, mult) {
+  const now = performance.now() / 1000; if (now - reactLast < 0.1) return;
+  const wk = stageWeak(Math.max(1, wave));
+  let txt = null, col = "#ffe34a";
+  if (wk && !e.tagW && (EL[el].parts || []).includes(wk)) { e.tagW = 1; txt = hasRelic("sage") ? "WEAK x3" : "WEAK x2"; col = shade(EL[wk].color, 0.25); }
+  else if (mult > 1.01 && !(e.tagC > now)) { e.tagC = now + 1.2; txt = `x${Math.round(mult * 10) / 10}!`; }
+  if (!txt) return;
+  reactLast = now; reactN++;
+  fxs.push(dmgFx({ x: x + rand(-6, 6), y: y - 52, vx: rand(-20, 20), vy: -120, text: txt, color: col, size: 15, big: false, duration: 0.6 }));
+  if (!LOWFX()) addPart({ add: true, kind: "ring", x, y, rgb: txt[0] === "W" ? "255,140,90" : "255,227,74", size: 8, grow: 46, w: 2.5, sq: 0.7, life: 0.22 });
 }
 
 const SPECIAL_SHOP_CD = 90;
@@ -8699,7 +8754,7 @@ function powerUp(card) {
   }
   buzz(60);
 }
-function applyMerge(card, res) {
+function applyMerge0(card, res) {
   if (res.totem) {
     card.boost = res.boost; card.cooldown = 0.3; card.scale = 1.4; track("merge");
     const th = TOTEM_THEME[EL[card.element].totem];
@@ -8737,6 +8792,22 @@ function applyMerge(card, res) {
   if (EL[res.element].tier > 1 && discover(res.element)) showBanner(`FUSION!  ${EL[res.element].name} discovered!`, shade(col, 0.2));
   else fxs.push(new Fx("text", { x: card.hx, y: card.hy - 80, text: changed ? "Fusion!" : `${RARITY_NAMES[res.rarity]}!`, color: changed ? shade(col, 0.3) : RARITY_COLORS[res.rarity], size: 26, duration: 0.8 }));
   showInfo(describe(card.element, card.rarity));
+}
+// Phase 02: merge chain. Every merge in one break raises the chime a step (pentatonic), bounces the card a bit more and sparkles more.
+// Moves and swaps don't break the chain; it resets when the next wave starts / a new break / run begins.
+let mergeChain = 0, chainChime = 0;
+const CHAIN_NOTES = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+function applyMerge(card, res) { applyMerge0(card, res); chainBump(card); }
+function chainBump(card) {
+  if (state !== "break") return;
+  const n = ++mergeChain, f = 523.25 * Math.pow(2, CHAIN_NOTES[Math.min(n - 1, CHAIN_NOTES.length - 1)] / 12);
+  chainChime = f;
+  card.scale = Math.max(card.scale || 1, 1.35 + Math.min(0.25, 0.05 * (n - 1)));
+  if (!Sfx.muted && Sfx.ctx && Sfx.ctx.state === "running") { sTone("sine", f, f, 0.42, 0.06, 0.05); sTone("sine", f * 1.5, f * 1.5, 0.36, 0.035, 0.09); sTone("triangle", f * 2, f * 2, 0.3, 0.02, 0.13); }
+  if (n < 2) return;
+  const k = Math.min(24, 6 + n * 3);
+  for (let i = 0; i < k; i++) { const a = i / k * Math.PI * 2 + Math.random() * 0.3, v = rand(140, 200 + n * 12); addPart({ add: true, kind: "glint", x: card.hx, y: card.hy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 50, life: 0.5, size: 4, rgb: i % 3 ? "255,226,120" : "255,255,255" }); }
+  fxs.push(new Fx("text", { x: card.hx, y: card.hy - 112, text: `Chain x${n}!`, color: n >= 5 ? "#ffe36a" : "#fff1a8", size: Math.min(28, 18 + n * 2), duration: 0.9 }));
 }
 function moveCard(fr, fi, tr, ti) {
   if (fr === tr && fi === ti) return "";
@@ -9789,6 +9860,59 @@ function chamberDrop(d, p) {
   if (target[0] === "altar" && d.from !== "altar") { altarBurst(a.x, a.y, EL[card.element].color); playSample("summon_zap", 0.6, 1.1); }
   if (other) { const b = slotPos(d.from, d.index); other.setHome(b.x, b.y); }
 }
+// Phase 02: tap a card in the attack row (break or wave) for a compact live tooltip: damage per hit, attacks per second and every active bonus.
+// Tap anywhere (or Back) closes it; it also closes when the card leaves the attack row, a panel / spell / the Chamber opens, or after TIP_TIME.
+let cardTip = null, tipPrev = null;
+const TIP_TIME = 8;
+function openCardTip(c) { cardTip = { card: c, t0: time }; info.t = Math.max(info.t, 4.6); } // the tooltip replaces the info line
+const tipValid = () => { const c = cardTip && cardTip.card; return !!c && rows.active.includes(c) && (state === "wave" || state === "break") && !chamberOpen && !spell && !paused && !drag && time - cardTip.t0 < TIP_TIME; };
+function cardTipData(c) {
+  const d = EL[c.element], parts = d.parts || [], lines = [], out = { name: cardName(c), lines, dmg: 0, rate: 0, dps: 0, note: "" };
+  const add = (label, m, sp) => { if (Math.abs(m - 1) > 0.001) lines.push({ t: `${label}${sp ? " speed" : ""} ${m > 1 ? "+" : "-"}${Math.round(Math.abs(m - 1) * 100)}%`, good: m > 1 }); };
+  if (d.totem) { out.support = true; out.note = d.idol ? `Lv${idolLvl(c)} idol: helps the board, never attacks` : `Boosts the cards next to it x${1 + (c.boost || 1)}`; return out; }
+  const spd = cardSpd(c), fz = d.frenzy ? 1 + (c.frenzyN || 0) * 0.1 : 1;
+  out.dmg = damageOf(c.element, c.rarity) * powerMult(c); out.rate = rateOf(c.element, c.rarity) * spd * fz; out.dps = out.dmg * out.rate;
+  if (d.beam) { out.dps = damageOf(c.element, c.rarity) * rateOf(c.element, c.rarity) * BEAM_SHARE * powerMult(c) * spd; out.note = "Continuous beam"; }
+  if (d.laser) { out.dps = 0; out.note = `Laser every ${(ELY.end / spd).toFixed(1)}s: destroys what it touches`; }
+  if (d.slots) out.note = `Slot spin every ${SLOT.every}s`;
+  if ((d.multishot || 1) > 1) out.note = `${d.multishot} targets per attack`;
+  if (levelMult(c.element) > 1) add("Card level", levelMult(c.element));
+  const wk = stageWeak(Math.max(1, wave)); if (wk && parts.includes(wk)) lines.push({ t: `Stage weakness x${hasRelic("sage") ? 3 : 2}`, good: true });
+  for (const b of BASE) if (hasRelic(b) && parts.includes(b)) add(RELICS[b].name, 1.25);
+  if (hasRelic("sharp")) add(RELICS.sharp.name, 1.15);
+  if (d.divine) add("Divine scaling", divineScale());
+  add("Synergy", synMult(c)); add("Blessing", modDmg(c)); add("Hera's aura", heraAura(c)); add("Totem", totemMult(c, "dmg"));
+  if (hasRelic("drums") && (totemMult(c, "dmg") > 1 || totemMult(c, "spd") > 1)) add(RELICS.drums.name, 1.15);
+  add("Stars", starMult(c)); if (c.stars && hasRelic("stars")) add(RELICS.stars.name, 1.2);
+  add("Combo", comboDmg()); if (jackpotT > 0) add("Jackpot", JACKPOT.dmg); add("Curse", curseDmgMult());
+  add("Totem", totemMult(c, "spd"), true); if (hasRelic("haste")) add(RELICS.haste.name, 1.15, true); add("Blessing", modRate(), true);
+  if (speedT > 0) add("Speed Up", SPEED_MULT, true); if (jackpotT > 0) add("Jackpot", JACKPOT.spd, true); add("Curse", curseSpdMult(), true);
+  if (dragonRoarT > 0) add("Dragon roar", DRAGON_ROAR_SLOW, true); add("Frenzy", fz, true);
+  if (c.inkT > 0) lines.push({ t: `Inked: can't attack (${Math.ceil(c.inkT)}s)`, good: false });
+  if (hasRelic("bossbane")) lines.push({ t: "Bosses take +30%", good: true });
+  if (hasRelic("lucky")) lines.push({ t: "10% chance of double damage", good: true });
+  return out;
+}
+function drawCardTip() {
+  if (!cardTip) return; if (!tipValid()) { cardTip = null; return; }
+  const c = cardTip.card, D = cardTipData(c); cardTip.data = D;
+  const max = 8, ls = D.lines.slice(0, max), more = D.lines.length - ls.length, w = 320;
+  const h = 40 + (D.support ? 0 : 30) + (ls.length + (more > 0 ? 1 : 0)) * 21 + (D.note ? 22 : 0) + 10;
+  const x = clamp(c.hx - w / 2, 8, W - w - 8), y = Math.max(HUD_H + 6, c.hy - CARD_H / 2 - h - 14), k = Math.min(1, (time - cardTip.t0) / 0.15);
+  ctx.save(); ctx.globalAlpha = k;
+  if (y + h < c.hy - CARD_H / 2) poly([[c.hx - 10, y + h - 1], [c.hx + 10, y + h - 1], [c.hx, y + h + 11]], "rgba(22,13,32,0.94)", null);
+  rrect(x, y, w, h, 12); ctx.fillStyle = "rgba(22,13,32,0.94)"; ctx.fill(); ctx.strokeStyle = "#c8962a"; ctx.lineWidth = 2; ctx.stroke();
+  let ty = y + 27;
+  text(D.name, x + 14, ty, 19, RARITY_COLORS[c.rarity] || GOLD, { align: "left", weight: 800, outline: 4 }); ty += 8;
+  if (!D.support) { ty += 22;
+    text(`DMG ${fmtShort(D.dmg)}`, x + 14, ty, 16, "#fff1c8", { align: "left", weight: 800 });
+    text(D.rate ? `${D.rate.toFixed(2)}/s` : "-", x + w / 2, ty, 16, "#cfe6ff", { weight: 800 });
+    text(D.dps ? `DPS ${fmtShort(D.dps)}` : "", x + w - 14, ty, 16, "#ffd84a", { align: "right", weight: 800 }); }
+  for (const l of ls) { ty += 21; text(l.t, x + 16, ty, 15, l.good ? "#8ef09a" : "#ff8a7a", { align: "left", weight: 700 }); }
+  if (more > 0) { ty += 21; text(`+${more} more`, x + 16, ty, 14, "#b8a8c8", { align: "left" }); }
+  if (D.note) { ty += 22; text(D.note, x + 16, ty, 14, "#cdb8e8", { align: "left", weight: 600 }); }
+  ctx.restore();
+}
 function visibleButtons() {
   if (exitAsk) return [exitYesBtn, exitNoBtn];
   if (settingsOpen) return settingsButtons();
@@ -9900,6 +10024,7 @@ canvas.addEventListener("pointerdown", ev => {
     if (LOAD.ready && !LOAD.go && loadShown >= 1) { LOAD.go = performance.now(); playUi("ui_pick"); } return; }
   const p = toLogical(ev); pointer = p;
   if (state === "title" && !bookOpen) { lobbyDown(p); return; }
+  tipPrev = cardTip ? cardTip.card : null; cardTip = null; // any tap closes the card tooltip (tapping the same card again keeps it closed)
   if (testPick) { testDrag = { y0: p.y, s0: testPick.scroll || 0, moved: false }; return; }
   for (const b of visibleButtons()) {
     if (inRect(p, b)) {
@@ -9959,7 +10084,7 @@ function pointerUp(ev) {
     if (d.from === "shop") {
       if (shopTap && shopTap.index === d.index) { shopTap = null; toggleShopLock(d.index); }
       else { if (shopTap) shopTapBuy(shopTap.index); shopTap = { index: d.index, t: 0 }; }
-    }
+    } else if (d.from === "active" && d.card !== tipPrev) openCardTip(d.card);
     return;
   }
   const target = slotAt(p);
@@ -10038,7 +10163,7 @@ function update(dt) {
     }
     for (const c of rows.active) {
       if (!c || (drag && drag.card === c)) continue;
-      const spd = (jackpotT > 0 ? JACKPOT.spd : 1) * (speedT > 0 ? SPEED_MULT : 1) * totemMult(c, "spd") * curseSpdMult() * (hasRelic("haste") ? 1.15 : 1) * modRate() * (dragonRoarT > 0 ? DRAGON_ROAR_SLOW : 1);
+      const spd = cardSpd(c);
       if (EL[c.element].totem) { if (EL[c.element].totem === "mirror") updateMirror(c, dt * spd); continue; }
       if (c.inkT > 0) { c.inkT = Math.max(0, c.inkT - dt); continue; }
       if (gripBlocks()) continue;
@@ -10442,11 +10567,11 @@ function drawHud() {
     if (recipeOpen) drawRecipeBook();
     if (altarWarn && !fusion) drawAltarWarn();
   } else {
-    if (chamberShown()) drawBtn(btn.chamber); drawBtn(btn.pause); drawBtn(btn.reroll, gold < rerollPrice());
+    if (chamberShown()) { if (chamberReady()) drawReadyGlow(btn.chamber, "c"); drawBtn(btn.chamber); } drawBtn(btn.pause); drawBtn(btn.reroll, gold < rerollPrice());
     drawSellBox();
   }
   if (!drag && !paused && !chamberOpen && !spell) {
-    if (!training && altarShown()) drawAltarBtn(btn.altar);
+    if (!training && altarShown()) { if (altarReady()) drawReadyGlow(btn.altar, "a"); drawAltarBtn(btn.altar); }
     btn.spell.label = spellCd > 0 ? `Spell ${Math.ceil(spellCd)}s` : "Spell";
     if (cureHintOn() && !spell) { drawCureGlow(btn.spell); drawCureGlow(btn.runes); }
     drawBtn(btn.spell, spellCd > 0);
@@ -10461,6 +10586,7 @@ function drawHud() {
       const b = btn.next; rrect(b.x + 10, b.y + b.h - 12, (b.w - 20) * (1 - callCd / CALL_COOLDOWN), 6, 3); ctx.fillStyle = GOLD; ctx.fill();
     }
   }
+  drawCardTip();
   if (!paused && !altarMode && info.t < 4.6) {
     ctx.globalAlpha = info.t < 4 ? 1 : 1 - (info.t - 4) / 0.6;
     wrapText(info.text, W / 2, 640, 680, 20, 24);
@@ -10519,7 +10645,7 @@ function drawCureGlow(b) { // pulsing purple halo + "CURE" tag around a button w
   text("CURE", tx, ty + 1, 16, "#f0dcff", { weight: 900, baseline: "middle" });
 }
 function drawAltarBtn(b) {
-  // no "recipe ready" hint on purpose: players discover Divine recipes themselves
+  // the button itself stays plain lilac; a golden ready glow is drawn behind it when the board holds a full recipe (Phase 02, user's request)
   b.fill = "#c9b8ff"; b.fillDown = "#a890f0";
   drawBtn(b);
 }
@@ -11006,7 +11132,7 @@ function setAway(away) {
   if (away) try { snapRun(); } catch (e) {} // T13 (Android onPause / tab hidden)
   if (away) shakeT = 0;
   if (!Sfx.ctx) return;
-  if (away) { if (Sfx.ctx.state === "running") Sfx.ctx.suspend(); for (const m of Object.values(MUSIC_EL)) { clearTimeout(m.stopT); try { m.el.pause(); } catch (e) {} } }
+  if (away) { if (Sfx.ctx.state === "running") Sfx.ctx.suspend(); for (const m of Object.values(MUSIC_EL)) { clearTimeout(m.stopT); try { if (!m.el.paused || m === Music.node) m.savedT = m.el.currentTime; m.el.pause(); } catch (e) {} } }
   else if (Sfx.ctx.state === "suspended") Sfx.ctx.resume();
 }
 document.addEventListener("visibilitychange", () => setAway(document.hidden));
@@ -12001,6 +12127,7 @@ const PANELS = [
   { id: "cardInfo", on: () => cardInfo, close: "closeInfo", panel: true },
   { id: "summon", on: () => summonReveal, close: "revealOk" },
   { id: "rates", on: () => ratesOpen, close: "closeRates", panel: true },
+  { id: "cardTip", on: () => cardTip && state !== "title", close: () => { cardTip = null; } },
   { id: "pause", on: () => paused && state !== "title" && state !== "gameover", close: "resume", panel: true },
 ];
 const topPanel = () => PANELS.find(p => { try { return !!p.on(); } catch (e) { return false; } }) || null;
