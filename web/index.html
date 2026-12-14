@@ -1313,6 +1313,7 @@ const AUDIO_BYTES = {};
 function prefetchAudio() {
   for (const [name, uri] of Object.entries(SAMPLE_SRC)) {
     if (WEB_LAZY && !LAZY.started && !EARLY_AUDIO(name)) continue;
+    if (MUSIC_STREAM.has(name)) { musicUrl(name); continue; } // streamed, never downloaded whole or decoded
     LOAD.total++;
     loadAudioBytes(uri).then(ab => { AUDIO_BYTES[name] = ab; }).catch(() => {}).finally(() => { LOAD.done++; });
   }
@@ -1320,12 +1321,14 @@ function prefetchAudio() {
 function lazyAudio() { // the sounds the web build skipped at start: download now, decode as soon as audio is running
   for (const [name, uri] of Object.entries(SAMPLE_SRC)) {
     if (EARLY_AUDIO(name) || AUDIO_BYTES[name] || SAMPLES[name]) continue;
+    if (MUSIC_STREAM.has(name)) { musicUrl(name); continue; }
     loadAudioBytes(uri).then(ab => { if (Sfx.ctx) Sfx.ctx.decodeAudioData(ab, buf => { SAMPLES[name] = buf; }, () => {}); else AUDIO_BYTES[name] = ab; }).catch(() => {});
   }
 }
 function loadSamples() {
   for (const [name, uri] of Object.entries(SAMPLE_SRC)) {
     if (WEB_LAZY && !LAZY.started && !EARLY_AUDIO(name)) continue;
+    if (MUSIC_STREAM.has(name)) { musicUrl(name); continue; }
     (AUDIO_BYTES[name] ? Promise.resolve(AUDIO_BYTES[name].slice(0)) : loadAudioBytes(uri)).then(ab => Sfx.ctx.decodeAudioData(ab, buf => { SAMPLES[name] = buf; }, () => {})).catch(() => {});
   }
 }
@@ -3495,7 +3498,11 @@ if (EPV.bonefire) EPV.bonefire.head = "crossbones";
 if (EPV.tomb_dust) EPV.tomb_dust.head = "coffin";
 const LEGEND_SHOT_K = 0.62;
 const mxHist = (pr, len) => { pr.hist = pr.hist || []; const h = pr.hist; h.unshift([pr.x, pr.y]); if (h.length > len) h.length = len; return h; };
-const mxFx = (x, y, duration, fn, extra) => fxs.push(new Fx("mx", Object.assign({ x, y, duration, fn, seed: Math.random() * 1000 }, extra)));
+const MX_LOW_GAP = 0.08; // Low settings: at most one Myth hit explosion per 0.08 s, 30% shorter (the shot's damage is unchanged)
+const mxFx = (x, y, duration, fn, extra) => {
+  if (LOWFX()) { if (time - mxLowT < MX_LOW_GAP && time >= mxLowT) return; mxLowT = time; duration *= 0.7; }
+  fxs.push(new Fx("mx", Object.assign({ x, y, duration, fn, seed: Math.random() * 1000 }, extra)));
+};
 function mxRibbon(pts, w, col) {
   if (pts.length < 2) return;
   const L = [], Rt = [];
@@ -4207,7 +4214,7 @@ const GEM_COLS = [[255, 255, 240], [255, 230, 150], [240, 180, 60]];
 const HALO_COLS = [[255, 255, 255], [200, 255, 240], [110, 220, 190], [255, 220, 120]];
 const ECL_COLS = [[255, 240, 190], [255, 200, 80], [150, 90, 230], [40, 20, 80]];
 const LAVA_COLS = [[255, 220, 120], [255, 120, 40], [200, 50, 20], [80, 20, 10]];
-let parts = [];
+let parts = [], lowPartN = 0, mxLowT = -1;
 const MAX_PARTS = 1500;
 let PART_SOFT = 500, PART_HARD = 900;
 const liteBattle = () => LOWFX() || perfLevel >= 2;
@@ -4226,6 +4233,7 @@ function perfWatch(ms) {
 function addPart(p) {
   if (parts.length > PART_SOFT && Math.random() < (parts.length - PART_SOFT) / (PART_HARD - PART_SOFT)) return;
   if (parts.length >= (LOWFX() ? 160 : MAX_PARTS)) return;
+  if (LOWFX() && (++lowPartN & 1) && !p.keep) return; // Low settings: every burst (Myth hits, boss blasts) keeps half its particles
   parts.push(Object.assign({ t: 0, life: 0.5, vx: 0, vy: 0, g: 0, drag: 0, size: 4, rot: 0, vr: 0, grow: 0, a: 1, kind: "glow" }, p));
 }
 function updateParts(dt) {
@@ -5168,7 +5176,7 @@ const DIVINE_RECIPES = [
   { result: "elyndor", parts: ["kitsune", "kitsune", "serpent", "serpent", "corona", "equinox", "apollo"] },
   { result: "tychor", parts: ["gold_dust", "molten_gold", "any:legend", "any:myth", "any:myth"] },
 ];
-let altarMode = false, recipeOpen = false, altarIntro = null;
+let altarMode = false, recipeOpen = false, altarIntro = null, altarWarn = null; // altarWarn: unmatched offer waiting for "Offer anyway"
 const ALTAR_INTRO_WAVE = 25; // one-time popup that introduces the Divine Altar (save.altarIntro)
 const ALTAR_N = 10, ALTAR_STEP = Math.PI * 2 / ALTAR_N, ALTAR_CY = 432, ALTAR_RX = 250, ALTAR_LIFT = 150;
 let altarRot = 0, altarRotTo = 0, altarSpin = null;
@@ -5315,7 +5323,7 @@ function slotPos(row, i) {
   return { x: 80 + i * 130, y: SHOP_Y };
 }
 function slotAt(p) {
-  if (recipeOpen) return null;
+  if (recipeOpen || altarWarn) return null;
   if (altarMode) {
     const hit = rows.altar.map((c, i) => [i, altarSlot(i)]).filter(([, q]) => q.depth > 0.15).sort((a, b) => b[1].depth - a[1].depth)
       .find(([, q]) => inRect(p, { x: q.x - (CARD_W / 2 + 6) * q.sc, y: q.y - (CARD_H / 2 + 6) * q.sc, w: (CARD_W + 12) * q.sc, h: (CARD_H + 12) * q.sc }));
@@ -6063,7 +6071,7 @@ function drawRoarTint() {
 }
 function clearBoard() {
   storagePage = 0; storageX = 0; specialShopCd = 0;
-  for (const r in rows) rows[r].fill(null); chamberOpen = false; altarMode = false; recipeOpen = false; altarIntro = null; fusion = null;
+  for (const r in rows) rows[r].fill(null); chamberOpen = false; altarMode = false; recipeOpen = false; altarIntro = null; altarWarn = null; fusion = null;
   dragon = null; bossIntro = null; bossCharges = []; bossSlowT = 0; bossFlash = 0; krakenInks = []; krakenSplats = []; krakenGrip = null; soulShieldT = 0; soulRises = []; dragonFireballs = []; dragonBlasts = []; dragonRoarT = 0; dragonRageT = 0; dragonAura = []; dragonWaves = [];
   spellCd = 0; hitStopT = 0; hitFlash = 0; enemies = []; projectiles = []; blackholes = []; jackpotT = 0; slotFlash = null; combo = 0; comboT = 0; comboEnd = null; zones = []; fxs = []; parts = []; meteors = []; spell = null; speedT = 0; doom = null; shakeT = 0; drag = null; spawners = []; callCd = 0;
 }
@@ -6323,6 +6331,8 @@ const CURSES = {
   burn:  { name: "Hellfire", desc: "Every 5 seconds a card in your storage burns away.", cure: "cure_burn" },
 };
 const CURSE_BURN_CD = 5;
+let cureHint = null, cureHintT = 0, bookCureJump = false; // stage-boss curse -> pulse Spell + the cure rune
+const cureHintOn = () => !!(cureHint && curses.has(cureHint) && SPELLS[CURSES[cureHint].cure]);
 let curses = new Set(), curseHpCut = 0, curseBurnT = CURSE_BURN_CD, curseFlash = 0, curseRects = [];
 const curseDmgMult = () => (curses.has("dmg") ? 0.65 : 1) * (curses.has("smoke") ? 0.8 : 1);
 const curseSpdMult = () => (curses.has("spd") ? 0.65 : 1);
@@ -6345,7 +6355,7 @@ function playCurseFx(k) {
 }
 function liftCurse(k) {
   if (!curses.has(k)) return;
-  curses.delete(k);
+  curses.delete(k); if (cureHint === k) cureHint = null;
   if (k === "hp") { castleMax += curseHpCut; curseHpCut = 0; }
   for (let i = 0; i < 24; i++) addPart({ add: true, kind: "glint", x: rand(40, W - 40), y: rand(HUD_H + 60, FRONT_Y), vx: rand(-40, 40), vy: -rand(60, 200), life: rand(0.6, 1.2), size: rand(3, 6), rgb: Math.random() < 0.5 ? "255,255,255" : "227,201,255" });
   fxs.push(new Fx("text", { x: W / 2, y: (HUD_H + FRONT_Y) / 2, text: "Curse lifted!", color: "#e3c9ff", size: 34, duration: 1.4 }));
@@ -6590,9 +6600,9 @@ function drawBringPick(dt) {
   ctx.restore();
 }
 function startRun() {
-  startLazy();
+  startLazy(); runSnapOn = false; runAsk = false;
   training = false; clearBoard(); totemBuys = {}; bossMode = false; bossModeOver = false;
-  resetSpecialBag(); gold = START_GOLD; curses = new Set(); curseHpCut = 0; curseBurnT = CURSE_BURN_CD; spellUses = {}; wildDropCd = 0; timeStopT = 0; timeStopSpells = 0; castleMax = CASTLE_MAX; castleArmor = 0; wilds = []; wildFly = []; wildScroll = 0; wildDrag = null; wildFan = null; wallGlow = 0; castleHp = CASTLE_MAX; wave = 0; wavesCleared = 0; runGems = 0; reviveOffer = null; reviveUsed = false; testPick = null; runStats = { dmg: {}, kills: {}, ev: {}, time: 0, best0: save.best }; gameSpeed = save.speed2x && save.speedOn ? 2 : 1; speedOffer = false; freeCard = true; rerollCost = REROLL_BASE;
+  resetSpecialBag(); gold = START_GOLD; curses = new Set(); cureHint = null; runeBT = 0; curseHpCut = 0; curseBurnT = CURSE_BURN_CD; spellUses = {}; wildDropCd = 0; timeStopT = 0; timeStopSpells = 0; castleMax = CASTLE_MAX; castleArmor = 0; wilds = []; wildFly = []; wildScroll = 0; wildDrag = null; wildFan = null; wallGlow = 0; castleHp = CASTLE_MAX; wave = 0; wavesCleared = 0; runGems = 0; reviveOffer = null; reviveUsed = false; testPick = null; runStats = { dmg: {}, kills: {}, ev: {}, time: 0, best0: save.best }; gameSpeed = save.speed2x && save.speedOn ? 2 : 1; speedOffer = false; freeCard = true; rerollCost = REROLL_BASE;
   state = "break"; breakTimer = -1; paused = false; bookOpen = false;
   relics = new Set(); relicOffer = null; runMod = null; modPending = false; challenge = null; SYN = {}; secondWindUsed = false; archerT = 1; frostGateWave = -1; weakSeed = Math.floor(Math.random() * 4); wallLog = [];
   gold += 10 * cu("gold"); castleMax += 20 * cu("hp"); castleHp = castleMax;
@@ -6600,6 +6610,71 @@ function startRun() {
   showBanner("Your first card is FREE!", GOLD);
   showInfo("Buy a card, then tap Next Wave (top left). You can call new waves before the last one ends.");
   bringPick = ownedSpecials().length ? { sel: null, t: 0, cards: {} } : null;
+}
+// ---- T13: Continue Run ----
+// A normal campaign run is saved inside the save (save.run, so it gets the save's backup / native copy / epoch safety)
+// at the start of every break and whenever the app is hidden during a break, after a relic / blessing pick, and on Quit.
+// During a wave nothing is written: the snapshot of the last break stands (enemies aren't saved; a reload restarts at that
+// break). Cleared on game over, on New Run and by Delete My Data. Daily Challenge, Boss Break Out and training never write
+// or clear it, so they can be played while a campaign run waits.
+const RUN_SNAP_V = 1;
+let runSnapOn = false, runAsk = false;
+const campaignLive = () => runSnapOn && !challenge && !bossMode && !training && (state === "break" || state === "wave");
+const cardSnap = c => c ? { e: c.element, r: c.rarity, ...(c.stars ? { s: c.stars } : {}), ...(c.lockT > 0 ? { lk: c.lockT } : {}), ...(c.locked ? { sl: true } : {}) } : null;
+function cardFrom(o) {
+  if (!isObj(o) || typeof o.e !== "string" || !EL[o.e] || typeof o.r !== "number" || !isFinite(o.r) || o.r < 0 || o.r > DIVINE) return null;
+  const c = new Card(o.e, o.r); if (typeof o.s === "number" && o.s > 0) c.stars = o.s; return c;
+}
+function snapRun() {
+  if (!campaignLive() || state !== "break" || dragon || fusion || bringPick) return false;
+  const num = v => (typeof v === "number" && isFinite(v) ? v : 0);
+  save.run = { v: RUN_SNAP_V, wave, wavesCleared, gold: num(gold), hp: num(castleHp), max: num(castleMax), armor: num(castleArmor), sw: !!secondWindUsed, rv: !!reviveUsed,
+    active: rows.active.map(cardSnap), storage: rows.storage.map(cardSnap), shop: rows.shop.map(cardSnap),
+    relics: [...relics], offer: relicOffer ? { picks: relicOffer.picks.slice(), mods: !!relicOffer.mods } : null, mod: runMod, modPending: !!modPending,
+    curses: [...curses], curseHpCut: num(curseHpCut), curseBurnT: num(curseBurnT), spellUses: { ...spellUses }, quick: quickStreak,
+    bag: specialBag.slice(), picks: { ...specialPicks }, weakSeed, frostGateWave, totemBuys: { ...totemBuys }, wilds: wilds.map(w => ({ ...w })), wildDropCd: num(wildDropCd),
+    rerollCost: num(rerollCost), freeCard: !!freeCard, specialShopCd: num(specialShopCd), runGems: num(runGems), speed: gameSpeed,
+    stats: { dmg: runStats.dmg, kills: runStats.kills, ev: runStats.ev, time: runStats.time, best0: runStats.best0 } };
+  return writeSave();
+}
+function runSnapOk(r) {
+  if (!isObj(r) || r.v !== RUN_SNAP_V || !Number.isInteger(r.wave) || r.wave < 0 || !(r.max > 0) || !(r.hp > 0)) return false;
+  if (!Array.isArray(r.active) || r.active.length !== SLOTS || !Array.isArray(r.storage) || r.storage.length !== STORAGE_N) return false;
+  return [...r.active, ...r.storage].every(o => o === null || cardFrom(o));
+}
+const hasRunSnap = () => runSnapOk(save.run);
+function clearRunSnap() { runSnapOn = false; if (save.run !== undefined) { delete save.run; writeSave(); } }
+function newCampaignRun() { if (save.run !== undefined) delete save.run; startRun(); runSnapOn = true; snapRun(); }
+function continueRun() {
+  const r = save.run; runAsk = false;
+  if (!runSnapOk(r)) { clearRunSnap(); shopToast = { text: "The saved run couldn't be loaded.", color: "#ff9a8a", t: 0 }; return; }
+  startRun(); bringPick = null; runSnapOn = true;
+  const put = (row, list) => list.forEach((o, i) => { const c = cardFrom(o); rows[row][i] = c; if (c) { const q = slotPos(row, i); c.setHome(q.x, q.y, true);
+    if (row === "active" && o.lk > 0 && EL[c.element].laser) { c.lockSlot = i; c.lockT = Math.min(ELY.lock, o.lk); }
+    if (row === "shop") { c.inShop = true; c.price = priceOf(c.element, c.rarity); if (o.sl) c.locked = true; } } });
+  put("active", r.active); put("storage", r.storage);
+  if (Array.isArray(r.shop) && r.shop.length === SHOP_N && r.shop.every(o => o === null || cardFrom(o))) { rows.shop.fill(null); put("shop", r.shop); }
+  const n = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
+  wave = r.wave; wavesCleared = n(r.wavesCleared, r.wave); gold = Math.max(0, n(r.gold, 0)); castleMax = r.max; castleHp = Math.min(r.max, r.hp); castleArmor = n(r.armor, 0);
+  secondWindUsed = !!r.sw; reviveUsed = !!r.rv;
+  relics = new Set((Array.isArray(r.relics) ? r.relics : []).filter(id => RELICS[id]));
+  runMod = r.mod && MODS[r.mod] ? r.mod : null; modPending = !!r.modPending;
+  curses = new Set(Array.isArray(r.curses) ? r.curses : []); curseHpCut = n(r.curseHpCut, 0); curseBurnT = n(r.curseBurnT, CURSE_BURN_CD);
+  spellUses = isObj(r.spellUses) ? { ...r.spellUses } : {}; quickStreak = Math.max(0, n(r.quick, 0));
+  specialBag = Array.isArray(r.bag) ? r.bag.filter(k => SPECIAL_BOSSES.includes(k)) : [];
+  for (const k in specialPicks) delete specialPicks[k]; if (isObj(r.picks)) Object.assign(specialPicks, r.picks);
+  weakSeed = n(r.weakSeed, weakSeed); frostGateWave = n(r.frostGateWave, -1); totemBuys = isObj(r.totemBuys) ? { ...r.totemBuys } : {};
+  wilds = Array.isArray(r.wilds) ? r.wilds.filter(w => isObj(w) && WILD[w.id] && w.n > 0).map(w => ({ id: w.id, n: w.n })) : []; wildDropCd = n(r.wildDropCd, 0);
+  rerollCost = n(r.rerollCost, REROLL_BASE); freeCard = !!r.freeCard; specialShopCd = n(r.specialShopCd, 0); runGems = n(r.runGems, 0);
+  if (r.speed === 2 && save.speed2x) gameSpeed = 2;
+  if (isObj(r.stats)) runStats = { dmg: r.stats.dmg || {}, kills: r.stats.kills || {}, ev: r.stats.ev || {}, time: n(r.stats.time, 0), best0: n(r.stats.best0, save.best) };
+  if (r.offer && Array.isArray(r.offer.picks) && r.offer.picks.length) {
+    const ok = r.offer.picks.filter(k => r.offer.mods ? MODS[k] : RELICS[k] && !relics.has(k));
+    if (ok.length) { relicOffer = { picks: ok, t: 0, ...(r.offer.mods ? { mods: true } : {}) }; relicBtns = ok.map(k => makeBtn("", 0, 0, 200, 300, () => r.offer.mods ? pickMod(k) : pickRelic(k), 20)); }
+  } else if (modPending && !relicOffer) offerMods();
+  state = "break"; breakTimer = -1; updateSynergy(); info = { text: "", t: 99 };
+  showBanner(`Run continued: Wave ${waveLabel(wave + 1)}`, GOLD);
+  fadeIn = 0.6;
 }
 function beginWave(fromTimer = false) {
   if (state !== "break" && state !== "wave") return;
@@ -6648,6 +6723,7 @@ function offerMods() {
 function pickMod(k) {
   runMod = k; relicOffer = null; playUi("ui_place"); playSfx("light", "hit"); track("mod");
   showBanner(`Blessing: ${MODS[k].name}!`, "#9cff9c"); showInfo(MODS[k].desc + " (this stage)");
+  snapRun();
 }
 function drawModIcon(k, x, y, r) { const m = MODS[k]; if (m.el) drawGlyphBadge("el", EL[m.el].color, x, y, r, m.el); else drawGlyphBadge(m.icon, m.col, x, y, r); }
 function pickRelic(id) {
@@ -6656,6 +6732,7 @@ function pickRelic(id) {
   if (id === "walls") { castleMax += 40; castleHp = Math.min(castleMax, castleHp + 40); }
   showBanner(`Relic: ${RELICS[id].name}!`, "#ffd84a"); showInfo(RELICS[id].desc);
   if (modPending) setTimeout(() => { if ((state === "wave" || state === "break") && !relicOffer) offerMods(); }, 900);
+  snapRun();
 }
 function drawRelicIcon(id, x, y, r) { const d = RELICS[id]; drawGlyphBadge(d.icon, d.icon === "el" ? EL[d.el].color : d.col, x, y, r, d.el); }
 function drawGlyphBadge(icon, col, x, y, r, el) {
@@ -6842,10 +6919,13 @@ function toBreak() {
     showBanner("Next wave: BOSS!", "#e0533f");
     showInfo("A boss comes next wave. Beating it clears the stage, but its dying curse weakens you until you cure it with a rune!");
   }
+  snapRun(); // T13
 }
 function gameOver() {
   setTimeout(cgMidgame, 1200);
-  state = "gameover"; cancelDrag(); goT0 = performance.now(); spell = null; relicOffer = null; questsOpen = false; bringPick = null; chamberOpen = false; altarMode = false; recipeOpen = false; altarIntro = null; fusion = null; paused = false;
+  if (!training && !bossMode) { if (!save.unlk) save.unlk = {}; save.unlk.runDone = true; }
+  if (runSnapOn) { runSnapOn = false; delete save.run; } // T13: the run is over (saved by the writeSave below)
+  state = "gameover"; cancelDrag(); goT0 = performance.now(); spell = null; relicOffer = null; questsOpen = false; bringPick = null; chamberOpen = false; altarMode = false; recipeOpen = false; altarIntro = null; altarWarn = null; fusion = null; paused = false;
   if (bossMode) { bossLastRun = bossKills; endBossRun(); bossModeOver = true; submitScore("boss", bossKills); return; }
   bossModeOver = false;
   if (wavesCleared > save.best) save.best = wavesCleared;
@@ -7045,7 +7125,7 @@ function onEnemyKilled(e) {
   if (state === "wave" && !training) { if (e.isBoss && !e.rush) { hitStop(0.14, 0.55); shakeT = Math.max(shakeT, 0.4); shakeAmp = Math.max(shakeAmp, 9); } else if (e.elite) hitStop(0.05, 0.18); }
   if (e.elite === "split") eliteSplit(e);
   comboKill(e);
-  if (state === "wave" && e.isBoss && !bossMode) addCurse();
+  if (state === "wave" && e.isBoss && !bossMode) { const had = new Set(curses); addCurse(); const k = [...curses].find(c => !had.has(c)); if (k) { cureHint = k; cureHintT = 0; bookCureJump = true; } }
   if (state === "wave" && !e.noGold) {
     if (e.isBoss) dropWild(pickOne(Object.keys(WILD)), e.x, e.y);
     else if (wildDropCd <= 0 && Math.random() < WILD_DROP * (hasRelic("wildluck") ? 2 : 1)) { dropWild(pickOne(Object.keys(WILD)), e.x, e.y); wildDropCd = WILD_CD * (hasRelic("wildluck") ? 0.5 : 1); }
@@ -8142,22 +8222,50 @@ function totemArc(x0, y0, x1, y1, t, kind = "dmg") {
   }
   ctx.restore();
 }
-const Music = { src: null, gain: null, name: null };
+// Background music streams through <audio> elements (decoded a little at a time by the browser) instead of whole
+// decoded PCM buffers: a 60 s stereo loop is ~21 MB as PCM but ~1 MB as mp3. Plain files stream straight from disk;
+// a loop packed inside another file is cut out once and played from a small blob: URL. The element feeds Web Audio
+// (createMediaElementSource) so the master volume, mute, fades and stage-clear ducking work as before.
+const MUSIC_STREAM = new Set(["lobby_loop", "battle_loop", "dragon_loop", "jackpot_loop"]);
+const MUSIC_URL = {}, MUSIC_PEND = {}, MUSIC_EL = {};
+function musicUrl(name) {
+  if (MUSIC_URL[name]) return MUSIC_URL[name];
+  const uri = SAMPLE_SRC[name]; if (!uri) return null;
+  if (!uri.startsWith("pack:")) return (MUSIC_URL[name] = uri);
+  if (!MUSIC_PEND[name]) { MUSIC_PEND[name] = true;
+    loadAudioBytes(uri).then(ab => { MUSIC_URL[name] = URL.createObjectURL(new Blob([ab], { type: "audio/mpeg" })); }).catch(() => { MUSIC_PEND[name] = false; }); }
+  return null;
+}
+function musicNode(name) {
+  if (MUSIC_EL[name]) return MUSIC_EL[name];
+  const url = musicUrl(name), ac = Sfx.ctx; if (!url || !ac) return null;
+  const el = new Audio(); el.preload = "auto"; el.loop = name !== "jackpot_loop"; el.src = url;
+  let gain = null;
+  try { const src = ac.createMediaElementSource(el); gain = ac.createGain(); gain.gain.value = 0.0001; src.connect(gain); gain.connect(Sfx.master); } catch (e) { gain = null; }
+  return (MUSIC_EL[name] = { el, gain, stopT: 0, failT: 0 });
+}
+const Music = { node: null, gain: null, name: null };
 const MUSIC_VOL = { lobby_loop: 0.55, battle_loop: 0.4, dragon_loop: 0.45, jackpot_loop: 0.6 };
+function musicStop(m, fade) {
+  const ac = Sfx.ctx;
+  if (m.gain && ac) { try { const g = m.gain.gain; g.cancelScheduledValues(ac.currentTime); g.setTargetAtTime(0, ac.currentTime, 0.15); } catch (e) {} }
+  else m.el.volume = 0;
+  clearTimeout(m.stopT); m.stopT = setTimeout(() => { try { m.el.pause(); } catch (e) {} }, fade && ac && ac.state === "running" ? 1000 : 0);
+}
 function syncMusic() {
   const ac = Sfx.ctx;
   const name = state === "title" ? "lobby_loop" : (state === "wave" || state === "break") ? (jackpotT > 0 ? "jackpot_loop" : dragon && !dragon.dying ? "dragon_loop" : "battle_loop") : null;
-  const want = ac && ac.state === "running" && !Sfx.muted && name && SAMPLES[name] ? name : null;
-  if (Music.src && Music.name !== want) {
-    try { Music.gain.gain.cancelScheduledValues(ac.currentTime); Music.gain.gain.setTargetAtTime(0, ac.currentTime, 0.15); Music.src.stop(ac.currentTime + 1); } catch (e) {}
-    Music.src = null; Music.gain = null; Music.name = null;
-  }
-  if (want && !Music.src) {
-    const src = ac.createBufferSource(), g = ac.createGain();
-    src.buffer = SAMPLES[want]; src.loop = want !== "jackpot_loop";
-    g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.exponentialRampToValueAtTime(MUSIC_VOL[want], ac.currentTime + (want === "jackpot_loop" ? 0.05 : 1.2));
-    src.connect(g); g.connect(Sfx.master); src.start();
-    Music.src = src; Music.gain = g; Music.name = want;
+  // while the app is in the background the context is suspended: keep the current track (paused), so it carries on later
+  const want = ac && !Sfx.muted && name && (ac.state === "running" || (appAway && Music.name === name)) ? name : null;
+  if (Music.node && Music.name !== want) { musicStop(Music.node, true); Music.node = null; Music.gain = null; Music.name = null; }
+  if (Music.node && want && Music.node.el.paused && !appAway) { const p = Music.node.el.play(); if (p && p.catch) p.catch(() => {}); } // back from the background: carry on where it stopped
+  if (want && !Music.node && ac.state === "running") {
+    const m = musicNode(want), now = performance.now(); if (!m || now < m.failT) return;
+    clearTimeout(m.stopT); try { m.el.currentTime = 0; } catch (e) {}
+    if (m.gain) { const g = m.gain.gain; g.cancelScheduledValues(ac.currentTime); g.setValueAtTime(0.0001, ac.currentTime); g.exponentialRampToValueAtTime(MUSIC_VOL[want], ac.currentTime + (want === "jackpot_loop" ? 0.05 : 1.2)); }
+    else m.el.volume = clamp(MUSIC_VOL[want] * 0.32 * (typeof settings !== "undefined" ? settings.vol : 1), 0, 1);
+    const p = m.el.play(); if (p && p.catch) p.catch(() => { if (Music.node === m) { Music.node = null; Music.gain = null; Music.name = null; } m.failT = performance.now() + 2000; });
+    Music.node = m; Music.gain = m.gain; Music.name = want;
   }
 }
 const beamLoops = new Map();
@@ -8652,7 +8760,8 @@ const FUSE = { converge: 0.5, spin: 1.9, reveal: 4.2, end: 5.6 };
 let fusion = null;
 // Divine Ascension: its own 7 s sequence (offering, spiral, implosion, supernova, reveal). Fail = the globe cracks and shatters.
 const DIV = { gather: 1.2, spiral: 3.0, implode: 3.7, burst: 3.75, end: 7.2, failEnd: 5.8 };
-function fuseAltar() {
+function fuseAltar(force) {
+  altarWarn = null;
   if (fusion) return;
   const cards = altarCards();
   if (cards.length < 2) { showInfo("Put the cards of a recipe on the altar to ascend."); return; }
@@ -8661,6 +8770,7 @@ function fuseAltar() {
   // only one of each Divine card: a recipe for one the player already has is refused, and the cards are lost
   const dup = !!rec0 && [...rows.active, ...rows.storage, ...rows.altar].some(c => c && !cards.includes(c) && c.element === rec0.result);
   const rec = dup ? null : rec0;
+  if (!rec && !force) { altarWarn = { dup: dup ? rec0.result : null, n: cards.length }; playUi("ui_pick"); return; } // never consume cards without a second tap
   const list = cards.map((c, k) => { const i = rows.altar.indexOf(c), q = altarSlot(i); return { card: c, x: q.x, y: q.y, sc: q.sc, col: EL[c.element].color, ph: k / cards.length * Math.PI * 2, trail: [] }; });
   fusion = { t: 0, n: cards.length, chance: 100, success: !!rec, center, parts: [], dust: [], done: false, divine: true, slot: front, rot0: altarRot,
     cards: list, el: rec ? rec.result : null, dup: dup ? rec0.result : null, legend: true, rarity: DIVINE, fx: [], shards: [], waves: [], burstDone: false, failDone: false, sndRes: false };
@@ -8917,6 +9027,8 @@ function drawFusion() {
 }
 
 const RUNE_TIME = 5, RUNE_MATCH = 0.7, CURE_MATCH = 0.55, SPELL_SLOWMO = 0.25;
+const RUNE_BT_SPEED = 0.5, RUNE_BT_EASE = 0.18; // special-boss rune bullet-time: x0.5, eased in over 0.18 s
+let runeBT = 0;
 const runeNeeded = id => (SPELLS[id] && SPELLS[id].curse ? CURE_MATCH : RUNE_MATCH);
 const SPELLS = {
   meteor: { name: "Meteor", cost: 5, color: "#ff6a2a", aspect: 1,
@@ -9486,6 +9598,11 @@ function drawSpell() {
     rrect(160, 176, 400, 16, 8); ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fill();
     rrect(160, 176, 400 * k, 16, 8); ctx.fillStyle = k > 0.3 ? "#b36bff" : "#e0533f"; ctx.fill();
     text(`${spell.t.toFixed(1)}s`, W / 2, 222, 22, PARCH, { outline: 5 });
+    if (cureHintOn()) { const sp = SPELLS[CURSES[cureHint].cure], p = 0.5 + 0.5 * Math.sin(time * 5), x = 16, y = 232; // the cure for the boss curse, next to the drawing area
+      ctx.save(); ctx.shadowColor = hexA(sp.color, 0.8); ctx.shadowBlur = LOWFX() ? 0 : 10 + 8 * p; rrect(x, y, 132, 168, 16); ctx.fillStyle = "rgba(24,10,36,0.88)"; ctx.fill(); ctx.restore();
+      rrect(x, y, 132, 168, 16); ctx.strokeStyle = hexA(sp.color, 0.6 + 0.4 * p); ctx.lineWidth = 3; ctx.stroke();
+      text("CURE", x + 66, y + 20, 16, "#f0dcff", { weight: 900, outline: 3 }); drawRuneIcon(sp, x + 21, y + 34, 90, 90);
+      text(sp.name, x + 66, y + 146, 15, sp.color, { weight: 900, outline: 3 }); }
     if (dragonActive() && dragon.rune) { drawDragonRune(dragon.rune, W - 86, 290, 64, 0.95, 0.5 + 0.5 * Math.sin(time * 4)); text(`${bossName()} rune`, W - 86, 350, 15, bossCol().label, { weight: 800, outline: 4 }); }
   } else if (spell.match) {
     const sp = SPELLS[spell.match];
@@ -9517,6 +9634,8 @@ const btn = {
   closeChamber: makeBtn("Close", 370, 520, 200, 76, () => closeChamber(), 28),
   altar: makeBtn("Altar", 488, HUD_H + 14, 100, 60, () => openAltar(), 22),
   ascend: Object.assign(makeBtn("Ascend", 46, 622, 200, 76, () => fuseAltar(), 28), { fill: "#ffd76a", fillDown: "#e0b040" }),
+  altarOffer: Object.assign(makeBtn("Offer anyway", 0, 0, 250, 76, () => fuseAltar(true), 26), { fill: "#e0533f", fillDown: "#b8402f" }),
+  altarBack: Object.assign(makeBtn("Take them back", 0, 0, 250, 76, () => { altarWarn = null; playUi("ui_pick"); }, 24), { fill: "#6cc56a", fillDown: "#4fa84d" }),
   recipes: makeBtn("Recipes", 260, 622, 200, 76, () => { recipeOpen = true; showInfo(""); playUi("ui_pick"); }, 26),
   closeAltar: makeBtn("Close", 474, 622, 200, 76, () => closeChamber(), 28),
   altarL: makeBtn("\u25C0", 30, ALTAR_CY - 110, 64, 72, () => altarTurn(1), 26),
@@ -9526,7 +9645,7 @@ const btn = {
   recipeClose: makeBtn("Close", W / 2 - 110, 0, 220, 72, () => { recipeOpen = false; playUi("ui_pick"); }, 26),
   pause: makeBtn("II", 600, 9, 106, 54, () => { cancelDrag(); paused = true; }),
   next: makeBtn("Next Wave", 14, HUD_H + 14, 176, 60, () => beginWave(), 22),
-  runes: makeBtn("Runes", 202, HUD_H + 14, 134, 60, () => { openBook(); bookTab = "runes"; playUi("ui_pick"); }, 24),
+  runes: makeBtn("Runes", 202, HUD_H + 14, 134, 60, () => { openBook(); bookTab = "runes"; if (cureHintOn()) bookCureJump = true; playUi("ui_pick"); }, 24),
   spell: makeBtn("Spell", 348, HUD_H + 14, 134, 60, () => openSpell(), 24),
   castSpell: makeBtn("Cast", 150, 600, 260, 80, () => castSpell(), 26),
   cancelSpell: makeBtn("Cancel", 430, 600, 140, 80, () => endSpell(), 26),
@@ -9549,7 +9668,7 @@ const btn = {
   guideBack: makeBtn("Back", 0, 0, 160, 72, () => guideBack(), 26),
   guideClose: makeBtn("Close", 0, 0, 160, 72, () => { guide = null; }, 26),
   mergeGuide: makeBtn("", W - 114, 104, 100, 100, () => openGuide(false)),
-  help: makeBtn("", W - 126, 634, 112, 112, () => { save.tut = {}; save.trained = false; writeSave(); tutStart("lobby"); }),
+  help: makeBtn("", W - 126, 634, 112, 112, () => { save.tut = { full: true }; save.trained = false; writeSave(); tutStart("lobby"); }),
   dailyClaim: Object.assign(makeBtn("Claim", 50, 0, 230, 84, async () => { if (await timeOk()) claimDaily(1); }, 26), { fill: "#6cc56a", fillDown: "#4fa84d" }),
   dailyAd: Object.assign(makeBtn("Watch ad", 296, 0, 374, 84, () => watchAdForDaily(), 22), { fill: "#ffcd50", fillDown: "#e0a830" }),
   dailyClose: makeBtn("Close", W / 2 - 110, 0, 220, 70, () => { dailyOpen = false; }, 26),
@@ -9574,6 +9693,9 @@ const btn = {
   gpgSettings: Object.assign(makeBtn("Sign in to Google Play Games to keep your progress", 0, 0, 600, 70, () => { playUi("ui_pick"); gpgSignIn(); }, 20), { fill: "#4f9be0", fillDown: "#3a7fc4" }),
   gpgYes: Object.assign(makeBtn("Sign in", 0, 0, 240, 76, () => { gpgAsk = false; playUi("ui_pick"); gpgSignIn(); }, 26), { fill: "#6cc56a", fillDown: "#4fa84d" }),
   gpgNo: makeBtn("Not now", 0, 0, 240, 76, () => { gpgAsk = false; playUi("ui_pick"); }, 26),
+  continueRun: Object.assign(makeBtn("Continue Run", 0, 0, 340, 64, () => { playUi("ui_pick"); continueRun(); }, 24), { fill: "#6cc56a", fillDown: "#4fa84d" }),
+  runNew: Object.assign(makeBtn("New Run", 0, 0, 240, 76, () => { runAsk = false; playUi("ui_pick"); newCampaignRun(); fadeIn = 0.6; }, 26), { fill: "#e0533f", fillDown: "#b8402f" }),
+  runCancel: makeBtn("Cancel", 0, 0, 240, 76, () => { runAsk = false; playUi("ui_pick"); }, 26),
   pickRecOk: Object.assign(makeBtn("Unlock", 0, 0, 300, 84, () => confirmPickRec(), 30), { fill: "#6cc56a", fillDown: "#4fa84d" }),
   cloudUse: Object.assign(makeBtn("Use cloud save", 0, 0, 300, 76, () => applyCloud(), 26), { fill: "#6cc56a", fillDown: "#4fa84d" }),
   cloudKeep: makeBtn("Keep this phone's save", 0, 0, 360, 64, () => { const c = cloudOffer && cloudOffer.c; cloudOffer = null; keepPhone(c); playUi("ui_pick"); }, 22),
@@ -9623,7 +9745,7 @@ const btn = {
     else restartArmed = 3;
   }),
   quit: makeBtn("Quit to Lobby", 180, 840, 360, 80, () => goToLobby()),
-  again: makeBtn("Play Again", 180, 700, 360, 86, () => startRun()),
+  again: makeBtn("Play Again", 180, 700, 360, 86, () => { if (hasRunSnap()) goToLobby(); else newCampaignRun(); }), // a waiting campaign run is never wiped from here
   title: makeBtn("Lobby", 180, 806, 360, 76, () => goToLobby()),
   closeBook: makeBtn("Close", 240, 1078, 240, 70, () => { bookOpen = false; }),
 };
@@ -9643,6 +9765,7 @@ function openAltar() {
   showInfo("Place the 3 cards of a Divine recipe on the altar, then tap Ascend.");
 }
 function closeChamber() {
+  altarWarn = null;
   for (const r of ["chamber", "altar"]) for (let i = 0; i < rows[r].length; i++) {
     const c = rows[r][i]; if (!c) continue;
     const slot = firstFree(); if (!slot) break;
@@ -9686,6 +9809,7 @@ function baseButtons() {
   if (bookOpen) return [btn.closeBook, btn.tabFusions, btn.tabRunes];
   if (spell) return spell.phase === "result" && spell.match ? [btn.castSpell, btn.cancelSpell] : [];
   if (chamberOpen && recipeOpen) return [btn.recipeClose];
+  if (chamberOpen && altarWarn && !fusion) return [btn.altarBack, btn.altarOffer];
   if (chamberOpen) return fusion ? [] : altarMode ? [btn.ascend, btn.recipes, btn.closeAltar, btn.altarL, btn.altarR] : [btn.fuse, btn.closeChamber];
   if (state === "title") {
     if (castleOpen) return castleButtons();
@@ -9693,6 +9817,7 @@ function baseButtons() {
     if (cloudOffer) return [btn.cloudUse, btn.cloudKeep];
     if (gpgAsk) return [btn.gpgYes, btn.gpgNo];
     if (pickRec) return [btn.pickRecOk, ...pickTiles];
+    if (runAsk) return [btn.runNew, btn.runCancel];
     if (starterOpen) return shopBusy ? [] : [btn.starterBuy, btn.starterClose, ...(curDeal().pick ? pickTiles : [])];
     if (adSim || adBusy) return [];
     if (bioOpen) return [btn.bioAvatar, btn.bioName, btn.bioClose, ...(TESTER_RESET ? [btn.resetAll] : [])];
@@ -9702,14 +9827,14 @@ function baseButtons() {
     if (ratesOpen) return [btn.closeRates];
     if (!lobbySettled()) return [];
     const top = [btn.bio, btn.settingsBtn, btn.gemPill, btn.tabCards, btn.tabHome, btn.tabSummon];
-    if (lobbyPage === 0) return [...(playMode === 1 && bossAdAvailable() ? [btn.bossAd] : []), btn.play, btn.modeNormal, btn.modeBoss, btn.challenge, btn.leaderboard, btn.daily, btn.help, btn.getGems, btn.titleBook, btn.missions, btn.castleUp, ...(starterAvailable() ? [btn.starter] : []), ...top].filter(b => !(NO_IAP && (b === btn.getGems || b === btn.gemPill)) || ((NO_IAP || ON_CG) && b === btn.leaderboard));
+    if (lobbyPage === 0) return [...(playMode === 1 && bossAdAvailable() ? [btn.bossAd] : []), ...(playMode === 0 && hasRunSnap() ? [btn.continueRun] : []), btn.play, btn.modeNormal, btn.modeBoss, btn.challenge, btn.leaderboard, btn.daily, btn.help, btn.getGems, btn.titleBook, btn.missions, btn.castleUp, ...(starterAvailable() ? [btn.starter] : []), ...top].filter(b => !(NO_IAP && (b === btn.getGems || b === btn.gemPill)) || ((NO_IAP || ON_CG) && b === btn.leaderboard));
     if (lobbyPage === 1) return [btn.summon, btn.summon10, btn.rates, ...top];
     return [...visibleUpgradeBtns(), btn.mergeGuide, ...top];
   }
   if (state === "gameover") return bossModeOver ? [btn.title] : [btn.again, btn.title];
   if (paused) return [btn.resume, btn.pauseBook, ...(bossMode ? [] : [btn.restart]), btn.quit, btn.sound];
-  const list = [btn.chamber, btn.pause, btn.reroll, ...(training ? [] : [btn.storNext, btn.storPrev])];
-  if (!drag) list.push(btn.next, btn.runes, btn.spell, btn.speed, ...(training ? [] : [btn.altar]), ...(bossMode ? [] : [btn.quests]), ...(TESTER_RESET ? [btn.testCards] : []));
+  const list = [...(chamberShown() ? [btn.chamber] : []), btn.pause, btn.reroll, ...(training ? [] : [btn.storNext, btn.storPrev])];
+  if (!drag) list.push(btn.next, btn.runes, btn.spell, btn.speed, ...(training || !altarShown() ? [] : [btn.altar]), ...(bossMode ? [] : [btn.quests]), ...(TESTER_RESET ? [btn.testCards] : []));
   return list;
 }
 function bubbleBody(x, y, w, h, base, press = 0, R = Math.min(h / 2, 24)) {
@@ -9843,7 +9968,7 @@ function pointerUp(ev) {
   moveCard(d.from, d.index, target[0], target[1]);
 }
 canvas.addEventListener("pointerup", pointerUp);
-canvas.addEventListener("pointercancel", () => { if (altarSpin) { altarSpin = null; altarRotTo = Math.round(altarRot / ALTAR_STEP) * ALTAR_STEP; } wildDrag = null; wildFan = null; cancelDrag(); bookDrag = null; if (lobbySwipe?.btn) lobbySwipe.btn.down = false; lobbySwipe = null; });
+canvas.addEventListener("pointercancel", () => { if (spell && spell.drawing) { spell.drawing = false; spell.settle = RUNE_SETTLE; } if (altarSpin) { altarSpin = null; altarRotTo = Math.round(altarRot / ALTAR_STEP) * ALTAR_STEP; } wildDrag = null; wildFan = null; cancelDrag(); bookDrag = null; if (lobbySwipe?.btn) lobbySwipe.btn.down = false; lobbySwipe = null; });
 canvas.addEventListener("wheel", ev => {
   if (testPick) { testPick.scroll = (testPick.scroll || 0) + ev.deltaY; ev.preventDefault(); }
   else if (bookOpen) { bookScroll += ev.deltaY; ev.preventDefault(); }
@@ -9853,9 +9978,9 @@ canvas.addEventListener("wheel", ev => {
   else if (state === "title" && lobbyPage === -1) { cardsScroll = clamp(cardsScroll + ev.deltaY, 0, cardsMaxScroll()); ev.preventDefault(); }
 }, { passive: false });
 document.addEventListener("keydown", ev => {
-  if (nameOpen) { if (ev.key === "Escape" && !nameFirst) closeNameBox(); return; }
-  if (state === "title" && !bookOpen && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) setLobbyPage(lobbyPage + (ev.key === "ArrowRight" ? 1 : -1));
-  if (ev.key === "Escape") { if (bookOpen) bookOpen = false; else if (recipeOpen) recipeOpen = false; else if (chamberOpen && !fusion) closeChamber(); else if (state === "wave" || state === "break") paused = !paused; }
+  if (nameOpen) { if (ev.key === "Escape") closeTopPanel(); return; }
+  if (state === "title" && !topPanel() && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) setLobbyPage(lobbyPage + (ev.key === "ArrowRight" ? 1 : -1));
+  if (ev.key === "Escape") { if (panelBusy()) return; if (!closeTopPanel() && (state === "wave" || state === "break")) { paused = true; playUi("ui_pick"); } } // same registry as Android Back (no exit prompt on the web)
 });
 
 function update(dt) {
@@ -9868,7 +9993,11 @@ function update(dt) {
   if (bossSlowT > 0) { bossSlowT = Math.max(0, bossSlowT - realDt); dt *= 0.3 + 0.7 * (1 - bossSlowT / 1.4); }
   hitFlash = Math.max(0, hitFlash - realDt * 3.5); hitStopCd = Math.max(0, hitStopCd - realDt);
   if (hitStopT > 0) { hitStopT = Math.max(0, hitStopT - realDt); dt *= 0.06; }
-  if (gameSpeed === 2 && !spellSlow && !reviveOffer && !speedOffer && !relicOffer && (state === "wave" || state === "break")) dt *= 2;
+  const speedBase = gameSpeed === 2 && !spellSlow && !reviveOffer && !speedOffer && !relicOffer && (state === "wave" || state === "break") ? 2 : 1;
+  // rune bullet-time: while a stroke is being drawn on a special boss, ease the fight down to x0.5; back to normal at once when the stroke ends
+  const runeDraw = !!(spell && spell.drawing && dragonActive());
+  runeBT = runeDraw ? Math.min(1, runeBT + realDt / RUNE_BT_EASE) : 0;
+  dt *= speedBase + (RUNE_BT_SPEED - speedBase) * (runeBT * runeBT * (3 - 2 * runeBT));
   const doomDt = dt;
   if (doom && !doom.hit) dt *= 0.3;
   time += dt;
@@ -10311,13 +10440,15 @@ function drawHud() {
     if (!fusion && altarMode) { drawBtn(btn.ascend, altarCards().length < 2); drawBtn(btn.recipes); drawBtn(btn.closeAltar); drawBtn(btn.altarL); drawBtn(btn.altarR); }
     else if (!fusion) { drawBtn(btn.fuse, chamberCount() < 3); drawBtn(btn.closeChamber); }
     if (recipeOpen) drawRecipeBook();
+    if (altarWarn && !fusion) drawAltarWarn();
   } else {
-    drawBtn(btn.chamber); drawBtn(btn.pause); drawBtn(btn.reroll, gold < rerollPrice());
+    if (chamberShown()) drawBtn(btn.chamber); drawBtn(btn.pause); drawBtn(btn.reroll, gold < rerollPrice());
     drawSellBox();
   }
   if (!drag && !paused && !chamberOpen && !spell) {
-    if (!training) drawAltarBtn(btn.altar);
+    if (!training && altarShown()) drawAltarBtn(btn.altar);
     btn.spell.label = spellCd > 0 ? `Spell ${Math.ceil(spellCd)}s` : "Spell";
+    if (cureHintOn() && !spell) { drawCureGlow(btn.spell); drawCureGlow(btn.runes); }
     drawBtn(btn.spell, spellCd > 0);
     if (spellCd > 0) { const b = btn.spell; rrect(b.x + 10, b.y + b.h - 12, (b.w - 20) * (1 - spellCd / SPELL_COOLDOWN), 6, 3); ctx.fillStyle = "#c9a6ff"; ctx.fill(); }
     if (quickT > 0) { const b = btn.next, pl = 0.5 + 0.5 * Math.sin(time * 14); ctx.save(); ctx.shadowColor = `rgba(255,216,74,${0.7 + 0.3 * pl})`; ctx.shadowBlur = 16 + 10 * pl; rrect(b.x - 3, b.y - 3, b.w + 6, b.h + 6, 16); ctx.strokeStyle = `rgba(255,216,74,${0.7 + 0.3 * pl})`; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); }
@@ -10378,6 +10509,14 @@ function drawChamber() {
     text(`3 cards: ${CHAMBER_CHANCE[3]}%   4 cards: ${CHAMBER_CHANCE[4]}%   5 cards: ${CHAMBER_CHANCE[5]}%`, W / 2, 462, 24, PARCH, { outline: 6 });
     text("Success creates one Myth card. Add a Myth for a Legend!", W / 2, 498, 20, hexA(PARCH, 0.8), { outline: 5 });
   }
+}
+function drawCureGlow(b) { // pulsing purple halo + "CURE" tag around a button while a stage-boss curse waits for its cure
+  const p = 0.5 + 0.5 * Math.sin(time * 6), sp = SPELLS[CURSES[cureHint].cure];
+  ctx.save(); ctx.shadowColor = hexA(sp.color, 0.9); ctx.shadowBlur = LOWFX() ? 0 : 14 + 14 * p;
+  rrect(b.x - 5 - 3 * p, b.y - 5 - 3 * p, b.w + 10 + 6 * p, b.h + 10 + 6 * p, 18); ctx.strokeStyle = hexA("#d9a8ff", 0.55 + 0.45 * p); ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
+  const tx = b.x + b.w / 2, ty = b.y + b.h + 16 + 2 * p;
+  rrect(tx - 46, ty - 13, 92, 26, 13); ctx.fillStyle = "rgba(40,16,60,0.92)"; ctx.fill(); ctx.strokeStyle = sp.color; ctx.lineWidth = 2; ctx.stroke();
+  text("CURE", tx, ty + 1, 16, "#f0dcff", { weight: 900, baseline: "middle" });
 }
 function drawAltarBtn(b) {
   // no "recipe ready" hint on purpose: players discover Divine recipes themselves
@@ -10543,6 +10682,18 @@ function drawAltarIntro(dt) {
   drawBtn(btn.aiOpen); drawBtn(btn.aiLater);
   ctx.restore();
 }
+function drawAltarWarn() { PANEL_DARK++; try {
+  dim(0.62);
+  const w = 640, h = 470, x = W / 2 - w / 2, y = H / 2 - h / 2 - 40, a = altarWarn;
+  questFrame(x, y, w, h, 24);
+  text("Unstable Offering", W / 2, y + 74, 36, INK, { font: DISPLAY, weight: 900 });
+  const lines = a.dup ? [`You already have ${EL[a.dup].name}.`, "Only one of each Divine card!", "Offer these cards anyway? They will be lost."]
+    : ["The altar hums unstably —", "no known recipe matches.", "Offer these cards anyway?"];
+  lines.forEach((l, i) => text(l, W / 2, y + 150 + i * 40, 24, "#6b3a22", { weight: 700 }));
+  text(`${a.n} card${a.n === 1 ? "" : "s"} will be destroyed if you offer them.`, W / 2, y + 290, 20, "#ff8a6a", { weight: 700 });
+  btn.altarBack.x = x + 40; btn.altarOffer.x = x + w - 40 - btn.altarOffer.w; btn.altarBack.y = btn.altarOffer.y = y + h - 116;
+  drawBtn(btn.altarBack); drawBtn(btn.altarOffer);
+} finally { PANEL_DARK--; } }
 function drawRecipeBook() {
   dim(0.8);
   // text-only list: ingredient names (green when that card is on your board) = result name
@@ -10601,7 +10752,7 @@ function wrapText(s, x, y, maxW, size, lh) {
 function dim(a) { ctx.fillStyle = `rgba(15,8,20,${a})`; ctx.fillRect(0, -TOP, W, H + TOP); panelPopApply(); }
 // ---- Panel pop: when a panel opens, everything drawn after its dim() scales in with a small bounce (reset at frame end) ----
 const POP = { t: 9, n: 0, applied: false, dur: 0.24 };
-const openPanels = () => [gpgAsk, shopOpen, castleOpen, missionsOpen, settingsOpen, dailyOpen, questsOpen, paused, chamberOpen, bookOpen, chalOpen, bioOpen, starterOpen, ratesOpen, cardInfo, relicOffer, speedOffer, reviveOffer, altarIntro, bringPick, testPick].filter(Boolean).length;
+const openPanels = () => PANELS.reduce((n, p) => { try { return n + (p.panel && p.on() ? 1 : 0); } catch (e) { return n; } }, 0);
 function panelPopFrame(dt) { const n = openPanels(); if (n > POP.n) POP.t = 0; POP.n = n; POP.t += dt; POP.applied = false; }
 function panelPopApply() {
   if (POP.applied || POP.t >= POP.dur) return; POP.applied = true;
@@ -10784,13 +10935,17 @@ function drawBook() {
   const top = by + 96, bottom = by + bh - 110, left = bx + 46;
   ctx.save(); ctx.beginPath(); ctx.rect(bx + 12, top - 12, bw - 24, bottom - top + 12); ctx.clip();
   const lines = bookLines();
-  let total = 0; for (const l of lines) total += l.gap || l.h || Math.max(...l.segs.map(s => s[2])) * 1.4;
+  let total = 0, cureY = -1; for (const l of lines) { if (l.rune && cureHintOn() && CURSES[cureHint].cure === l.rune) cureY = total; total += l.gap || l.h || Math.max(...l.segs.map(s => s[2])) * 1.4; }
+  if (bookCureJump && bookTab === "runes" && cureY >= 0) { bookScroll = Math.max(0, cureY - 40); bookCureJump = false; }
   bookScroll = clamp(bookScroll, 0, Math.max(0, total - (bottom - top)));
   let y = top - bookScroll;
   for (const l of lines) {
     if (l.gap) { y += l.gap; continue; }
     if (l.rune) {
       const sp = SPELLS[l.rune];
+      if (cureHintOn() && CURSES[cureHint].cure === l.rune) { const p = 0.5 + 0.5 * Math.sin(time * 6);
+        rrect(left - 14, y - 2, bw - 64, l.h - 2, 16); ctx.fillStyle = hexA(sp.color, 0.16 + 0.12 * p); ctx.fill(); ctx.strokeStyle = hexA(sp.color, 0.6 + 0.4 * p); ctx.lineWidth = 4; ctx.stroke();
+        rrect(left + bw - 250, y + 4, 168, 30, 15); ctx.fillStyle = sp.color; ctx.fill(); text(`CURES ${CURSES[cureHint].name.toUpperCase()}`, left + bw - 166, y + 20, 13, "#fff", { weight: 900, baseline: "middle", outline: 3, outlineColor: "#3a1650" }); }
       rrect(left, y + 6, 150, 138, 14); ctx.fillStyle = "#2a1640"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
       drawRuneIcon(sp, left + 30, y + 30, 90, 90);
       text(sp.name, left + 172, y + 46, 32, shade(sp.color, -0.3), { align: "left", font: DISPLAY, weight: 900 });
@@ -10848,9 +11003,10 @@ window.addEventListener("resize", applyLayout);
 let appAway = false;
 function setAway(away) {
   appAway = !!away;
+  if (away) try { snapRun(); } catch (e) {} // T13 (Android onPause / tab hidden)
   if (away) shakeT = 0;
   if (!Sfx.ctx) return;
-  if (away) { if (Sfx.ctx.state === "running") Sfx.ctx.suspend(); }
+  if (away) { if (Sfx.ctx.state === "running") Sfx.ctx.suspend(); for (const m of Object.values(MUSIC_EL)) { clearTimeout(m.stopT); try { m.el.pause(); } catch (e) {} } }
   else if (Sfx.ctx.state === "suspended") Sfx.ctx.resume();
 }
 document.addEventListener("visibilitychange", () => setAway(document.hidden));
@@ -10885,7 +11041,7 @@ let lobbyT = 0, lobbyUiDt = 0, fadeIn = 0;
 const sweepCanvas = document.createElement("canvas"); sweepCanvas.width = 200; sweepCanvas.height = 310;
 const sweepCtx = sweepCanvas.getContext("2d");
 function lobbyView() { const FH = H + TOP, s = Math.max(W / 1080, FH / 1920); return { s, ox: (W - 1080 * s) / 2, oy: (FH - 1920 * s) / 2 - TOP }; }
-function goToLobby() { if (training || (tut && tut.ch === "train")) { training = false; tut = null; } endBossRun(); paused = false; questsOpen = false; bringPick = null; state = "title"; clearBoard(); fadeIn = 0.6; lobbyPage = 0; lobbyPos = 0; summonReveal = null; ratesOpen = false; cardInfo = null; shopOpen = false; shopConfirm = null; dailyOpen = false; bioOpen = false; missionsOpen = false; settingsOpen = false; speedOffer = false; gameSpeed = 1; }
+function goToLobby() { snapRun(); runSnapOn = false; if (training || (tut && tut.ch === "train")) { training = false; tut = null; } endBossRun(); paused = false; questsOpen = false; bringPick = null; state = "title"; clearBoard(); fadeIn = 0.6; lobbyPage = 0; lobbyPos = 0; summonReveal = null; ratesOpen = false; cardInfo = null; shopOpen = false; shopConfirm = null; dailyOpen = false; bioOpen = false; missionsOpen = false; settingsOpen = false; speedOffer = false; gameSpeed = 1; }
 
 function drawLobbyCard(i, dy) {
   const [key, rarity, x, cy, deg] = LOBBY_CARDS[i], slot = key && LOBBY["card_" + key], back = !key;
@@ -10994,7 +11150,7 @@ function lobbyDown(p) {
 function lobbyMove(p) {
   const s = lobbySwipe, dx = p.x - s.x0;
   if (cardInfo) { const dy = p.y - s.y0; if (Math.abs(dy) > 8) { s.vscroll = true; if (s.btn) s.btn.down = false; cardInfo.scroll = clamp((s.scroll0 ?? (s.scroll0 = cardInfo.scroll || 0)) - dy, 0, cardInfo.maxScroll || 0); } return; }
-  if (summonReveal || ratesOpen || cardInfo || castleOpen || shopOpen || dailyOpen || bioOpen || guide || settingsOpen || exitAsk || gpgAsk || tutBlocking()) return;
+  if (topPanel() || tutBlocking()) return; // any registered modal blocks lobby swipes
   if (missionsOpen) { if (missionsTab === 1) { const dy = p.y - s.y0; if (Math.abs(dy) > 10) { s.vscroll = true; if (s.btn) s.btn.down = false; achScroll = (s.scroll0 ?? (s.scroll0 = achScroll)) - dy; } } return; }
   const dy = p.y - s.y0;
   if (s.onPlay) {
@@ -11809,15 +11965,57 @@ function drawExitAskBody() {
   exitYesBtn.x = x + 40; exitNoBtn.x = x + w - 40 - exitNoBtn.w; exitYesBtn.y = exitNoBtn.y = y + h - 110;
   drawBtn(exitYesBtn); drawBtn(exitNoBtn);
 }
-const BACK_CLOSERS = ["gpgNo", "deleteNo", "cuClose", "recipeClose", "shopCancel", "closeRates", "closeInfo", "revealOk", "settingsClose", "shopClose", "starterClose", "dailyClose", "bioClose", "chalClose", "missionsClose", "questsClose", "testClose", "speedNo", "aiLater", "guideClose", "closeBook", "cancelSpell", "closeAltar", "resume"];
+// ---- Panel registry (M5): every modal in one ordered list, top-most first. Android Back, ESC, the panel-pop count and
+// lobby swipe blocking all read it, so they agree on what is open. `close` = the button a Back/ESC press taps (only while
+// that button is on screen), a function, or null = must be answered (Back is swallowed). `panel` = counted by openPanels().
+const PANELS = [
+  { id: "exit", on: () => exitAsk, close: () => { exitAsk = false; }, panel: true },
+  { id: "name", on: () => nameOpen, close: () => { if (!nameFirst) closeNameBox(); } },
+  { id: "pickRec", on: () => pickRec, close: null, panel: true },
+  { id: "delete", on: () => deleteAsk, close: "deleteNo", panel: true },
+  { id: "settings", on: () => settingsOpen, close: "settingsClose", panel: true },
+  { id: "test", on: () => testPick, close: "testClose", panel: true },
+  { id: "speed", on: () => speedOffer, close: "speedNo", panel: true },
+  { id: "revive", on: () => reviveOffer, close: null, panel: true },
+  { id: "altarIntro", on: () => altarIntro && state !== "title", close: "aiLater", panel: true },
+  { id: "relic", on: () => relicOffer && state !== "title", close: null, panel: true },
+  { id: "challenge", on: () => chalOpen && state === "title", close: "chalClose", panel: true },
+  { id: "missions", on: () => missionsOpen, close: "missionsClose", panel: true },
+  { id: "quests", on: () => questsOpen && state !== "title", close: "questsClose", panel: true },
+  { id: "companion", on: () => bringPick && state !== "title", close: null, panel: true },
+  { id: "guide", on: () => guide, close: "guideClose" },
+  { id: "book", on: () => bookOpen, close: "closeBook", panel: true },
+  { id: "spell", on: () => spell, close: "cancelSpell" },
+  { id: "recipes", on: () => chamberOpen && recipeOpen, close: "recipeClose", panel: true },
+  { id: "altarWarn", on: () => chamberOpen && altarWarn && !fusion, close: "altarBack", panel: true },
+  { id: "chamber", on: () => chamberOpen, close: () => { if (fusion) return; if (altarMode) btn.closeAltar.onTap(); else closeChamber(); }, panel: true },
+  { id: "castle", on: () => castleOpen, close: () => { castleOpen = false; playUi("ui_pick"); }, panel: true },
+  { id: "shopConfirm", on: () => shopOpen && shopConfirm, close: "shopCancel", panel: true },
+  { id: "shop", on: () => shopOpen, close: "shopClose", panel: true },
+  { id: "cloud", on: () => cloudOffer && state === "title", close: null, panel: true },
+  { id: "gpg", on: () => gpgAsk, close: "gpgNo", panel: true },
+  { id: "runAsk", on: () => runAsk && state === "title", close: "runCancel", panel: true },
+  { id: "deal", on: () => starterOpen, close: "starterClose", panel: true },
+  { id: "bio", on: () => bioOpen, close: "bioClose", panel: true },
+  { id: "daily", on: () => dailyOpen, close: "dailyClose", panel: true },
+  { id: "cardInfo", on: () => cardInfo, close: "closeInfo", panel: true },
+  { id: "summon", on: () => summonReveal, close: "revealOk" },
+  { id: "rates", on: () => ratesOpen, close: "closeRates", panel: true },
+  { id: "pause", on: () => paused && state !== "title" && state !== "gameover", close: "resume", panel: true },
+];
+const topPanel = () => PANELS.find(p => { try { return !!p.on(); } catch (e) { return false; } }) || null;
+const panelBusy = () => !!(drag || fusion || adSim || adBusy || shopBusy || deleting);
+function closeTopPanel() { // true = a panel was open (closed, or it must be answered)
+  const p = topPanel(); if (!p) return false;
+  if (typeof p.close === "function") p.close();
+  else if (typeof p.close === "string") { const b = btn[p.close]; if (b && visibleButtons().includes(b)) b.onTap(); }
+  return true;
+}
 window.onBackKey = function () {
   try {
-    if (exitAsk) { exitAsk = false; return true; }
-    if (nameOpen) { if (!nameFirst) closeNameBox(); return true; }
-    if (drag || fusion || adSim || adBusy || shopBusy || deleting || pickRec) return true; // the Pick 2 recovery panel must be answered
-    const vis = visibleButtons();
-    for (const k of BACK_CLOSERS) { const b = btn[k]; if (b && vis.includes(b)) { b.onTap(); return true; } }
-    if (castleOpen) { castleOpen = false; return true; }
+    const p = topPanel();
+    if (panelBusy() && !(p && p.id === "exit")) return true;
+    if (closeTopPanel()) return true;
     if ((state === "wave" || state === "break") && !paused) { paused = true; playUi("ui_pick"); return true; }
     if (state === "title" || state === "gameover") { exitAsk = true; playUi("ui_pick"); return true; }
     return true;
@@ -12823,6 +13021,16 @@ function drawPickGrid(x, w, ty, th, dt, max) { // 5 x 2 grid of every Special: t
     const nudge = pickDeny && !pickDeny.el && lobbyT - pickDeny.t < 0.6;
     text(nudge ? `Pick ${max} card${max > 1 ? "s" : ""} first!` : `Picked ${dealPicks.length} / ${max}` + (dealPicks.length ? `: ${dealPicks.map(e => EL[e].name).join(" + ")}` : ""), W / 2, ty + th + 22, nudge ? 20 : 18, nudge ? "#c0392b" : dealPicks.length === max ? "#2f9a3a" : "#7a3fb0", { weight: 900 });
 }
+function drawRunAsk() { PANEL_DARK++; try {
+  dim(0.6);
+  const w = 600, h = 400, x = W / 2 - w / 2, y = H / 2 - h / 2, r = save.run;
+  questFrame(x, y, w, h, 24);
+  text("Start a new run?", W / 2, y + 76, 38, INK, { font: DISPLAY, weight: 900 });
+  text(`Your saved run (Wave ${waveLabel(((r && r.wave) || 0) + 1)}) will be lost.`, W / 2, y + 150, 21, "#6b3a22", { weight: 700 });
+  text("Tap Cancel, then Continue Run to keep playing it.", W / 2, y + 184, 19, "#6b3a22", { weight: 600 });
+  btn.runNew.x = x + 40; btn.runCancel.x = x + w - 40 - btn.runCancel.w; btn.runNew.y = btn.runCancel.y = y + h - 120;
+  drawBtn(btn.runNew); drawBtn(btn.runCancel);
+} finally { PANEL_DARK--; } }
 function drawPickRec(dt) { PANEL_DARK++; try { drawPickRecBody(dt); } finally { PANEL_DARK--; } }
 function drawPickRecBody(dt) {
   const need = pickRecNeed(), w = W - 80, h = 640, x = 40, y = Math.max(96, H / 2 - h / 2);
@@ -13544,7 +13752,7 @@ function drawLobbyUi() {
 let playMode = 0, playModeT = 0, playDrag = 0, lobbyBossK = 0, playSliderLast = 0;
 function setPlayMode(m) { if (playMode !== m) { playMode = m; playUi("ui_pick"); } }
 async function tapPlay() {
-  if (playMode === 0) { if (!save.trained && !(save.tut && save.tut.run1)) startTraining(); else startRun(); fadeIn = 0.6; return; }
+  if (playMode === 0) { if (!save.trained && !(save.tut && save.tut.run1)) startTraining(); else if (hasRunSnap()) { runAsk = true; playUi("ui_pick"); return; } else newCampaignRun(); fadeIn = 0.6; return; }
   if (!(await timeOk())) return;
   if (bossReadyIn() > 0) { btn.play.shake = 1; shopToast = { text: `Boss Break Out is resting: ${fmtTime(bossReadyIn())}`, color: "#ff9a7a", t: 0 }; return; }
   startBossRun();
@@ -13562,7 +13770,7 @@ function drawPlaySlider() {
   ctx.save(); rrect(b.x, b.y + press, b.w, b.h, 24); ctx.clip();
   const nx = b.x - pos * b.w;
   ctx.fillStyle = b.down ? "#d9a838" : GOLD; ctx.fillRect(nx, b.y + press, b.w, b.h);
-  text("PLAY", nx + b.w / 2, b.y + press + b.h / 2, 40 + Math.sin(lobbyT * 3) * 1.5, INK, { font: DISPLAY, weight: 900, baseline: "middle" });
+  { const snap = hasRunSnap(); text(snap ? "NEW RUN" : "PLAY", nx + b.w / 2, b.y + press + b.h / 2, (snap ? 34 : 40) + Math.sin(lobbyT * 3) * 1.5, INK, { font: DISPLAY, weight: 900, baseline: "middle" }); }
   const bx = b.x + (1 - pos) * b.w, cy = b.y + press + b.h / 2;
   const g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h); g.addColorStop(0, wait ? "#5a2a2a" : "#e04a30"); g.addColorStop(1, wait ? "#3a1414" : "#8e1e14");
   ctx.fillStyle = g; ctx.fillRect(bx, b.y + press, b.w, b.h);
@@ -13586,6 +13794,11 @@ function drawPlaySlider() {
   text("Boss Break Out", W / 2 + mw / 2, my + 21, 19, pos > 0.5 ? "#fff2d0" : "#ffb59a", { weight: 900, baseline: "middle", outline: 4 });
   if (pos < 0.5 && !wait) { const ex = W / 2 + mw - 6, ey = my - 2 - Math.abs(Math.sin(lobbyT * 4)) * 4; circle(ex, ey, 12, INK); circle(ex, ey, 10, "#e0533f"); text("!", ex, ey + 1, 17, "#fff", { weight: 900, baseline: "middle" }); }
   const dy = my;
+  if (pos < 0.5 && hasRunSnap()) { // T13: Continue Run above the mode switch
+    const c = btn.continueRun, r = save.run; c.w = 340; c.h = 64; c.x = W / 2 - c.w / 2; c.y = my - 78; c.label = `▶ Continue Run · Wave ${waveLabel(r.wave + 1)}`; c.size = 23;
+    ctx.save(); ctx.globalAlpha = 1 - pos * 2; ctx.shadowColor = `rgba(110,230,110,${0.45 + 0.35 * pul})`; ctx.shadowBlur = LOWFX() ? 0 : 18; rrect(c.x, c.y, c.w, c.h, 20); ctx.fillStyle = "rgba(108,197,106,0.01)"; ctx.fill(); ctx.restore();
+    drawBtn(c);
+  }
   if (pos > 0.5) {
     if (!wait && save.bossBest) text(`Best: ${save.bossBest} bosses`, W / 2, dy - 22, 18, "#ffb08a", { weight: 800, outline: 5 });
     if (wait && bossAdAvailable()) { const a = btn.bossAd; a.w = 240; a.h = 56; a.x = W / 2 - 120; a.y = dy - 72; a.label = save.noAds ? "Play now (No Ads)" : "▶ Watch ad: play now"; a.size = 20; drawBtn(a); }
@@ -13935,11 +14148,22 @@ const TUT = {
     { t: "Specials and more", b: "Special cards from Summon or the Shop are strong totems: place them next to your best cards. Quests (under 2X) give gems during a run, and Pause opens the Spellbook with every recipe." },
     { t: "Training complete!", b: "You are ready! You earned 100 gems. Tap Got it! to return to the lobby, then tap PLAY for your first real run." },
   ],
+  sboss: [
+    { t: "Special boss!", b: "Your cards can't hurt this one! Tap Spell and draw the rune shown in the DRAW box (under Next Wave). Time slows down while your finger is drawing. Break every rune to win." },
+  ],
   boss: [
     { t: "Boss wave!", b: "Every 10th wave a boss appears. Beat it to clear the stage: you earn 20 gems for Summon, and the map changes to a new land with new enemies." },
     { t: "Special cards", b: "Special cards from Summon or the Shop can show up in the shop during runs. They are very strong, but they can't be merged or fused." },
   ],
 };
+// first launch: a short 7-panel training (6 moves); the owl replays the full 17-step one (save.tut.full)
+TUT.trainShort = [
+  { ...TUT.train[1], t: "Welcome, defender!", b: "Monsters march on your castle in endless waves. Let's learn the basics!\nYour first card is FREE: drag a Fire card from the shop at the bottom UP into your storage row." },
+  TUT.train[2], TUT.train[3], TUT.train[6], TUT.train[7], TUT.train[8],
+  { t: "Training complete!", b: "You are ready! You earned 100 gems. New tools unlock as you play: the Fusion Chamber at wave 5, Relics and Blessings at wave 10, the Divine Altar at wave 25. Tap Got it! and then PLAY." },
+];
+let trainShort = false;
+const tutList = () => tut.ch === "train" && trainShort ? TUT.trainShort : TUT[tut.ch];
 let tut = null;
 let training = false, trainFlags = {}, trainBoss = "dragon";
 const trainFires = () => [...rows.active, ...rows.storage].filter(c => c && c.element === "fire" && c.rarity === 0).length;
@@ -13980,7 +14204,7 @@ function trainGive(el, r) {
   fxs.push(new Fx("burst", { x: q.x, y: q.y, color: RARITY_COLORS[r] || GOLD, radius: 90, duration: 0.4 })); playUi("ui_place");
 }
 function startTraining() {
-  startRun(); training = true; trainFlags = {}; bringPick = null; storagePage = 0; storageX = 0;
+  startRun(); training = true; trainShort = !(save.tut && save.tut.full); trainFlags = {}; bringPick = null; storagePage = 0; storageX = 0;
   trainShop(["fire", "fire", "fire"]);
   trainBoss = Math.random() < 0.5 ? "dragon" : "kraken";
   new SpriteAnim(trainBoss === "kraken" ? KRAKEN_DEF : DRAGON_DEF, trainBoss === "kraken" ? KRAKEN_DIR : DRAGON_DIR).ready();
@@ -13993,20 +14217,56 @@ function trainStartBoss() {
 }
 function endTraining(done) {
   if (done && !save.trainReward) { save.trainReward = true; save.gems += 100; }
-  save.trained = true; for (const k of ["run1", "merge", "spells", "chamber"]) save.tut[k] = true; writeSave();
+  save.trained = true; for (const k of trainShort ? ["run1"] : ["run1", "merge", "spells", "chamber", "sboss"]) save.tut[k] = true; delete save.tut.full; writeSave(); // short training leaves the later tips to appear in play
   training = false; tut = null; goToLobby();
   if (done) showBanner("Training complete!", GOLD);
 }
-const tutStep = () => tut && TUT[tut.ch][tut.i];
+const tutStep = () => tut && tutList()[tut.i];
 const tutBlocking = () => !!tut && !tutStep().wait;
 function tutNext() {
   tut.i++; tut.t = 0; playUi("ui_pick");
-  if (tut.i >= TUT[tut.ch].length) { const ch = tut.ch; save.tut[ch] = true; writeSave(); tut = null; if (ch === "train") endTraining(true); return; }
-  const st = TUT[tut.ch][tut.i]; if (st.setup) st.setup();
+  if (tut.i >= tutList().length) { const ch = tut.ch; save.tut[ch] = true; writeSave(); tut = null; if (ch === "train") endTraining(true); return; }
+  const st = tutList()[tut.i]; if (st.setup) st.setup();
 }
-function tutSkipAll() { const tr = tut && tut.ch === "train"; for (const k of Object.keys(TUT)) save.tut[k] = true; writeSave(); tut = null; if (tr) endTraining(false); }
-function tutStart(ch) { tut = { ch, i: 0, t: 0 }; cancelDrag(); const st = TUT[ch][0]; if (st.setup) st.setup(); }
+function tutSkipAll() { const tr = tut && tut.ch === "train"; for (const k of Object.keys(TUT)) if (k !== "trainShort") save.tut[k] = true; writeSave(); tut = null; if (tr) endTraining(false); }
+function tutStart(ch) { tut = { ch, i: 0, t: 0 }; cancelDrag(); const st = tutList()[0]; if (st.setup) st.setup(); }
+// ---- gradual unlocks: Chamber (wave 5), Relics & Blessings (wave 10), Altar (wave 25, own intro popup), Specials (after run 1) ----
+const chamberShown = () => training || bossMode || wave >= UNLOCK_WAVE.chamber || unlocked("chamber");
+const altarShown = () => bossMode || wave >= UNLOCK_WAVE.altar || unlocked("altar");
+const UNLOCK_WAVE = { chamber: 5, relics: 10, altar: 25 };
+const unlocked = k => !!(save.unlk && save.unlk[k]) || (UNLOCK_WAVE[k] && save.best >= UNLOCK_WAVE[k]) || (k === "altar" && !!save.altarIntro);
+const UNLOCK_TIP = {
+  chamber: { t: "Fusion Chamber unlocked!", b: "Fuse 3-5 Epic cards into a Myth card. Tap Chamber at the top.", hl: () => btn.chamber },
+  relics: { t: "Relics & Blessings unlocked!", b: "Beat this stage's boss to pick a Relic, then a Blessing for the next stage." },
+  specials: { t: "Special cards unlocked!", b: "Get Specials from Summon or the Shop. Each run you can bring one along as a Companion." },
+};
+let unlockTip = null;
+function unlock(k) {
+  if (!save.unlk) save.unlk = {}; if (save.unlk[k]) return; save.unlk[k] = true; writeSave();
+  if (UNLOCK_TIP[k]) { unlockTip = { k, t: 0 }; playUi("ui_pick"); }
+}
+function unlockCheck() {
+  if (training || unlockTip) return;
+  if ((state === "break" || state === "wave") && !bossMode) {
+    for (const k of ["chamber", "relics"]) if (!unlocked(k) && wave >= UNLOCK_WAVE[k] && !(k === "relics" && state !== "wave")) { unlock(k); return; }
+  }
+  if (state === "title" && save.unlk && save.unlk.runDone && !save.unlk.specials && lobbyPage === 0 && fadeIn <= 0 && !openPanels() && !tut) unlock("specials");
+}
+function drawUnlockTip(dt) {
+  if (!unlockTip) return; const u = unlockTip, d = UNLOCK_TIP[u.k]; u.t += dt;
+  if (u.t > 6.5) { unlockTip = null; return; }
+  const a = Math.min(1, u.t / 0.25, (6.5 - u.t) / 0.4), w = W - 60, h = 112, x = 30, y = (state === "title" ? 470 : HUD_H + 96) - (1 - Math.min(1, u.t / 0.25)) * 30;
+  ctx.save(); ctx.globalAlpha = a;
+  const b = d.hl && d.hl(); if (b && state !== "title") { const p = 0.5 + 0.5 * Math.sin(u.t * 6); rrect(b.x - 5, b.y - 5, b.w + 10, b.h + 10, 16); ctx.strokeStyle = `rgba(255,215,106,${0.5 + 0.5 * p})`; ctx.lineWidth = 4 + 2 * p; ctx.stroke(); }
+  ctx.shadowColor = "rgba(242,193,78,0.7)"; ctx.shadowBlur = LOWFX() ? 0 : 18; rrect(x, y, w, h, 20); ctx.fillStyle = "rgba(24,12,34,0.94)"; ctx.fill(); ctx.shadowBlur = 0;
+  rrect(x, y, w, h, 20); ctx.strokeStyle = GOLD; ctx.lineWidth = 3; ctx.stroke();
+  circle(x + 52, y + h / 2, 34, GOLD); text("NEW", x + 52, y + h / 2 + 1, 20, "#2a1a12", { weight: 900, baseline: "middle" });
+  text(d.t, x + 100, y + 38, 26, GOLD, { font: DISPLAY, weight: 900, align: "left", outline: 4 });
+  text(d.b, x + 100, y + 78, 18, "#f3e3c3", { weight: 700, align: "left" });
+  ctx.restore();
+}
 function tutCheck() {
+  unlockCheck();
   if (guide || bringPick) return;
   if (!save.guide && !tut && state === "break" && wavesCleared >= 1 && !paused && !bookOpen && !chamberOpen && !spell && !drag && !fusion && !doom) { openGuide(true); return; }
   if (tut) { const st = tutStep(); if (st.wait && st.wait()) tutNext(); return; }
@@ -14025,7 +14285,8 @@ function tutCheck() {
   if (!seen("run1") && state === "break" && wave === 0) tutStart("run1");
   else if (!seen("merge") && state === "break" && wavesCleared >= 1) tutStart("merge");
   else if (!seen("spells") && state === "break" && wavesCleared >= 2) tutStart("spells");
-  else if (!seen("chamber") && [...rows.active, ...rows.storage].some(c => c && EL[c.element].tier === 3)) tutStart("chamber");
+  else if (!seen("chamber") && unlocked("chamber") && [...rows.active, ...rows.storage].some(c => c && EL[c.element].tier === 3)) tutStart("chamber");
+  else if (!seen("sboss") && !training && dragonActive() && !spell) tutStart("sboss");
   else if (!seen("boss") && state === "wave" && spawners.some(s => s.wave % STAGE_LEN === 0)) tutStart("boss");
 }
 function drawTut(dt) {
@@ -14057,7 +14318,7 @@ function drawTut(dt) {
   else if (hl.y + hl.h / 2 < H / 2) py = Math.min(H - ph - 20, hl.y + hl.h + 44);
   else py = Math.max(84, hl.y - ph - 44);
   questFrame(px, py, pw, ph, 22);
-  const list = TUT[tut.ch];
+  const list = tutList();
   text(`${tut.i + 1} / ${list.length}`, px + pw - 24, py + 36, 18, "#a08060", { align: "right", weight: 700 });
   text(st.t, px + 24, py + 52, 32, INK, { align: "left", font: DISPLAY, weight: 900 });
   lines.forEach((l, i) => text(l, px + 24, py + 98 + i * lh, size, "#4a2c1c", { align: "left", weight: 600 }));
@@ -14374,7 +14635,7 @@ function frame(now) {
       text(`Sell for +${sellOf(drag.card.element, drag.card.rarity)} g`, clamp(drag.card.x, 120, W - 120), drag.card.y - CARD_H / 2 - 18, 26, GOLD, { weight: 700, outline: 6 });
   }
   drawOverlays(); drawFilm();
-  tutCheck(); if (tut) drawTut(dt);
+  tutCheck(); if (tut) drawTut(dt); drawUnlockTip(dt);
   if (guide) drawGuide(dt);
   if (reviveOffer && state !== "title") drawReviveOffer();
   if (missionsOpen && state === "title") drawMissions(dt);
@@ -14392,6 +14653,7 @@ function frame(now) {
   if (state === "title" && !pickRec && !gpgAsk && !cloudOffer && !openPanels() && !exitAsk && !nameOpen && !summonReveal && !deleteAsk && !tutBlocking()) { const t = pickRecDue(); if (t) openPickRec(t); }
   if (gpgAsk && state === "title") drawGpgAsk();
   if (pickRec && state === "title") drawPickRec(1 / 60);
+  if (runAsk && state === "title") drawRunAsk();
   if (exitAsk) drawExitAsk();
   if (shopToast && (state !== "title" || shopToast.top)) drawShopToast(dt); // save warnings show above any open panel
   if (state !== "title") { updateAdSim(dt); if (adSim) drawAdSim(); }

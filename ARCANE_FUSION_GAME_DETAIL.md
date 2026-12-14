@@ -38,6 +38,8 @@ Values in this document were checked against the code. Code names are in `backti
 5. **Wave clear:** gold. After every stage (10 waves): stage gems, a relic pick, and a stage blessing pick.
 6. Repeat until the castle falls.
 
+**Continue Run (Phase 01):** a campaign run is saved (`save.run`) at the start of every break, after each relic / blessing pick, when the app goes to the background (Android onPause, tab hidden, page closed) and when returning to the lobby. Nothing is saved during a wave, so a reload or app kill resumes at the last break (no undoing a bad wave). The snapshot holds the wave, gold, castle HP / max HP / armor, Second Wind and revive flags, the 5 attack cards and 15 storage cards (element, rarity, stars, Elyndor lock timer), the shop, relics and any pending relic / blessing offer, the active blessing, curses, spell cast counts, quick-call streak, special-boss shuffle bag, wild cards and run stats. The lobby then shows a green **Continue Run · Wave X** button above the mode switch and PLAY reads **NEW RUN**, which asks "Start a new run? Your saved run (Wave X) will be lost." first. The snapshot is cleared by game over, New Run and Delete My Data. Daily Challenge, Boss Break Out and training never write or clear it.
+
 Start of a run: 10 gold (`START_GOLD`) + castle upgrades; if the player owns any Special, a **Choose a Companion** panel lets them start with one Special on the board.
 
 ### 2.2 Between runs (lobby)
@@ -58,7 +60,7 @@ Start of a run: 10 gold (`START_GOLD`) + castle upgrades; if the player owns any
 | Swipe | Lobby pages, storage pages, Divine Altar ring |
 | Draw on screen (Spell mode) | Rune recognition casts a spell; Dragon runes damage special bosses |
 | Mouse wheel | Scroll card info, spin altar (web) |
-| Android Back | Closes the top panel → pauses a battle → in the lobby/game over asks "Exit the game?" |
+| Android Back / ESC | Closes the top panel → pauses a battle → (Android only) in the lobby/game over asks "Exit the game?". Panels that must be answered (Pick 2 recovery, relic pick, revive offer, cloud save choice, Choose a Companion) swallow Back. All modals live in one ordered panel registry (`PANELS`), used by Back, ESC, the panel pop-in count and lobby swipe blocking |
 
 ### 3.2 Battle screen
 | Element | What it shows |
@@ -166,11 +168,11 @@ Made only at the Divine Altar. Unique: one of each per board (a duplicate recipe
 - The Chamber altars take only Epic and Myth cards.
 
 ### 5.2 Divine Altar
-- Unlocked with a one-time intro at wave 25.
+- Unlocked with a one-time intro at wave 25; the Altar button stays hidden before that for new players.
 - 10 slots on a spinning 3D ring around a globe; only front slots take cards; Specials are refused.
 - Cards on the altar must match one recipe exactly (order doesn't matter; ingredients can be exact cards or wildcards such as "any Legend" or "Any Dark Myth").
 - Correct recipe: always succeeds, 7.2 s "Divine Ascension" sequence.
-- Wrong recipe: all cards are destroyed, no warning ("The gods refused...").
+- Wrong recipe: tapping Ascend first opens an **Unstable Offering** warning ("The altar hums unstably — no known recipe matches. Offer these cards anyway?") that says how many cards would be destroyed; "Take them back" (or Back / ESC) keeps the cards on the altar, only "Offer anyway" consumes them ("The gods refused..."). A recipe for a Divine card the player already has gets the same warning with its own text.
 - The recipe book inside the altar lists every recipe as text, with names in green when that card is on the board.
 
 ---
@@ -210,10 +212,10 @@ Chance min(10%, 3% + 0.2% per wave after 8). HP x2.5, size x1.18, gold x3, glow 
 | Smoke | Battlefield hidden, cards −20% damage |
 | Hellfire | Every 5 s a storage card burns away |
 
-Curses are removed with "cure" spells (Mend Walls, Quicken, Empower, Clear Skies, Douse).
+Curses are removed with free "cure" spells (Mend Walls, Quicken, Empower, Clear Skies, Douse). **Curse-to-cure cue:** when a stage-boss kill curses, the Spell and Runes buttons pulse with a purple halo and a CURE tag, spell mode shows the matching cure rune in a CURE box on the left, and the Runes book scrolls to the cure and highlights it ("CURES <curse>"). The cue ends when the curse is lifted.
 
 ### 6.5 Special bosses (every 10th wave, shuffle bag)
-Not normal enemies: cards can't hit them. Waves keep coming while they live. They die after 5–15 runes drawn with the Spell button. +50 gems.
+Not normal enemies: cards can't hit them. Waves keep coming while they live. They die after 5–15 runes drawn with the Spell button. +50 gems. **Rune bullet-time:** while the player's finger is drawing a stroke, the fight eases down to x0.5 (in 0.18 s, also from 2x speed) and returns to normal the moment the stroke ends or the touch is cancelled. A one-time "Special boss!" tip explains the runes at the first one.
 
 | Boss | Attacks |
 |---|---|
@@ -302,7 +304,8 @@ Summon: 100 gems per pull, 900 for 10 (`PULL_COST`, `PULL10_COST`). Pool: base a
 - **Daily Challenge:** one run a day with 2 fixed modifiers from the date, the same for everyone.
 - **Leaderboards (Android):** Best Wave and Boss Break Out (Google Play Games).
 - **Cloud save (Android):** Google Play Games Saved Games. A one-time "Keep your progress" prompt asks players to sign in after their first stage clear (also a Play Games row in Settings). When a cloud copy is found, the player picks which save to keep ("Cloud Save Found"); it is only taken automatically when this phone has no progress, no purchases and no unlocks. Purchases from the other save are merged in (see 12).
-- **Training:** a forced 17-step playable tutorial on first launch, replayable through the owl.
+- **Training (streamlined in Phase 01):** first launch plays a short forced training of 7 panels (buy a card, merge two, move to the attack row, Next Wave, draw the Meteor rune, win the wave, done; +100 gems). The owl replays the full 17-step training. The other basics (gold/reroll/sell, spells, Chamber) show as short tips during the first real runs.
+- **Gradual unlocks:** the Chamber button appears at wave 5 and the Altar button at wave 25 (both hidden before for new players; saves whose best wave is already past count as unlocked). A one-time gold "NEW" banner announces the Fusion Chamber (wave 5), Relics & Blessings (when wave 10 starts) and Special cards (in the lobby after the first finished run); the Divine Altar keeps its own intro popup at wave 25.
 
 ---
 
@@ -350,14 +353,14 @@ Deal order: Beginner Deal → 1-day break → Hex Deal → 1-day break → Pick 
 - **Danger:** red edge tint when enemies near the wall, DANGER sign and alarm sound on castle hits.
 - **Boss cinematics:** title card, light rays, ground magic circle, charge-up before attacks, recoil + flash on rune hits, slow-motion death.
 - **Doom spell:** blood-red sky, vortex, lightning, rune glyphs, meteor with plasma tail, crater, mushroom fireball, skull souls.
-- **Low settings:** only affect battles (fewer particles, no glows/rays/vortex); the lobby always keeps the full look.
-- **Audio:** recorded sound effects for cards, bosses, Specials and summons (ElevenLabs, packed into a few files), music loops for battle, bosses, the Dragon fight and the jackpot.
+- **Low settings:** only affect battles (fewer particles, no glows/rays/vortex); the lobby always keeps the full look. Since Phase 01 every battle particle burst (Myth hits, boss blasts, Nyxarion explosions) keeps half its particles under a cap of 160, and Myth hit explosions are limited to one per 0.08 s and play 30% shorter (damage unchanged).
+- **Audio:** recorded sound effects for cards, bosses, Specials and summons (ElevenLabs, packed into a few files), music loops for the lobby, battle, special bosses and the jackpot. Music streams through HTML `<audio>` elements routed into Web Audio (`MUSIC_STREAM`, `musicNode`): no decoded PCM buffers (a 60 s loop is ~21 MB as PCM, ~1 MB as mp3); plain files stream from disk, the jackpot loop (packed) plays from a small blob URL; tracks pause in the background and carry on where they stopped.
 
 ---
 
 ## 12. Technical notes
 
-- **Saves (format v2):** `writeSave()` writes a backup (the last good copy), the main copy and, on Android, a native copy (`AndroidSave`, AtomicFile + fsync). Each save has `seq` (+1 per save; decides the newest copy, never the clock), `epoch` (one "life" of the save; Delete My Data retires it first), `seqStamp` / `stampHash` (detect writes by an old app version = `taint`). Damaged fields are repaired one by one; a broken main copy is kept, never silently replaced. Android Auto Backup is off (purchases come back from Google Play, progress from the cloud save). Mirrored to the CrazyGames account on CrazyGames and to Play Games Saved Games on Android. Runs are not saved.
+- **Saves (format v2):** `writeSave()` writes a backup (the last good copy), the main copy and, on Android, a native copy (`AndroidSave`, AtomicFile + fsync). Each save has `seq` (+1 per save; decides the newest copy, never the clock), `epoch` (one "life" of the save; Delete My Data retires it first), `seqStamp` / `stampHash` (detect writes by an old app version = `taint`). Damaged fields are repaired one by one; a broken main copy is kept, never silently replaced. Android Auto Backup is off (purchases come back from Google Play, progress from the cloud save). Mirrored to the CrazyGames account on CrazyGames and to Play Games Saved Games on Android. Campaign runs are saved at breaks (Continue Run, see 2.1).
 - **Purchase ledger (Android):** `files/iap/ledger.json` (`Ledger`, `IapFlow`): seen → granted (after the game saved) → consumed / acknowledged. It survives Delete My Data and keeps the epoch log and the Pick 2 choices.
 - **Cloud merge:** the kept save gives all progress. Purchases in the other save are copied in with their unlocks; their gems are added only when it is provable the kept save never had them (the kept save is a fresh new-version save, or the purchase is newer than its first recorded purchase, and the save isn't tainted, the entry isn't damaged and its order ID isn't already used). Otherwise 0 gems and one support notice with the order ID. Balances are never added or compared; the device clock is never used.
 - **Android crash recovery:** if the WebView's renderer dies, the app builds a new WebView and reloads the game (closes after 3 crashes in a minute). Epic animation sheets load on Android the first time their card is drawn instead of all at start.
@@ -371,20 +374,20 @@ Deal order: Beginner Deal → 1-day break → Hex Deal → 1-day break → Pick 
 
 ## 13. Known issues (from the Phase 00 audit)
 
-| ID | Issue | Severity |
-|---|---|---|
 | ID | Issue | Severity | Status (Phase 00, in 1.1.1 / code 11, built 2026-12-14, not released yet) |
 |---|---|---|---|
 | C1 | Gem packs are consumed before the gems are granted and saved; a paid purchase can be lost | Critical | Fixed (T2 ledger) |
 | C2 | Pick 2 Deal restored after Delete My Data / new phone unlocks 0 Specials | Critical | Fixed (T4) |
-| H1 | No recovery if the Android WebView renderer crashes; high memory use | High | Crash recovery + lazy epic sheets done (T9); music streaming not done |
+| H1 | No recovery if the Android WebView renderer crashes; high memory use | High | Fixed: crash recovery + lazy epic sheets (T9), streaming music (Phase 01) |
 | H2 | A failed revive ad ends the run at once | High | Fixed (T7) |
-| H3 | Runs are not saved (app kill loses the run) | High | Open |
+| H3 | Runs are not saved (app kill loses the run) | High | Fixed (Phase 01 Continue Run) |
 | H4 | Restore after Delete My Data grants deal gems again | High | Fixed (T2, D2) |
 | H5 | Store prices are hardcoded in USD | High | Fixed (T12) |
 | H6 | A corrupt save is silently replaced with a blank one | High | Fixed (T1) |
 | M1 | Cloud apply can wipe a new purchase | Medium | Fixed (T6) |
 | M3 / M4 | Stuck ad callbacks; training feeds quests | Medium | Fixed (T5, T8) |
+| — | Back / ESC / input blocking handled differently per panel | Medium | Fixed (Phase 01 panel registry, "M5" in the Phase 01 plan) |
+| — | Wrong Divine recipe destroyed cards with no warning | Medium | Fixed (Phase 01 Unstable Offering) |
 | M2, M5–M7 | Online fonts; one huge file; Android clock check uses the phone clock; combat performance on weak phones | Medium | Open |
 
 Not testable here (need a real phone / Play Console): real purchases with a license tester, Billing Lab, renderer crash, memory in boss waves, Auto Backup. The fix plan is in `ARCANE_FUSION_FIX_AND_POLISH_PLAN.md`.
