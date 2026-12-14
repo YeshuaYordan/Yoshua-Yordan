@@ -303,6 +303,19 @@ Dropped by bosses (always) and rarely by enemies (1.5%, 15 s cooldown): Pause (f
 | Training (first time) | 100 |
 | Achievements | various |
 
+### 9.2b Collection milestones (Choice B)
+The Cards page starts with a **Collection** panel: one progress bar per group (Next 15, Epics 105, Myths 10, Legends 10, Divines 3) with diamond markers for each milestone, and a "Claim +N" button when one is reached. A red dot on the Cards tab shows a reward is waiting. A card counts once the library shows it (discovered by fusion, the Chamber or the Altar). Rewards are one-time gems, claimed in order:
+
+| Group | Milestones (cards: gems) |
+|---|---|
+| Next | 8: 40, all: 100 |
+| Epics | 10: 30, 25: 60, 50: 120, 75: 200, all 105: 400 |
+| Myths | 3: 60, 6: 120, all: 300 |
+| Legends | 3: 80, 6: 160, all: 400 |
+| Divines | 1: 100, all: 300 |
+
+Total 2,370 gems. Old saves get the rewards for what they already found. Claim flags live in `save.colMs` (fixed keys like `epic25`, `mythAll`): only known keys with the value `true` survive loading; the cloud merge keeps a milestone claimed if either copy claimed it (gem balances are still never added); Delete My Data removes them with the rest of the save.
+
 ### 9.3 Gem uses
 Summon: 100 gems per pull, 900 for 10 (`PULL_COST`, `PULL10_COST`). Pool: base and Next cards, Epics, Myths (5%), Specials (0.5%); a Special is guaranteed by pull 200.
 

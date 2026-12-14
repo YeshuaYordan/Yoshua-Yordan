@@ -750,9 +750,12 @@ const isObj = o => !!o && typeof o === "object" && !Array.isArray(o);
 function rawTaint(raw) { try { const f = typeof raw === "string" ? JSON.parse(raw) : raw; return isObj(f) && f.seqStamp !== undefined && (f.savedAt !== f.seqStamp || stampHashOf(f) !== f.stampHash); } catch (e) { return false; } }
 // Field-by-field check. Returns null (rejected) or { o, rep: [repaired fields], legacy }. Unknown fields are kept;
 // purchase entries (iap) are never dropped: a damaged one is kept as { damaged: true }.
+// Collection milestones (Choice B): one-time gem rewards for discovering cards. Keys are fixed ("epicAll" = the whole group), so they never depend on card counts.
+const COL_MS = { next: [[8, 40], ["All", 100]], epic: [[10, 30], [25, 60], [50, 120], [75, 200], ["All", 400]], myth: [[3, 60], [6, 120], ["All", 300]], legend: [[3, 80], [6, 160], ["All", 400]], divine: [[1, 100], ["All", 300]] };
+const COL_KEYS = new Set(Object.entries(COL_MS).flatMap(([g, l]) => l.map(([n]) => g + n)));
 const SAVE_NUM0 = ["gems", "best", "pity", "bossBest"];
 const SAVE_NUMS = ["bossReadyAt", "bossAdFor", "maxSeen", "starterAt", "starterBoughtAt", "hexDealAt", "hexDealBoughtAt", "pickDealAt", "bookSeen", "savedAt", "seqStamp", "stampHash"];
-const SAVE_MAPS = ["discovered", "copies", "levels", "specials", "tut", "castleUp", "spellLv", "stats", "ach", "quests", "iap"];
+const SAVE_MAPS = ["discovered", "copies", "levels", "specials", "tut", "castleUp", "spellLv", "stats", "ach", "quests", "iap", "colMs"];
 const SAVE_OPT_OBJS = ["chal", "missions", "daily", "fusePity", "profile"];
 const SAVE_NUM_MAPS = ["copies", "levels", "castleUp", "spellLv", "stats"];
 function validateSave(o) {
@@ -767,6 +770,7 @@ function validateSave(o) {
   for (const k of SAVE_MAPS) if (o[k] !== undefined && !isObj(o[k])) { o[k] = {}; rep.push(k); }
   for (const k of SAVE_OPT_OBJS) if (o[k] !== undefined && !isObj(o[k])) { delete o[k]; rep.push(k); }
   for (const k of SAVE_NUM_MAPS) if (isObj(o[k])) for (const j of Object.keys(o[k])) { const v = o[k][j]; if (!(typeof v === "number" && isFinite(v) && v >= 0)) { delete o[k][j]; rep.push(k + "." + j); } }
+  if (isObj(o.colMs)) for (const j of Object.keys(o.colMs)) if (!COL_KEYS.has(j) || o.colMs[j] !== true) { delete o.colMs[j]; rep.push("colMs." + j.slice(0, 12)); } // claimed milestones: known keys, true only
   if (o.pickDealChoice !== undefined && !(Array.isArray(o.pickDealChoice) && o.pickDealChoice.every(x => typeof x === "string"))) { delete o.pickDealChoice; rep.push("pickDealChoice"); }
   if (isObj(o.iap)) for (const t of Object.keys(o.iap)) if (!isObj(o.iap[t])) { o.iap[t] = { damaged: true }; rep.push("iap." + t.slice(0, 8)); }
   return { o, rep, legacy };
@@ -935,6 +939,19 @@ const MYTH_ELS = Object.keys(EL).filter(k => EL[k].myth);
 const LEGEND_ELS = Object.keys(EL).filter(k => EL[k].legendCard && !EL[k].wip);
 const LEGEND_ALL = Object.keys(EL).filter(k => EL[k].legendCard);
 const DIVINE_ELS = Object.keys(EL).filter(k => EL[k].divine);
+const COL_GROUPS = { next: ["Next", NEXT_ELS], epic: ["Epics", EPIC_ELS], myth: ["Myths", MYTH_ELS], legend: ["Legends", LEGEND_ELS], divine: ["Divines", DIVINE_ELS] };
+const colCount = g => COL_GROUPS[g][1].filter(el => cardKnown(el)).length;
+const colNeed = (g, n) => n === "All" ? COL_GROUPS[g][1].length : n;
+const colClaimed = (g, n) => !!(save.colMs && save.colMs[g + n] === true);
+function colReady(g) { const have = colCount(g); return COL_MS[g].find(([n]) => !colClaimed(g, n) && have >= colNeed(g, n)) || null; } // lowest reached, unclaimed milestone
+function claimCol(g) {
+  const m = colReady(g); if (!m) return false;
+  (save.colMs || (save.colMs = {}))[g + m[0]] = true; colReadyAt = -1;
+  giveGems(m[1], "Collection"); // one write: the claim flag and the gems are saved together
+  return true;
+}
+let colReadyAt = -1, colReadyAny = false;
+const colAnyReady = () => { const n = performance.now(); if (colReadyAt < 0 || n - colReadyAt > 500) { colReadyAt = n; colReadyAny = Object.keys(COL_MS).some(g => colReady(g)); } return colReadyAny; };
 const UPGRADABLE = [...BASE, ...NEXT_ELS, ...EPIC_ELS, ...MYTH_ELS, ...LEGEND_ELS, ...SPECIALS];
 const showRarity = el => EL[el].divine ? DIVINE : EL[el].special ? SPECIAL : EL[el].legendCard ? LEGEND_R : EL[el].myth ? MYTH : EL[el].tier === 3 ? EPIC : V3;
 const pickOne = a => a[Math.floor(Math.random() * a.length)];
@@ -9953,7 +9970,7 @@ function baseButtons() {
     const top = [btn.bio, btn.settingsBtn, btn.gemPill, btn.tabCards, btn.tabHome, btn.tabSummon];
     if (lobbyPage === 0) return [...(playMode === 1 && bossAdAvailable() ? [btn.bossAd] : []), ...(playMode === 0 && hasRunSnap() ? [btn.continueRun] : []), btn.play, btn.modeNormal, btn.modeBoss, btn.challenge, btn.leaderboard, btn.daily, btn.help, btn.getGems, btn.titleBook, btn.missions, btn.castleUp, ...(starterAvailable() ? [btn.starter] : []), ...top].filter(b => !(NO_IAP && (b === btn.getGems || b === btn.gemPill)) || ((NO_IAP || ON_CG) && b === btn.leaderboard));
     if (lobbyPage === 1) return [btn.summon, btn.summon10, btn.rates, ...top];
-    return [...visibleUpgradeBtns(), btn.mergeGuide, ...top];
+    return [...visibleColBtns(), ...visibleUpgradeBtns(), btn.mergeGuide, ...top];
   }
   if (state === "gameover") return bossModeOver ? [btn.title] : [btn.again, btn.title];
   if (paused) return [btn.resume, btn.pauseBook, ...(bossMode ? [] : [btn.restart]), btn.quit, btn.sound];
@@ -12806,6 +12823,8 @@ function mergeSaves(baseIn, otherIn, baseTaint) {
     else iap[t] = { ...n, g: 0, w: "merge" };
     if (ord && ord !== "TEST") usedOrders.add(ord);
   }
+  if (o.colMs !== undefined) { if (!isObj(o.colMs)) o.colMs = {}; for (const k of Object.keys(o.colMs)) if (!COL_KEYS.has(k) || o.colMs[k] !== true) delete o.colMs[k]; } // collection claims: valid keys, true only, on both sides
+  if (isObj(other.colMs)) for (const k of Object.keys(other.colMs).sort()) if (COL_KEYS.has(k) && other.colMs[k] === true && !(isObj(o.colMs) && o.colMs[k] === true)) (o.colMs = isObj(o.colMs) ? o.colMs : {})[k] = true;
   if (unverified.length) { const prev = Array.isArray(o.mergeNotice) ? o.mergeNotice : []; o.mergeNotice = [...new Set([...prev, ...unverified])]; o.mergeNoticeShown = false; }
   return { o, credited, unverified };
 }
@@ -13727,6 +13746,34 @@ const CARD_GROUPS = [["Main Elements", BASE], ["Next Elements", NEXT_ELS], ["Epi
   ...(LEGEND_ELS.length ? [["Legend Cards", LEGEND_ELS]] : []), ...(DIVINE_ELS.length ? [["Divine Cards", DIVINE_ELS]] : []), ["Special Cards", SPECIALS]];
 let cardsScroll = 0;
 const CARDS_TOP = 236;
+// Collection milestones panel (top of the Cards list, scrolls with it)
+const COL_H = 246, COL_ROW = 38;
+const colBtns = {}; for (const g of Object.keys(COL_MS)) colBtns[g] = Object.assign(makeBtn("Claim", 0, -999, 140, 32, () => { if (claimCol(g)) playUi("ui_place"); }, 18), { fill: "#9cff9c", fillDown: "#6cd66c" });
+const visibleColBtns = () => Object.values(colBtns).filter(b => b.y > CARDS_TOP && b.y + b.h < H - 96);
+function drawCollection() {
+  for (const b of Object.values(colBtns)) b.y = -999;
+  const top = 250 - cardsScroll; if (top + COL_H < CARDS_TOP - 30 || top > H) return;
+  const gs = Object.keys(COL_MS), rows = gs.map(g => { const have = colCount(g), tot = COL_GROUPS[g][1].length, m = colReady(g), nx = COL_MS[g].find(([n]) => !colClaimed(g, n)); return { g, have, tot, m, nx }; });
+  const key = rows.map(r => `${r.have}.${COL_MS[r.g].map(([n]) => colClaimed(r.g, n) ? 1 : 0).join("")}`).join("|");
+  const x0 = 20, w = W - 40;
+  libCache("col|" + key, x0, top, w, COL_H - 14, () => {
+    rrect(2, 2, w - 4, COL_H - 18, 16); ctx.fillStyle = "rgba(20,10,30,0.72)"; ctx.fill(); ctx.strokeStyle = "rgba(242,193,78,0.55)"; ctx.lineWidth = 2; ctx.stroke();
+    const all = rows.reduce((a, r) => a + r.have, 0), tot = rows.reduce((a, r) => a + r.tot, 0);
+    text("COLLECTION", 22, 34, 22, GOLD, { align: "left", font: DISPLAY, weight: 900, outline: 5 });
+    text(`${all} / ${tot} discovered`, w - 22, 33, 17, PARCH, { align: "right", weight: 700, outline: 4 });
+    rows.forEach((r, i) => {
+      const y = 52 + i * COL_ROW, bx = 200, bw = 290, k = r.tot ? r.have / r.tot : 0;
+      text(COL_GROUPS[r.g][0], 22, y + 22, 18, "#e9d3a6", { align: "left", weight: 800, outline: 4 });
+      text(`${r.have}/${r.tot}`, 186, y + 22, 16, PARCH, { align: "right", weight: 700, outline: 4 });
+      rrect(bx, y + 10, bw, 14, 7); ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fill();
+      if (k > 0) { rrect(bx, y + 10, Math.max(14, bw * k), 14, 7); ctx.fillStyle = k >= 1 ? GOLD : "#c9a6ff"; ctx.fill(); }
+      for (const [n] of COL_MS[r.g]) { const f = colNeed(r.g, n) / r.tot, tx = bx + bw * Math.min(1, f), ty = y + 17, done = colClaimed(r.g, n), hit = r.have >= colNeed(r.g, n);
+        poly([[tx, ty - 8], [tx + 6, ty], [tx, ty + 8], [tx - 6, ty]], done ? GOLD : hit ? "#9cff9c" : "#5a4a6a", INK, 1.5); }
+      if (!r.m) text(r.nx ? `${colNeed(r.g, r.nx[0])}: +${r.nx[1]} gems` : "Complete!", w - 22, y + 22, 15, r.nx ? hexA(PARCH, 0.8) : GOLD, { align: "right", weight: 700, outline: 4 });
+    });
+  });
+  rows.forEach((r, i) => { if (!r.m) return; const b = colBtns[r.g]; b.label = `Claim +${r.m[1]}`; b.x = x0 + w - 22 - b.w; b.y = top + 52 + i * COL_ROW + 1; drawBtn(b); });
+}
 const collectionCards = {}, upgradeBtns = {};
 for (const el of DIVINE_ELS) { const c = new Card(el, DIVINE); c.noLabel = true; collectionCards[el] = c; upgradeBtns[el] = makeBtn("", 0, -999, 0, 0, () => {}); } // Divine cards have no levels
 for (const el of UPGRADABLE) {
@@ -13737,7 +13784,7 @@ for (const el of UPGRADABLE) {
 }
 function cardCells() {
   const cells = [], colW = 172, x0 = W / 2 - colW * 1.5, rowH = 186;
-  let y = 262 - cardsScroll;
+  let y = 262 - cardsScroll + COL_H;
   for (const [title, list] of CARD_GROUPS) {
     cells.push({ title, y }); y += 26;
     list.forEach((el, i) => {
@@ -13796,6 +13843,7 @@ function drawCardsUi(dt) {
   { const n = performance.now(); if (libFrameAt) libFrameEma += (Math.min(100, n - libFrameAt) - libFrameEma) * 0.15; libFrameAt = n; }
   if (Math.abs(cardsScroll - libScrollPrev) > 0.5 || Math.abs(lobbyPos - lobbyPage) > 0.01) libStillT = 0.15; else libStillT = Math.max(0, libStillT - dt);
   libScrollPrev = cardsScroll;
+  drawCollection();
   for (const cell of cardCells()) {
     if (cell.el) upgradeBtns[cell.el].y = -999;
     // fully hidden (below the screen, or behind the header): not drawn, picture freed
@@ -14032,6 +14080,7 @@ function drawLobbyTabs(pos) {
   const hx = x0 + (clamp(pos, -1, 1) + 1) * step; rrect(hx, y, w, 26, 13); ctx.fillStyle = GOLD; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
   t.forEach((b, i) => { const on = Math.abs(pos - (i - 1)) < 0.5, k = b.down ? 0.94 : 1;
     text(b.label, b.x + b.w / 2, b.y + 14, 16 * k, on ? INK : PARCH, { weight: 900, baseline: "middle", ...(on ? {} : { outline: 4 }) }); });
+  if (colAnyReady()) { const b = btn.tabCards, pl = 1 + 0.12 * Math.sin(lobbyT * 6); circle(b.x + b.w - 4, b.y + 2, 7 * pl, "#e0533f"); ring(b.x + b.w - 4, b.y + 2, 7 * pl, INK, 2); } // a collection reward is waiting
 }
 function drawGearBtn(b) {
   const press = b.down ? 2 : 0, cx = b.x + b.w / 2, cy = b.y + b.h / 2 + press;

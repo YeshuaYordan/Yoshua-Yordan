@@ -148,6 +148,12 @@ Full game detail: `ARCANE_FUSION_GAME_DETAIL.md` (repo root). Plan and audit wer
 - Tests: scratchpad `t3p.js` (10: MC1-2, GL1-4, RT1, TT1-3).
 - Music resume fix: `syncMusic` keeps the track while the audio context is still resuming (it used to drop it for a frame and restart from 0); `setAway(true)` stores `m.savedT`, restored on resume and on `loadedmetadata` / `canplay` / `playing` if the browser reset `currentTime`; cleared once playback passes it. t2c M2 now passes 5/5 runs.
 
+## Choice B: Collection milestones (2026-12-14, not committed yet)
+- `COL_MS` (gems per milestone, defined before `validateSave`), `COL_KEYS`, `COL_GROUPS`, `colCount` (uses `cardKnown`), `colNeed`, `colClaimed`, `colReady` (lowest reached unclaimed), `claimCol` (sets `save.colMs[key]` then `giveGems`, one write), `colAnyReady` (0.5 s cache, red dot on the Cards tab in `drawLobbyTabs`).
+- Panel: `drawCollection` (top of the Cards list, `COL_H` 246 added in `cardCells`; cached with `libCache` keyed by counts + claims; buttons `colBtns`, `visibleColBtns` in the Cards page button list).
+- Save: `colMs` in `SAVE_MAPS`; `validateSave` drops unknown keys / non-true values; `mergeSaves` cleans the base's flags and unions the other copy's (never adds gems); Delete My Data wipes it.
+- Tests: scratchpad `t3b.js` (7: CB1-CB7).
+
 ## Session handover (2026-12-07)
 - State: version 1.1.0 code 10 is uploaded to the Play closed test (lobby redesign + slow-start guard + FPS passes 1/2); the user confirmed on their phone that code 10 works (slow start -> one auto reload -> 120 FPS). Play Store updates for testers can take hours.
 - Preview artifact at version 387. Release copies: `play-release/v1.1.0-code10/` (.aab sent, .apk built but not sent).
