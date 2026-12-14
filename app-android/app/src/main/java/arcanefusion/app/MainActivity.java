@@ -2,6 +2,7 @@ package arcanefusion.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
@@ -25,6 +26,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // Portrait on phones only. No orientation lock in the manifest (Play: large screens must allow rotation and resizing);
+        // on tablets / foldables the game is shown letterboxed in any orientation.
+        if (getResources().getConfiguration().smallestScreenWidthDp < 600) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         buildWeb();
         // Android 13+ back gesture (predictive back is on by default when targeting Android 16): the game handles it (closes a panel,
         // pauses, or asks "Exit the game?"); if the page can't answer, the game goes to the background as before

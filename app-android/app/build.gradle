@@ -11,7 +11,7 @@ android {
         applicationId 'arcanefusion.app'
         minSdk 24
         targetSdk 36
-        versionCode 12
+        versionCode 13
         versionName '1.1.2'
     }
     signingConfigs {
@@ -45,6 +45,7 @@ tasks.named('preBuild') { dependsOn copyGame }
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.fragment:fragment:1.8.5' // Play: the 1.1.0 pulled in by the ads/games libraries is deprecated
     implementation 'com.android.billingclient:billing:8.0.0'
     implementation 'com.google.android.gms:play-services-games-v2:21.0.0'
     implementation 'com.google.android.gms:play-services-ads:24.4.0'
