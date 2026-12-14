@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night Shift - Hellcam prototype</title>
+<style>
+  html,body{margin:0;height:100%;background:#0a0908;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  canvas{max-width:100vw;max-height:100vh;width:auto;height:auto;aspect-ratio:16/9;cursor:pointer;box-shadow:0 0 40px #000;user-select:none}
+</style>
+</head>
+<body>
+<canvas id="c" width="960" height="540"></canvas>
+<script>
+(() => {
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = 960, H = 540;
+const TOTAL = 8, MAX_STRIKES = 3;
+const MON = {x:40, y:70, w:560, h:380};
+const BTN = {
+  prev:{x:40,  y:462, w:70,  h:52},
+  next:{x:530, y:462, w:70,  h:52},
+  nv:  {x:120, y:462, w:400, h:52},
+  human:{x:660, y:300, w:260, h:80},
+  anom: {x:660, y:400, w:260, h:80}
+};
+const TELLS = ['extraEye','noBlink','shadowWrong','noShadow','headTurn'];
+let S, last = performance.now();
+
+const rnd = (a,b) => a + Math.random()*(b-a);
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const inR = (p,r) => p.x>=r.x && p.x<=r.x+r.w && p.y>=r.y && p.y<=r.y+r.h;
+
+/* ---------- game state ---------- */
+function makeVisitor(){
+  const anom = Math.random() < 0.45;
+  return {
+    anom,
+    tell: anom ? pick(TELLS) : null,      // anomalies get exactly one visible tell
+    oddHuman: !anom && Math.random() < 0.35, // normal humans that look a bit strange
+    skin: pick(['#c9a27e','#a77a58','#e0bfa0','#7b5a44']),
+    hair: pick(['#2b2118','#5a3b22','#1a1a1a','#8a6a3a']),
+    coat: pick(['#2d3a4a','#4a2d2d','#3b4a2d','#4b4b4b']),
+    blinkT: rnd(1.5,3.5), blinkLeft: 0
+  };
+}
+function reset(){
+  S = {i:0, score:0, strikes:0, missed:0, cam:0, nv:false, over:false,
+       v:makeVisitor(), flash:null, flashT:0, flashOk:false};
+}
+function nextVisitor(){ S.v = makeVisitor(); S.cam = 0; }
+function decide(saysAnomaly){
+  if (S.flash || S.over) return;
+  const correct = saysAnomaly === S.v.anom;
+  if (correct) S.score += 100; else S.strikes++;
+  if (!correct && S.v.anom) S.missed++;
+  S.i++;
+  S.flashOk = correct;
+  S.flash = correct ? 'CORRECT' : (S.v.anom ? 'ANOMALY LET THROUGH' : 'HUMAN FLAGGED');
+  S.flashT = 1.4;
+}
+function update(dt){
+  if (S.over) return;
+  if (S.flash){
+    S.flashT -= dt;
+    if (S.flashT <= 0){
+      S.flash = null;
+      if (S.strikes >= MAX_STRIKES || S.i >= TOTAL) S.over = true;
+      else nextVisitor();
+    }
+    return;
+  }
+  const v = S.v;
+  if (v.tell !== 'noBlink'){
+    if (v.blinkLeft > 0) v.blinkLeft -= dt;
+    else {
+      v.blinkT -= dt;
+      if (v.blinkT <= 0){ v.blinkLeft = 0.14; v.blinkT = rnd(2.5,4.5); }
+    }
+  }
+}
+
+/* ---------- drawing helpers ---------- */
+function eye(x,y,r,closed,big){
+  if (closed){ ctx.fillStyle='#3a2a20'; ctx.fillRect(x-r, y-1, r*2, Math.max(2, r*0.25)); return; }
+  const k = big ? 1.35 : 1;
+  ctx.fillStyle = '#f3efe2';
+  ctx.beginPath(); ctx.ellipse(x,y,r*k,r*0.72*k,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#0d0d0d';
+  ctx.beginPath(); ctx.arc(x,y,r*0.38*k,0,Math.PI*2); ctx.fill();
+}
+function shadow(x,y,rx,ry){
+  ctx.fillStyle='rgba(0,0,0,0.5)';
+  ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); ctx.fill();
+}
+// Close-up face for the Lobby camera
+function face(v,cx,cy,s){
+  const closed = v.blinkLeft > 0;
+  ctx.fillStyle = v.coat;
+  ctx.beginPath(); ctx.ellipse(cx,cy+190*s,150*s,120*s,0,Math.PI,0); ctx.fill();
+  ctx.fillStyle = v.skin;
+  ctx.fillRect(cx-22*s, cy+60*s, 44*s, 90*s);
+  ctx.beginPath(); ctx.ellipse(cx,cy,78*s,98*s,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = v.hair;
+  ctx.beginPath(); ctx.ellipse(cx,cy-22*s,84*s,80*s,0,Math.PI,0); ctx.fill();
+  eye(cx-30*s, cy-8*s, 13*s, closed, v.oddHuman);
+  eye(cx+30*s, cy-8*s, 13*s, closed, v.oddHuman);
+  if (v.tell === 'extraEye') eye(cx, cy-50*s, 11*s, false, false);
+  ctx.strokeStyle='#4a1c1c'; ctx.lineWidth=3*s;
+  ctx.beginPath(); ctx.moveTo(cx-20*s,cy+44*s); ctx.lineTo(cx+20*s,cy+44*s); ctx.stroke();
+}
+// Full body for the Corridor camera
+function body(v,x,foot,s){
+  const closed = v.blinkLeft > 0;
+  const hOff = v.tell === 'headTurn' ? 34*s : 0;   // head detached from neck
+  const hy = foot - 300*s;
+  ctx.fillStyle='#1b1b1f';
+  ctx.fillRect(x-30*s, foot-120*s, 24*s, 120*s);
+  ctx.fillRect(x+6*s,  foot-120*s, 24*s, 120*s);
+  ctx.fillStyle = v.coat;
+  ctx.fillRect(x-50*s, foot-245*s, 100*s, 128*s);
+  ctx.fillRect(x-72*s, foot-235*s, 20*s, 112*s);
+  ctx.fillRect(x+52*s, foot-235*s, 20*s, 112*s);
+  ctx.fillStyle = v.skin;
+  ctx.fillRect(x-12*s, foot-270*s, 24*s, 34*s);
+  ctx.beginPath(); ctx.ellipse(x+hOff, hy, 38*s, 46*s, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = v.hair;
+  ctx.beginPath(); ctx.ellipse(x+hOff, hy-8*s, 40*s, 40*s, 0, Math.PI, 0); ctx.fill();
+  eye(x+hOff-14*s, hy-2*s, 5*s, closed, v.oddHuman);
+  eye(x+hOff+14*s, hy-2*s, 5*s, closed, v.oddHuman);
+}
+
+/* ---------- camera monitor ---------- */
+function drawMonitor(){
+  ctx.save();
+  ctx.beginPath(); ctx.rect(MON.x,MON.y,MON.w,MON.h); ctx.clip();
+  const v = S.v;
+  if (S.cam === 0){
+    // Lobby camera
+    ctx.fillStyle='#2b2633'; ctx.fillRect(MON.x,MON.y,MON.w,MON.h);
+    ctx.fillStyle='#18141c'; ctx.fillRect(MON.x,MON.y+300,MON.w,MON.h-300);
+    ctx.fillStyle='#120f14'; ctx.fillRect(MON.x+440,MON.y+40,80,260);
+    face(v, MON.x+250, MON.y+170, 1.2);
+  } else {
+    // Corridor camera
+    ctx.fillStyle='#22302a'; ctx.fillRect(MON.x,MON.y,MON.w,MON.h);
+    ctx.fillStyle='#2d3d36'; ctx.fillRect(MON.x,MON.y+290,MON.w,MON.h-290);
+    ctx.fillStyle='#1a2420'; ctx.fillRect(MON.x+40,MON.y+40,120,140);
+    const x = MON.x+280, foot = MON.y+355;
+    if (v.tell !== 'noShadow')
+      shadow(v.tell === 'shadowWrong' ? x-150 : x, foot, 60, 12);
+    body(v, x, foot, 0.95);
+  }
+  // night vision tint + grain
+  if (S.nv){
+    ctx.fillStyle='rgba(60,255,120,0.22)';
+    ctx.fillRect(MON.x,MON.y,MON.w,MON.h);
+    ctx.fillStyle='rgba(200,255,220,0.25)';
+    for (let i=0;i<220;i++) ctx.fillRect(MON.x+Math.random()*MON.w, MON.y+Math.random()*MON.h, 2, 2);
+  }
+  // scanlines
+  ctx.fillStyle='rgba(0,0,0,0.18)';
+  for (let y=MON.y; y<MON.y+MON.h; y+=3) ctx.fillRect(MON.x,y,MON.w,1);
+  ctx.restore();
+
+  // camera label
+  ctx.fillStyle='#cfe9d6';
+  ctx.font='18px monospace'; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+  ctx.fillText(`${S.cam===0 ? 'LOBBY' : 'CORRIDOR'} CAM  ${S.cam+1} / 2`, MON.x+MON.w/2, MON.y+MON.h+30);
+}
+
+function button(r,label,color){
+  ctx.fillStyle=color; ctx.fillRect(r.x,r.y,r.w,r.h);
+  ctx.strokeStyle='#000'; ctx.lineWidth=3; ctx.strokeRect(r.x,r.y,r.w,r.h);
+  ctx.fillStyle='#fff'; ctx.font='bold 22px monospace';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(label, r.x+r.w/2, r.y+r.h/2);
+}
+
+function render(){
+  ctx.fillStyle='#14110f'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#211b17'; ctx.fillRect(0,440,W,100);
+  ctx.fillStyle='#0c0b0a'; ctx.fillRect(MON.x-16,MON.y-16,MON.w+32,MON.h+32);
+  drawMonitor();
+
+  // HUD
+  ctx.fillStyle='#cfe9d6'; ctx.font='18px monospace';
+  ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  ctx.fillText(`SHIFT  ${Math.min(S.i+ (S.flash?0:0),TOTAL)} / ${TOTAL}`, MON.x, 36);
+  ctx.fillText(`SCORE  ${S.score}`, MON.x+230, 36);
+  ctx.fillStyle='#e0605a';
+  ctx.fillText(`STRIKES  ${'X '.repeat(S.strikes)}${'- '.repeat(Math.max(0,MAX_STRIKES-S.strikes))}`, MON.x+400, 36);
+
+  // controls
+  button(BTN.prev,'<','#3a3a44');
+  button(BTN.next,'>','#3a3a44');
+  button(BTN.nv, `NIGHT VISION: ${S.nv?'ON':'OFF'}`, S.nv?'#2e6b3e':'#3a3a44');
+  ctx.fillStyle='#cfe9d6'; ctx.font='18px monospace'; ctx.textAlign='center';
+  ctx.fillText('Is this person human?', BTN.human.x+BTN.human.w/2, 280);
+  button(BTN.human,'HUMAN','#2f6b3f');
+  button(BTN.anom,'ANOMALY','#7a2a2a');
+
+  ctx.fillStyle='#8a8a7a'; ctx.font='13px monospace'; ctx.textAlign='left';
+  ctx.fillText('LEFT/RIGHT cam   N night vision   H human   A anomaly', 40, 530);
+
+  // flash message
+  if (S.flash){
+    ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(MON.x,MON.y+MON.h/2-40,MON.w,80);
+    ctx.fillStyle = S.flashOk ? '#9ff0b0' : '#ff7a70';
+    ctx.font='bold 30px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(S.flash, MON.x+MON.w/2, MON.y+MON.h/2);
+  }
+
+  // end screen
+  if (S.over){
+    ctx.fillStyle='rgba(0,0,0,0.85)'; ctx.fillRect(0,0,W,H);
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle='#cfe9d6'; ctx.font='bold 40px monospace';
+    ctx.fillText('SHIFT OVER', W/2, 170);
+    ctx.font='24px monospace';
+    ctx.fillText(`Score: ${S.score}`, W/2, 240);
+    ctx.fillText(`Anomalies let through: ${S.missed}`, W/2, 280);
+    ctx.fillText(S.strikes>=MAX_STRIKES ? 'Too many mistakes.' : 'Shift complete.', W/2, 320);
+    ctx.fillStyle='#8a8a7a'; ctx.font='18px monospace';
+    ctx.fillText('Press R or click to start a new shift', W/2, 390);
+  }
+}
+
+/* ---------- input ---------- */
+cv.addEventListener('click', e => {
+  const r = cv.getBoundingClientRect();
+  const p = {x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height};
+  if (S.over){ reset(); return; }
+  if (S.flash) return;
+  if (inR(p,BTN.prev)) S.cam = 0;
+  else if (inR(p,BTN.next)) S.cam = 1;
+  else if (inR(p,BTN.nv)) S.nv = !S.nv;
+  else if (inR(p,BTN.human)) decide(false);
+  else if (inR(p,BTN.anom)) decide(true);
+});
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (S.over){ if (k==='r') reset(); return; }
+  if (S.flash) return;
+  if (e.key==='ArrowLeft') S.cam = 0;
+  else if (e.key==='ArrowRight') S.cam = 1;
+  else if (k==='n') S.nv = !S.nv;
+  else if (k==='h') decide(false);
+  else if (k==='a') decide(true);
+});
+
+/* ---------- loop ---------- */
+function frame(now){
+  const dt = Math.min(0.05, (now-last)/1000);
+  last = now;
+  update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+reset();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
