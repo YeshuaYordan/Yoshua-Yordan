@@ -2702,7 +2702,7 @@ class Enemy {
     const dealt = Math.min(a, Math.max(0, this.hp));
     this.hp -= a; if (a >= 1) this.flash = 1;
     if (this.rush) {
-      this.goldAcc = (this.goldAcc || 0) + dealt / this.maxHp * BOSS_GOLD_PER_KILL;
+      this.goldAcc = (this.goldAcc || 0) + dealt / this.maxHp * BOSS_GOLD_PER_KILL * (src === "Doom" ? DOOM_RUSH_GOLD : 1); // Doom: half gold
       const g = Math.floor(this.goldAcc);
       if (g > 0) { this.goldAcc -= g; gold += g; this.goldShow = (this.goldShow || 0) + g; }
       if (this.goldShow && (this.goldShow >= 5 || this.hp <= 0)) { fxs.push(new Fx("text", { x: this.x + rand(-20, 20), y: this.y - this.size - 20, text: `+${this.goldShow} g`, color: GOLD, size: 20, duration: 0.7 })); this.goldShow = 0; }
@@ -6563,6 +6563,7 @@ function curseTap(p) {
 let bossMode = false, bossKills = 0, bossSeq = 0, bossModeOver = false, bossLastRun = 0;
 const BOSS_GEMS = 10;
 const BOSS_ROTATION = STAGES.map(st => st.boss);
+const DOOM_RUSH_GOLD = 0.5; // Boss Break Out: Doom damage gives half the boss gold
 const BOSS_HP_MULT = 0.5, BOSS_WAVE_STEP = 3, BOSS_MAX_PER_WAVE = 5, BOSS_GOLD_PER_KILL = 50;
 const BOSS_CD_LONG = 6 * 3600e3, BOSS_CD_SHORT = 3 * 3600e3, BOSS_GOAL = 10;
 const bossReadyIn = () => Math.max(0, (save.bossReadyAt || 0) - gameNow());
@@ -6574,7 +6575,7 @@ function startBossRun() {
   save.bossReadyAt = gameNow() + BOSS_CD_LONG; writeSave();
   fadeIn = 0.6;
   showBanner("BOSS BREAK OUT!", "#e0533f");
-  showInfo(`Only bosses! Every boss killed = ${BOSS_GEMS} gems. Hurting a boss gives gold. Buy cards, then tap Next Wave.`);
+  showInfo(`Only bosses! Every boss killed = ${BOSS_GEMS} gems (Doom kills give none). Hurting a boss gives gold. Buy cards, then tap Next Wave.`);
 }
 function endBossRun() {
   if (!bossMode) return;
@@ -7198,10 +7199,11 @@ function onEnemyKilled(e) {
       addPart({ add: true, kind: "ring", x: e.x, y: e.y, rgb: "190,110,255", size: 6, grow: 50, w: 4, sq: 0.6, life: 0.4 });
     }
   }
-  track("kill"); track("kill_" + e.look); if (e.isBoss) { track("boss"); buzz(120); }
+  track("kill"); track("kill_" + e.look); if (e.isBoss) { if (!e.doomed) track("boss"); buzz(120); }
   if (!e.noGold) track("gold", e.gold);
   deathFx(e); playDeath(e);
-  if (e.rush) {
+  if (e.rush && e.doomed) fxs.push(new Fx("text", { x: e.x, y: e.y - 40, text: "Doom: no gems", color: "#ff9a8a", size: 24, duration: 1.1 }));
+  else if (e.rush) {
     bossKills++; save.gems += BOSS_GEMS; runGems += BOSS_GEMS; writeSave();
     fxs.push(new Fx("text", { x: e.x, y: e.y - 40, text: `+${BOSS_GEMS} gems`, color: "#7fe6ff", size: 30, duration: 1.2 }));
   } else if (e.noGold) fxs.push(new Fx("text", { x: e.x, y: e.y - 20, text: "0", color: "#9a9590", size: 20, duration: 0.8 }));
@@ -9386,7 +9388,7 @@ function updateDoom(dt) {
   if (d.hit) {
     const u = d.t - DOOM_HIT, radius = Math.max(0, u - DOOM_STOP) * 1500;
     for (const e of d.victims) if (!e.dead && (Math.hypot(e.x - d.tx, (e.y - d.ty) / 0.55) < radius || u > 1)) {
-      e.noGold = true;
+      e.noGold = true; if (e.rush) e.doomed = true; // Boss Break Out: a Doom kill is a rescue, not a score (no kill, no gems)
       e.takeDamage(e.hp + 1, "Doom", "#ff3d2e");
       fxs.push(new Fx("burst", { x: e.x, y: e.y, color: "#ff6a2a", radius: e.size * 3, duration: 0.5 }));
       if (d.souls.length < 40) d.souls.push({ x: e.x, y: e.y - e.size, life: 0, ph: rand(0, 6), r: Math.max(7, e.size * 0.38) });

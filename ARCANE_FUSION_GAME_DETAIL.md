@@ -227,6 +227,8 @@ Not normal enemies: cards can't hit them. Waves keep coming while they live. The
 ### 6.6 Boss Break Out (separate mode)
 A rush of bosses only, older HP curve; goal 10 kills; cooldown 3 h if the goal is reached, 6 h otherwise; an optional rewarded ad skips the cooldown. Own leaderboard.
 
+Doom here is only a rescue: a boss killed by Doom adds no kill and gives no gems, and Doom damage gives half the usual boss gold. So spamming Next Wave + Doom earns nothing.
+
 ---
 
 ## 7. Spells
