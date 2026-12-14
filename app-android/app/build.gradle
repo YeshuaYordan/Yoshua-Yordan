@@ -11,8 +11,8 @@ android {
         applicationId 'arcanefusion.app'
         minSdk 24
         targetSdk 36
-        versionCode 11
-        versionName '1.1.1'
+        versionCode 12
+        versionName '1.1.2'
     }
     signingConfigs {
         upload {
@@ -49,4 +49,5 @@ dependencies {
     implementation 'com.google.android.gms:play-services-games-v2:21.0.0'
     implementation 'com.google.android.gms:play-services-ads:24.4.0'
     implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
+    implementation 'com.google.android.play:review:2.0.2'
 }

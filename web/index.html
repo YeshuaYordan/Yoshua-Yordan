@@ -89,7 +89,7 @@ const LOAD = { total: 0, done: 0, t0: performance.now(), finished: false, fade: 
 // ---- Platform: "crazygames" when the CrazyGames build script sets window.PLATFORM (it also adds their SDK script) ----
 const ON_CG = window.PLATFORM === "crazygames";
 const CG_ADS = ON_CG && window.CG_ADS !== false; // CrazyGames "Basic launch" builds set window.CG_ADS = false: no ads allowed there
-// Tester mode is OFF for players everywhere. The developer turns it on for their own device by tapping the "v1.1.1" text on the
+// Tester mode is OFF for players everywhere. The developer turns it on for their own device by tapping the "v1.1.2" text on the
 // loading screen 5 times (saved in localStorage; tap 5 more times to turn it off). It shows the TEST button and the free test shop.
 let TESTER_ON = false; try { TESTER_ON = localStorage.getItem("arcane-fusion-tester") === "1"; } catch (e) {}
 // real-money items only exist in the Android app (Google Play); every web build hides them unless tester mode is on
@@ -6956,6 +6956,7 @@ function waveCleared(w) {
   if (w % STAGE_LEN === 0) {
     profile().stages = (profile().stages || 0) + 1;
     if (!training && !save.tut.gpgAsked && gamesApi() && !gamesSignedIn) save.tut.gpgDue = true; // D8: ask once in the lobby
+    if (!training && !challenge && !save.tut.reviewAsked && (profile().stages || 0) >= 2) save.tut.reviewDue = true; // Play in-app review: once, in the lobby
     save.gems += GEMS_PER_STAGE; runGems += GEMS_PER_STAGE; cgHappy(); flyReward("gem", GEMS_PER_STAGE, W / 2, HUD_H + 220);
     showBanner(`Stage ${stageNum(w)} cleared!  +${bonus} gold  +${GEMS_PER_STAGE} gems`, "#7fe6ff");
     if (!challenge && !training) modPending = true;
@@ -12892,6 +12893,10 @@ function gpgSignIn() {
   shopToast = { text: "Play Games is not available", color: "#ff9a8a", t: 0 };
 }
 const gpgDueNow = () => !!(save.tut && save.tut.gpgDue && !save.tut.gpgAsked && !gamesSignedIn && gamesApi() && !openPanels() && !cloudOffer && !exitAsk && !nameOpen && !summonReveal && !deleteAsk && !tutBlocking());
+// Play in-app review (Google's own sheet; Google decides if it shows, no reward, asked once after the 2nd stage clear)
+const reviewApi = () => !!(window.AndroidApp && typeof window.AndroidApp.review === "function");
+const reviewDueNow = () => !!(save.tut && save.tut.reviewDue && !save.tut.reviewAsked && reviewApi() && !gpgAsk && !gpgDueNow() && !openPanels() && !cloudOffer && !exitAsk && !nameOpen && !summonReveal && !deleteAsk && !pickRec && !tutBlocking());
+function askReview() { save.tut.reviewAsked = true; delete save.tut.reviewDue; writeSave(); setTimeout(() => { try { if (state === "title") window.AndroidApp.review(); } catch (e) {} }, 1500); }
 function openGpgAsk() { gpgAsk = true; save.tut.gpgAsked = true; delete save.tut.gpgDue; writeSave(); }
 function drawGpgAsk() { PANEL_DARK++; try { drawGpgAskBody(); } finally { PANEL_DARK--; } }
 function drawGpgAskBody() {
@@ -14759,7 +14764,7 @@ function drawLoading(now) {
   text("TIP", 102, by + 98, 18, "#ffd75a", { weight: 900, baseline: "middle" });
   text(LOAD_TIPS[ti], W / 2 + 26, by + 98, LOAD_TIPS[ti].length > 46 ? 16 : 18, "#f3e3c3", { weight: 600, baseline: "middle" });
   ctx.restore();
-  text(TESTER_ON ? "v1.1.1 · TESTER" : "v1.1.1", W - 20, H - 18, 15, TESTER_ON ? "rgba(255,150,120,0.8)" : "rgba(243,227,195,0.45)", { align: "right", weight: 600 });
+  text(TESTER_ON ? "v1.1.2 · TESTER" : "v1.1.2", W - 20, H - 18, 15, TESTER_ON ? "rgba(255,150,120,0.8)" : "rgba(243,227,195,0.45)", { align: "right", weight: 600 });
   if (LOAD.go) {
     const f = clamp((now - LOAD.go) / 450, 0, 1);
     ctx.save(); ctx.globalCompositeOperation = "lighter";
@@ -14836,6 +14841,7 @@ function frame(now) {
   if (settingsOpen) drawSettings();
   if (cloudOffer && state === "title") drawCloudOffer();
   if (state === "title" && !gpgAsk && gpgDueNow()) openGpgAsk();
+  if (state === "title" && reviewDueNow()) askReview();
   if (state === "title" && save.mergeNotice && !save.mergeNoticeShown && !cloudOffer && !openPanels()) showMergeNotice();
   if (state === "title" && !pickRec && !gpgAsk && !cloudOffer && !openPanels() && !exitAsk && !nameOpen && !summonReveal && !deleteAsk && !tutBlocking()) { const t = pickRecDue(); if (t) openPickRec(t); }
   if (gpgAsk && state === "title") drawGpgAsk();

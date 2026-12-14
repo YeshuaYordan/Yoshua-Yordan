@@ -6,7 +6,11 @@ import android.content.Intent;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
 
-/** window.AndroidApp: Rate (Play Store page), Share (share sheet) and Exit for the game's Settings and Back dialog. */
+import com.google.android.play.core.review.ReviewInfo;
+import com.google.android.play.core.review.ReviewManager;
+import com.google.android.play.core.review.ReviewManagerFactory;
+
+/** window.AndroidApp: Rate (Play Store page), in-app review (Google's sheet), Share (share sheet) and Exit for the game's Settings and Back dialog. */
 public class AppBridge {
     private final Activity act;
 
@@ -23,6 +27,21 @@ public class AppBridge {
                     act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + id)));
                 } catch (ActivityNotFoundException ignored) { }
             }
+        });
+    }
+
+    /** Google's in-app review sheet. Google decides if it shows (quota); falls through silently otherwise. */
+    @JavascriptInterface
+    public void review() {
+        act.runOnUiThread(() -> {
+            try {
+                ReviewManager rm = ReviewManagerFactory.create(act);
+                rm.requestReviewFlow().addOnCompleteListener(task -> {
+                    if (!task.isSuccessful() || act.isFinishing()) return;
+                    ReviewInfo info = task.getResult();
+                    rm.launchReviewFlow(act, info);
+                });
+            } catch (RuntimeException ignored) { }
         });
     }
 

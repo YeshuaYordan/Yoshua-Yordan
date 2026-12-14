@@ -1,6 +1,6 @@
 # Arcane Fusion: Merge & Defend — Full Game Detail
 
-Version 1.1.1 (versionCode 11) · Source: `web/index.html` (14423 lines), branch `claude/game-project-mzv2uw` · Updated 2026-12-14
+Version 1.1.2 (versionCode 12) · Source: `web/index.html` (14878 lines), branch `claude/game-project-mzv2uw` · Updated 2026-12-14
 Values in this document were checked against the code. Code names are in `backticks` so they can be searched.
 
 ---
@@ -397,6 +397,7 @@ Deal order: Beginner Deal → 1-day break → Hex Deal → 1-day break → Pick 
 ---
 
 - **Fonts (T10):** Fredoka and Cinzel Decorative (Latin + Latin Extended, ~72 KB) are embedded in `index.html` as data URIs, so there is no font request and text looks right from the first frame, even offline. No extra file counts toward the preview's 511-file limit. License texts (SIL OFL 1.1) and the source woff2 files are in `tools/fonts/`.
+- **Rate prompt:** on Android, Google's in-app review sheet is offered once, in the lobby after the second stage clear (Google decides if it actually shows). No reward is given for it.
 - **Trusted time (T11):** daily rewards, the Daily Challenge day and the Boss Break Out cooldown use `gameNow()`. Once a network time is known, the game clock runs from it on the monotonic `performance.now()`, so changing the phone's clock has no effect. It re-syncs on resume, and every minute on Android.
   - **Android:** the `AndroidTime` bridge (`TimeBridge` + `NetTime`) takes the time from Android's network clock (Android 13+) or from the `Date` header of a tiny HTTPS request to google.com/generate_204 (no data sent). It stores that sample with the boot clock, so it stays valid offline after an app restart, until the next reboot.
   - **Web:** the server's `Date` header gives the time.
