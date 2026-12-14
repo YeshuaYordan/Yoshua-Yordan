@@ -18,6 +18,7 @@ public class MainActivity extends Activity {
     private PlayBilling billing;
     private PlayGamesBridge games;
     private AdsBridge ads;
+    private TimeBridge time;
     private float safeTop = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -87,6 +88,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(ads, "AndroidAds");
         web.addJavascriptInterface(new AppBridge(this), "AndroidApp");
         web.addJavascriptInterface(new SaveStore(this, ledger), "AndroidSave"); // native save copy + epoch log (Phase 00 T1)
+        if (time == null) time = new TimeBridge(this); // T11: one per activity (kept when the WebView is rebuilt)
+        web.addJavascriptInterface(time, "AndroidTime");
         web.setOnApplyWindowInsetsListener((v, insets) -> {
             int top = 0;
             if (android.os.Build.VERSION.SDK_INT >= 28 && insets.getDisplayCutout() != null) top = insets.getDisplayCutout().getSafeInsetTop();
@@ -129,11 +132,11 @@ public class MainActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); }
     @Override protected void onPause() { super.onPause(); web.evaluateJavascript("window.setAway&&setAway(true)", null); web.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); web.evaluateJavascript("window.setAway&&setAway(false)", null); hideBars(); if (billing != null) billing.onResume(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); web.evaluateJavascript("window.setAway&&setAway(false)", null); hideBars(); if (billing != null) billing.onResume(); if (time != null) time.refreshAsync(); }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
     private void handleBack() {
         web.evaluateJavascript("window.onBackKey?onBackKey():false", v -> { if (!"true".equals(v)) moveTaskToBack(true); });
     }
     @Override public void onBackPressed() { handleBack(); }
-    @Override protected void onDestroy() { if (billing != null) billing.destroy(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (billing != null) billing.destroy(); if (time != null) time.destroy(); web.destroy(); super.onDestroy(); }
 }

@@ -394,6 +394,12 @@ Deal order: Beginner Deal → 1-day break → Hex Deal → 1-day break → Pick 
 
 ---
 
+- **Fonts (T10):** Fredoka and Cinzel Decorative (Latin + Latin Extended, ~72 KB) are embedded in `index.html` as data URIs, so there is no font request and text looks right from the first frame, even offline. No extra file counts toward the preview's 511-file limit. License texts (SIL OFL 1.1) and the source woff2 files are in `tools/fonts/`.
+- **Trusted time (T11):** daily rewards, the Daily Challenge day and the Boss Break Out cooldown use `gameNow()`. Once a network time is known, the game clock runs from it on the monotonic `performance.now()`, so changing the phone's clock has no effect. It re-syncs on resume, and every minute on Android.
+  - **Android:** the `AndroidTime` bridge (`TimeBridge` + `NetTime`) takes the time from Android's network clock (Android 13+) or from the `Date` header of a tiny HTTPS request to google.com/generate_204 (no data sent). It stores that sample with the boot clock, so it stays valid offline after an app restart, until the next reboot.
+  - **Web:** the server's `Date` header gives the time.
+  - **Offline with no network time** (since a reboot): the phone clock is used and nothing is blocked. Moving the clock back pauses rewards ("Your phone's clock was changed..."). Moving it forward gives at most one early claim; once the network time returns, rewards pause until real time catches up.
+
 ## 13. Known issues (from the Phase 00 audit)
 
 | ID | Issue | Severity | Status (Phase 00, in 1.1.1 / code 11, built 2026-12-14, not released yet) |
@@ -410,6 +416,7 @@ Deal order: Beginner Deal → 1-day break → Hex Deal → 1-day break → Pick 
 | M3 / M4 | Stuck ad callbacks; training feeds quests | Medium | Fixed (T5, T8) |
 | — | Back / ESC / input blocking handled differently per panel | Medium | Fixed (Phase 01 panel registry, "M5" in the Phase 01 plan) |
 | — | Wrong Divine recipe destroyed cards with no warning | Medium | Fixed (Phase 01 Unstable Offering) |
-| M2, M5–M7 | Online fonts; one huge file; Android clock check uses the phone clock; combat performance on weak phones | Medium | Open |
+| M2, M6 | Online fonts; Android clock check used the phone clock | Medium | Fixed (T10, T11) |
+| M5, M7 | One huge file; combat performance on weak phones | Medium | Open |
 
 Not testable here (need a real phone / Play Console): real purchases with a license tester, Billing Lab, renderer crash, memory in boss waves, Auto Backup. The fix plan is in `ARCANE_FUSION_FIX_AND_POLISH_PLAN.md`.
