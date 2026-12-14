@@ -1072,7 +1072,7 @@ function text(s, x, y, size, color, opt = {}) {
   ctx.textAlign = opt.align || "center";
   ctx.textBaseline = opt.baseline || "alphabetic";
   // keep every text on screen: shrink lines wider than the screen, nudge lines that hang past the left/right edge back in
-  if (ctx.canvas === canvas && s && s.length > 1) {
+  if (ctx.canvas === canvas && s && s.length > 1 && !opt.noClamp) {
     const m = ctx.getTransform();
     if (Math.abs(m.b) < 1e-4 && Math.abs(m.c) < 1e-4 && m.a > 0) {
       const pad = TEXT_EDGE + (opt.outline || 0) / 2, al = ctx.textAlign;
@@ -13961,17 +13961,18 @@ function drawPlaySlider() {
   ctx.save(); rrect(b.x, b.y + press, b.w, b.h, 24); ctx.clip();
   const nx = b.x - pos * b.w;
   ctx.fillStyle = b.down ? "#d9a838" : GOLD; ctx.fillRect(nx, b.y + press, b.w, b.h);
-  { const snap = hasRunSnap(); text(snap ? "NEW RUN" : "PLAY", nx + b.w / 2, b.y + press + b.h / 2, (snap ? 34 : 40) + Math.sin(lobbyT * 3) * 1.5, INK, { font: DISPLAY, weight: 900, baseline: "middle" }); }
+  if (pos < 0.99) { const snap = hasRunSnap(); text(snap ? "NEW RUN" : "PLAY", nx + b.w / 2, b.y + press + b.h / 2, (snap ? 34 : 40) + Math.sin(lobbyT * 3) * 1.5, INK, { font: DISPLAY, weight: 900, baseline: "middle", noClamp: true }); } // noClamp: the sliding halves leave the screen on purpose
   const bx = b.x + (1 - pos) * b.w, cy = b.y + press + b.h / 2;
   const g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h); g.addColorStop(0, wait ? "#5a2a2a" : "#e04a30"); g.addColorStop(1, wait ? "#3a1414" : "#8e1e14");
   ctx.fillStyle = g; ctx.fillRect(bx, b.y + press, b.w, b.h);
-  if (!wait) {
-    text("BOSS", bx + b.w / 2, cy - 15, 26, "#fff2d0", { font: DISPLAY, weight: 900, outline: 6, baseline: "middle" });
-    text("BREAK OUT", bx + b.w / 2, cy + 17, 26, "#fff2d0", { font: DISPLAY, weight: 900, outline: 6, baseline: "middle" });
+  if (pos <= 0.01) {} // Boss Break Out half fully hidden: draw nothing (its labels used to be pulled back on screen)
+  else if (!wait) {
+    text("BOSS", bx + b.w / 2, cy - 15, 26, "#fff2d0", { font: DISPLAY, weight: 900, outline: 6, baseline: "middle", noClamp: true });
+    text("BREAK OUT", bx + b.w / 2, cy + 17, 26, "#fff2d0", { font: DISPLAY, weight: 900, outline: 6, baseline: "middle", noClamp: true });
     drawSkullIcon(bx + 34, cy, 14, 1, 0.6 + 0.4 * pul); drawSkullIcon(bx + b.w - 34, cy, 14, 1, 0.6 + 0.4 * pul);
   } else {
-    text("BOSS BREAK OUT", bx + b.w / 2, cy - 14, 22, "#ff9a7a", { font: DISPLAY, weight: 900, outline: 5, baseline: "middle" });
-    text(`Ready in ${fmtTime(wait)}`, bx + b.w / 2, cy + 20, 21, PARCH, { weight: 800, outline: 4, baseline: "middle" });
+    text("BOSS BREAK OUT", bx + b.w / 2, cy - 14, 22, "#ff9a7a", { font: DISPLAY, weight: 900, outline: 5, baseline: "middle", noClamp: true });
+    text(`Ready in ${fmtTime(wait)}`, bx + b.w / 2, cy + 20, 21, PARCH, { weight: 800, outline: 4, baseline: "middle", noClamp: true });
   }
   bubbleGloss(b.x, b.y, b.w, b.h, press);
   ctx.restore();
