@@ -267,10 +267,10 @@ $('next').onclick=nextRound;
 $('start').onclick=newRun;
 $('restart').onclick=newRun;
 
-// Mifelle idle animation: 12 frames, 12 fps timeline held on 2s (each drawing shows 2 ticks = 6 drawings per second)
+// Mifelle idle animation: 12 frames, 12 fps timeline held on 4s (each drawing shows 4 ticks = 3 drawings per second)
 const IDLE=[];
 for(let i=1;i<=12;i++){const im=new Image();im.src='assets/mifelle_idle/mifelle_idle_'+String(i).padStart(2,'0')+'.png';IDLE.push(im);}
-const TICK_FPS=12, HOLD=2;
+const TICK_FPS=12, HOLD=4;
 let idleTick=0;
 setInterval(()=>{idleTick++;if(idleTick%HOLD===0){const f=(idleTick/HOLD)%IDLE.length;$('mifelleImg').src=IDLE[f].src;}},1000/TICK_FPS);
 
