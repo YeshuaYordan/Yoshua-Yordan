@@ -1760,7 +1760,7 @@ class Card {
   }
   drawBattle() {
     const busy = this.evolveAt >= 0 || this.burnAway !== undefined || (this.ssjFlare || 0) > 0.01;
-    if (!LOWFX() || busy) { if (!busy && LIVE_ON && this.drawLive()) return; return this.draw(); }
+    if (!LOWFX() || busy) { return this.draw(); } // live card pictures (drawLive) are off: copying a picture loses the additive glow, so those cards looked darker
     const d = EL[this.element];
     if (d.art && !(CARD_ILLUS[d.art] && CARD_ILLUS[d.art].ready)) return this.draw();
     const maxed = (this.stars || 0) >= MAX_STARS, big = maxed || this.rarity >= MYTH || d.art || d.special;
@@ -2044,8 +2044,9 @@ class Card {
   }
   drawIllustrated(hw, hh, t, d) {
     if (!GOD_BACK_OFF && LEGEND_BACK[this.element]) drawGodBack(this.element, hw, hh, t);
-    this.drawLegendRays(hw, hh, t, d.theme); this.drawLegendOrbit(hw, hh, t, true, d.theme);
-    this.drawMythAura(hw, hh, t, true, d.theme);
+    this.drawLegendRays(hw, hh, t, d.theme);
+    ORB_HIDE = orbHideZone(hw, hh, CARD_ILLUS[d.art]); try { this.drawLegendOrbit(hw, hh, t, true, d.theme); } finally { ORB_HIDE = null; }
+    ORB_HIDE = orbHideZone(hw, hh, CARD_ILLUS[d.art]); try { this.drawMythAura(hw, hh, t, true, d.theme); } finally { ORB_HIDE = null; }
     rrect(-hw + 3, -hh + 5, CARD_W, CARD_H, 10); ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.fill();
     const art = CARD_ILLUS[d.art];
     ctx.save(); rrect(-hw, -hh, CARD_W, CARD_H, 10); ctx.clip();
@@ -2316,16 +2317,16 @@ class Card {
           const x0 = TRX[k], y0 = TRY[k], z0 = TRZ[k], x1 = TRX[k - 1], y1 = TRY[k - 1];
           if ((z0 < 0) !== back) continue;
           const sk = ST[k];
-          ctx.strokeStyle = sk[0]; ctx.lineWidth = sk[1];
-          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-          if (k % 4 === 0) circle(x0 + Math.sin(t * 9 + k) * 2, y0 + Math.cos(t * 7 + k) * 2, 1.2, sk[2]);
+          if (!orbHid(x0, y0, x1, y1, sk[1] / 2)) { ctx.strokeStyle = sk[0]; ctx.lineWidth = sk[1];
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+          if (k % 4 === 0) { const sx = x0 + Math.sin(t * 9 + k) * 2, sy = y0 + Math.cos(t * 7 + k) * 2; if (!orbHid(sx, sy, sx, sy, 1.2)) circle(sx, sy, 1.2, sk[2]); }
         }
         const x = TRX[0], y = TRY[0], z = TRZ[0];
         if ((z < 0) !== back) continue;
         const s2 = 4.5 + z * 1.5 + Math.sin(t * 8 + o) * 0.8;
-        circle(x, y, s2 * 3.4, "rgba(255,190,80,0.2)");
-        circle(x, y, s2 * 1.9, "rgba(255,230,160,0.5)");
-        circle(x, y, s2, "#fffaf0");
+        if (!orbHid(x, y, x, y, s2 * 3.4)) circle(x, y, s2 * 3.4, "rgba(255,190,80,0.2)");
+        if (!orbHid(x, y, x, y, s2 * 1.9)) circle(x, y, s2 * 1.9, "rgba(255,230,160,0.5)");
+        if (!orbHid(x, y, x, y, s2)) circle(x, y, s2, "#fffaf0");
       }
     }
     ctx.restore();
@@ -2346,14 +2347,15 @@ class Card {
           const x0 = TRX[k], y0 = TRY[k], z0 = TRZ[k], x1 = TRX[k - 1], y1 = TRY[k - 1];
           if ((z0 < 0) !== back) continue;
           const sk = ST[k];
-          ctx.strokeStyle = sk[0]; ctx.lineWidth = sk[1];
-          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-          if (k % 4 === 0) circle(x0 + Math.sin(t * 9 + k) * 2, y0 + Math.cos(t * 7 + k) * 2, 1.2, sk[2]);
+          if (!orbHid(x0, y0, x1, y1, sk[1] / 2)) { ctx.strokeStyle = sk[0]; ctx.lineWidth = sk[1];
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+          if (k % 4 === 0) { const sx = x0 + Math.sin(t * 9 + k) * 2, sy = y0 + Math.cos(t * 7 + k) * 2; if (!orbHid(sx, sy, sx, sy, 1.2)) circle(sx, sy, 1.2, sk[2]); }
         }
         const x = TRX[0], y = TRY[0], z = TRZ[0];
         if ((z < 0) !== back) { ctx.restore(); continue; }
-        const r = 7.2 + z * 1.8, gl = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
-        gl.addColorStop(0, `rgba(${r0},${g0},${b0},0.45)`); gl.addColorStop(1, `rgba(${r0},${g0},${b0},0)`); ctx.fillStyle = gl; ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
+        const r = 7.2 + z * 1.8;
+        if (!orbHid(x, y, x, y, r * 3)) { const gl = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
+        gl.addColorStop(0, `rgba(${r0},${g0},${b0},0.45)`); gl.addColorStop(1, `rgba(${r0},${g0},${b0},0)`); ctx.fillStyle = gl; ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); }
         ctx.restore();
         ctx.save(); ctx.translate(x, y); th.icon(r, t + o, dir); ctx.restore();
       }
@@ -2375,6 +2377,7 @@ class Card {
           const x0 = TRX[k], y0 = TRY[k], z0 = TRZ[k], x1 = TRX[k - 1], y1 = TRY[k - 1];
           if ((z0 < 0) !== back) continue;
           const f = 1 - k / SEG, wv = Math.sin(t * 5 + k * 0.6) * 2 * f;
+          if (orbHid(x0, y0 + wv, x1, y1 + wv, ST[k][1] / 2)) continue;
           ctx.strokeStyle = ST[k][0]; ctx.lineWidth = ST[k][1];
           ctx.beginPath(); ctx.moveTo(x0, y0 + wv); ctx.lineTo(x1, y1 + wv); ctx.stroke();
         }
@@ -2382,11 +2385,11 @@ class Card {
         const x = TRX[0], y = TRY[0], z = TRZ[0];
         if ((z < 0) !== back) continue;
         const r = 5 + z * 1.3, lv = Math.round((0.5 + 0.5 * Math.sin(t * 6 + o)) * 12);
-        ctx.save(); ctx.globalCompositeOperation = "lighter";
+        if (!orbHid(x, y, x, y, r * 3)) { ctx.save(); ctx.globalCompositeOperation = "lighter";
         const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3); g.addColorStop(0, "rgba(190,100,255,0.45)"); g.addColorStop(1, "rgba(190,100,255,0)");
-        ctx.fillStyle = g; ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); ctx.restore();
+        ctx.fillStyle = g; ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); ctx.restore(); }
         const rq = Math.round(r * 5) / 5;
-        drawCached("skull_orb" + rq + "_" + lv, 24, 24, () => drawSkullIcon(0, 0, rq, 1, 0.7 + 0.3 * lv / 12), x, y);
+        if (!orbHid(x, y, x, y, 12)) drawCached("skull_orb" + rq + "_" + lv, 24, 24, () => drawSkullIcon(0, 0, rq, 1, 0.7 + 0.3 * lv / 12), x, y);
       }
     }
     ctx.restore();
@@ -2397,7 +2400,7 @@ class Card {
     const bubble = (x, y, r, a) => {
       ctx.globalAlpha = a;
       const rq = Math.round(r * 5) / 5;
-      drawCached("bubble" + rq, 24, 24, () => {
+      if (!orbHid(x, y, x, y, 12)) drawCached("bubble" + rq, 24, 24, () => {
         const r = rq;
         circle(0, 0, r, "rgba(120,200,255,0.25)");
         ring(0, 0, r, "rgba(220,245,255,0.95)", Math.max(1, r * 0.22));
@@ -2426,8 +2429,8 @@ class Card {
         if ((z < 0) !== back) continue;
         const r = 5.5 + z * 1.5 + Math.sin(t * 7 + o) * 0.6;
         ctx.globalAlpha = 1;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6); g.addColorStop(0, "rgba(90,180,255,0.35)"); g.addColorStop(1, "rgba(90,180,255,0)");
-        ctx.fillStyle = g; ctx.fillRect(x - r * 2.6, y - r * 2.6, r * 5.2, r * 5.2);
+        if (!orbHid(x, y, x, y, r * 2.6)) { const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6); g.addColorStop(0, "rgba(90,180,255,0.35)"); g.addColorStop(1, "rgba(90,180,255,0)");
+        ctx.fillStyle = g; ctx.fillRect(x - r * 2.6, y - r * 2.6, r * 5.2, r * 5.2); }
         bubble(x, y, r, 1);
       }
     }
@@ -2573,6 +2576,7 @@ class Card {
       const ex = -hw + ((i * 37) % 100) / 100 * CARD_W + Math.sin(t * 3 + i) * 6;
       const ey = hh - life * (CARD_H + 50);
       const s = 2.4 * (1 - life) + 0.8;
+      if (orbHid(ex, ey, ex, ey, s + 2.5)) continue; // both circles lie under the opaque art (back pass only, see orbHideZone)
       circle(ex, ey, s + 2.5, und ? `rgba(170,80,255,${0.45 * (1 - life)})` : sea ? `rgba(90,190,255,${0.4 * (1 - life)})` : gold ? `rgba(255,120,40,${0.35 * (1 - life)})` : `rgba(200,10,30,${0.4 * (1 - life)})`);
       circle(ex, ey, s, und ? `rgba(240,220,255,${0.95 * (1 - life)})` : sea ? `rgba(225,248,255,${0.95 * (1 - life)})` : gold ? `rgba(255,230,150,${0.9 * (1 - life)})` : `rgba(255,110,90,${0.9 * (1 - life)})`);
     }
@@ -2635,6 +2639,27 @@ const KINDS = {
   lichKing:    { name: "Lich King", look: "skeleton", king: true, boss: true, hp: 2400, speed: 12, size: 60, gold: 80, dps: 80, color: "#5a4a8a" },
 };
 const CARD_ILLUS = {};
+// Hidden back-orbit skip (exact): drawIllustrated later draws the card art with source-over at alpha 1, clipped to the card's rounded
+// rect (radius 10) and overfilling it (zoom >= 1.05, drift <= 1.2/2 px, tilt <= 0.008 rad leaves >= 0.9 px spare on every side).
+// Where that art is fully opaque, every pixel inside the clip is replaced, so a back-orbit piece lying wholly inside the clip (with a
+// 3 device-px margin for anti-aliasing) can't change a final pixel and is skipped. Off unless: art picture checked fully opaque,
+// plain state (alpha 1, source-over, no filter/shadow), normal card size, sane scale. ORB_HIDE is only set during the back orbit and back aura passes.
+let ORB_HIDE = null;
+function orbHideZone(hw, hh, art) {
+  if (!art || !art.ready || !art.card || hw !== CARD_W / 2 || hh !== CARD_H / 2) return null;
+  if (art.opaque === undefined) { let ok = false; try { const px = art.card.getContext("2d").getImageData(0, 0, art.card.width, art.card.height).data; ok = true; for (let i = 3; i < px.length; i += 4) if (px[i] !== 255) { ok = false; break; } } catch (e) { ok = false; } art.opaque = ok; }
+  if (!art.opaque || ctx.globalAlpha !== 1 || ctx.globalCompositeOperation !== "source-over" || ctx.filter !== "none" || ctx.shadowBlur !== 0 || ctx.shadowOffsetX !== 0 || ctx.shadowOffsetY !== 0) return null;
+  const m = ctx.getTransform(), p = m.a * m.a + m.b * m.b + m.c * m.c + m.d * m.d, q = Math.hypot(m.a * m.a + m.b * m.b - m.c * m.c - m.d * m.d, 2 * (m.a * m.c + m.b * m.d));
+  const sMin = Math.sqrt(Math.max(0, (p - q) / 2)); if (!(sMin > 0.2)) return null;
+  const pad = 3 / sMin; // 3 device px, in card units
+  return { x1: hw - pad, y1: hh - 10 - pad, x2: hw - 10 - pad, y2: hh - pad };
+}
+// both ends (plus radius r: half line width / circle radius / half picture size) inside the same one of the two rects (each convex)
+function orbHid(x0, y0, x1, y1, r) {
+  const Z = ORB_HIDE; if (!Z) return false;
+  const ax = Math.max(Math.abs(x0), Math.abs(x1)) + r, ay = Math.max(Math.abs(y0), Math.abs(y1)) + r;
+  return (ax <= Z.x1 && ay <= Z.y1) || (ax <= Z.x2 && ay <= Z.y2);
+}
 function shrunkArt(img, sx, sy, sw, sh, w, h) {
   let src = img, cw = sw, ch = sh, x = sx, y = sy;
   while (cw / 2 >= w && ch / 2 >= h) {
