@@ -11233,25 +11233,71 @@ function drawLobby(dt) {
     ctx.restore();
   }
 }
-const HOME_BG = { c: null, t: 0 };
+const HOME_BG = { c: null, key: "", night: -1, live: null, liveKey: "", scan: null, prep: null, builds: 0, scans: 0 };
+let HOME_CACHE_ON = true; // tests switch it off to compare with the live drawing
+let HOME_GLASS_LIVE = true; // tests switch it off to measure what drawing the see-through area live costs
+const HOME_SCAN_MS = 2; // per-frame time slice for reading the see-through scan
+// One preparation step per frame (the lobby keeps drawing live until the picture is complete, so nothing is ever shown
+// half-made and no frame does all the work at once):
+// 1. once per screen size: the day hills + room are drawn into a throw-away canvas (one picture per frame) and its rows are
+//    read in 2 ms slices to find the bounding box of the partly see-through pixels (0 < alpha < 255). The saved cache
+//    canvas itself is never read back (a read-back can make the browser keep that canvas off the GPU). The day picture is
+//    used because at night a few nearly opaque glass pixels become fully opaque, so the day box contains the night one.
+// 2. per day / night picture: hills, hills night, room, room night are drawn into the saved canvas one layer per frame, in
+//    the same order and with the same settings as the live drawing, then the see-through box is cleared out of it.
+function homePrepStep(hb, key, night, v, L, layerImg, layerNight) {
+  const main = ctx, w = canvas.width, h = canvas.height;
+  const at = g => { g.setTransform(1, 0, 0, 1, 0, TOP); g.translate(v.ox, v.oy); g.scale(v.s, v.s); return g; };
+  if (hb.liveKey !== key) { // see-through scan
+    let sc = hb.scan;
+    if (!sc || sc.key !== key) { if (sc) sc.t.width = sc.t.height = 0; const t = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      sc = hb.scan = { key, t, g: t.getContext("2d", { willReadFrequently: true }), step: 0, y: 0, x0: w, y0: h, x1: -1, y1: -1 }; }
+    // one picture per frame; the 1-pixel read makes the browser finish drawing it now (the throw-away canvas only), instead
+    // of both pictures at once on the first row read
+    if (sc.step < 2) { ctx = at(sc.g); try { ctx.drawImage((sc.step ? L.room : L.hills).img, 0, 0); } finally { ctx = main; } sc.g.getImageData(0, 0, 1, 1); sc.step++; return; }
+    const t0 = performance.now(), rows = Math.max(1, Math.floor(65536 / w));
+    while (sc.y < h && performance.now() - t0 < HOME_SCAN_MS) {
+      const n = Math.min(rows, h - sc.y), d = sc.g.getImageData(0, sc.y, w, n).data;
+      for (let r = 0, i = 3; r < n; r++) for (let x = 0; x < w; x++, i += 4) { const al = d[i]; if (al > 0 && al < 255) { const y = sc.y + r; if (x < sc.x0) sc.x0 = x; if (x > sc.x1) sc.x1 = x; if (y < sc.y0) sc.y0 = y; if (y > sc.y1) sc.y1 = y; } }
+      sc.y += n;
+    }
+    if (sc.y < h) return;
+    hb.live = sc.x1 < 0 ? null : { x: sc.x0, y: sc.y0, w: sc.x1 - sc.x0 + 1, h: sc.y1 - sc.y0 + 1 };
+    hb.liveKey = key; hb.scans++; sc.t.width = sc.t.height = 0; hb.scan = null; // free the pixels now
+    return;
+  }
+  let pr = hb.prep;
+  if (!pr || pr.key !== key || pr.night !== night || pr.c !== hb.c || !hb.c) {
+    if (!hb.c || hb.c.width !== w || hb.c.height !== h) hb.c = Object.assign(document.createElement("canvas"), { width: w, height: h });
+    pr = hb.prep = { key, night, c: hb.c, step: 0 }; hb.key = ""; // the saved picture is not usable until the steps finish
+  }
+  const g = hb.c.getContext("2d");
+  if (pr.step === 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); }
+  if (pr.step < 4) { ctx = at(g); try { const slot = pr.step < 2 ? L.hills : L.room; if (pr.step & 1) layerNight(slot, 0, 0); else layerImg(slot, 0, 0); } finally { ctx = main; } pr.step++; return; }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (hb.live && HOME_GLASS_LIVE) g.clearRect(hb.live.x, hb.live.y, hb.live.w, hb.live.h);
+  hb.key = key; hb.night = night; hb.prep = null; hb.builds++;
+}
 function drawHomeScene() {
   const v = lobbyView(), L = LOBBY, tc = (lobbyT / 2) % 20;
   ctx.fillStyle = "#3a2c48"; ctx.fillRect(0, -TOP, W, H + TOP);
+  const homeOuter = GPU_CHECK.done && HOME_CACHE_ON ? ctx.getTransform() : null;
   ctx.save(); ctx.translate(v.ox, v.oy); ctx.scale(v.s, v.s);
   let i = 0; while (SKY_KEYS[i + 1][0] <= tc) i++;
   const a = SKY_KEYS[i], b = SKY_KEYS[i + 1], k = (tc - a[0]) / (b[0] - a[0]), night = a[2] + (b[2] - a[2]) * k;
   const skyA = L["sky_" + a[1]], skyB = L["sky_" + b[1]];
   const bk = lobbyBossK;
-  const paintBg = () => {
+  const arc = (p, slot) => { if (p < 0 || p > 1 || !slot.ready) return; ctx.drawImage(slot.img, 200 + 680 * p - 150, 1150 - 700 * Math.sin(Math.PI * p) - 150); };
+  const layerImg = (slot, x, y) => { if (slot.ready) ctx.drawImage(slot.img, x, y); };
+  const layerNight = (slot, x, y) => { if (slot.ready && night > 0.01 && slot.night) { ctx.globalAlpha = night; ctx.drawImage(slot.night, x, y); ctx.globalAlpha = 1; } };
+  const layer = (slot, x, y) => { layerImg(slot, x, y); layerNight(slot, x, y); };
+  // back: sky, sun, moon and clouds always drawn live
   if (skyA.ready) ctx.drawImage(skyA.img, 0, 0, 1080, 1920);
   if (b[1] !== a[1] && skyB.ready) { ctx.globalAlpha = k; ctx.drawImage(skyB.img, 0, 0, 1080, 1920); ctx.globalAlpha = 1; }
-  const arc = (p, slot) => { if (p < 0 || p > 1 || !slot.ready) return; ctx.drawImage(slot.img, 200 + 680 * p - 150, 1150 - 700 * Math.sin(Math.PI * p) - 150); };
   arc(((tc + 3) % 20) / 10, L.sun); arc((tc - 7) / 10, L.moon);
-  const layer = (slot, x, y) => {
-    if (!slot.ready) return; ctx.drawImage(slot.img, x, y);
-    if (night > 0.01 && slot.night) { ctx.globalAlpha = night; ctx.drawImage(slot.night, x, y); ctx.globalAlpha = 1; }
-  };
   const cx = -((lobbyT * 22) % 2160); layer(L.clouds, cx, 170); layer(L.clouds, cx + 2160, 170);
+  // front: hills, (boss tint + lobby bosses), room
+  const paintFront = () => {
   layer(L.hills, 0, 0);
   if (bk > 0.005) {
     ctx.fillStyle = `rgba(36,6,22,${0.78 * bk})`; ctx.fillRect(0, 0, 1080, 1920);
@@ -11264,15 +11310,22 @@ function drawHomeScene() {
   layer(L.room, 0, 0);
   if (bk > 0.005) { ctx.fillStyle = `rgba(30,6,30,${0.35 * bk})`; ctx.fillRect(0, 0, 1080, 1920); }
   };
-  if (LOWFX()) {
-    if (!HOME_BG.c || HOME_BG.c.height !== Math.round((H + TOP) / 2) || lobbyT - HOME_BG.t > 0.1 || lobbyT < HOME_BG.t) {
-      const c = HOME_BG.c && HOME_BG.c.height === Math.round((H + TOP) / 2) ? HOME_BG.c : Object.assign(document.createElement("canvas"), { width: W / 2, height: Math.round((H + TOP) / 2) });
-      const g = c.getContext("2d"), main = ctx; g.setTransform(0.5, 0, 0, 0.5, 0, TOP / 2); g.fillStyle = "#3a2c48"; g.fillRect(0, -TOP, W, H + TOP); g.translate(v.ox, v.oy); g.scale(v.s, v.s);
-      ctx = g; try { paintBg(); } finally { ctx = main; }
-      HOME_BG.c = c; HOME_BG.t = lobbyT;
-    }
-    ctx.drawImage(HOME_BG.c, -v.ox / v.s, (-v.oy - TOP) / v.s, W / v.s, (H + TOP) / v.s);
-  } else paintBg();
+  // Hills + room (+ their night layers) are kept as one screen-size picture (HOME_BG), only while the sky is in a steady
+  // day or night stretch (SKY_KEYS segment with the same night value at both ends). Drawn live instead: during day/night
+  // transitions, while the slow-start guard is still timing this scene (it must measure the real work), while the boss
+  // tint is showing (the lobby bosses move between the two layers), during a page swipe (fractional offset), or before
+  // both pictures have loaded. Pixels where the hills + room picture is partly see-through (the window glass) are drawn
+  // live too, inside a pixel-aligned clip (hb.live), because blending them ahead of time rounds differently.
+  const om = homeOuter, steady = a[2] === b[2];
+  if (om && steady && bk <= 0.005 && L.hills.ready && L.room.ready && ctx.globalAlpha === 1 &&
+      om.a === 1 && om.b === 0 && om.c === 0 && om.d === 1 && Number.isInteger(om.e) && Number.isInteger(om.f)) {
+    const key = `${v.ox},${v.oy},${v.s},${TOP},${canvas.width},${canvas.height},${!!L.hills.night},${!!L.room.night}`, hb = HOME_BG;
+    if (hb.c && hb.key === key && hb.night === night && !hb.prep && hb.liveKey === key) {
+      ctx.save(); ctx.setTransform(om); ctx.drawImage(hb.c, 0, -TOP);
+      if (hb.live && HOME_GLASS_LIVE) { ctx.beginPath(); ctx.rect(hb.live.x, hb.live.y - TOP, hb.live.w, hb.live.h); ctx.clip(); ctx.translate(v.ox, v.oy); ctx.scale(v.s, v.s); paintFront(); }
+      ctx.restore();
+    } else { homePrepStep(hb, key, night, v, L, layerImg, layerNight); paintFront(); } // still preparing: draw live
+  } else paintFront();
   if (L.candle.ready) ctx.drawImage(L.candle.img, (Math.floor(lobbyT * 12) % 12) * 120, 0, 120, 200, 845, 1068, 120, 200);
   ctx.globalCompositeOperation = "lighter";
   const flick = 0.9 + 0.1 * Math.sin(lobbyT * 13) * Math.sin(lobbyT * 7.3);
@@ -14794,6 +14847,31 @@ function gpuCheck(ms) {
     writeSave(); location.reload();
   }
 }
+// Tester-only speed overlay (TESTER_ON + the FPS counter in Settings). Players never get it: no timing, no counting.
+// Frame / update / draw times are 2 performance.now() pairs per frame; canvas calls are counted on one sampled frame
+// every 2 s only (counting wrappers are put on for that frame and taken off after), heap is read at the same time.
+const PERF_HUD = { upd: 0, draw: 0, frame: 0, calls: 0, heap: 0, next: 0, n: 0, orig: null, on: false };
+function perfHudStart(now) {
+  const P = PERF_HUD; if (now < P.next) return;
+  P.next = now + 2000; P.n = 0; P.on = true;
+  const C = CanvasRenderingContext2D.prototype;
+  if (!P.orig) { P.orig = {}; for (const k of Object.getOwnPropertyNames(C)) { const d = Object.getOwnPropertyDescriptor(C, k); if (d && typeof d.value === "function" && k !== "constructor") P.orig[k] = d.value; } }
+  for (const k in P.orig) { const f = P.orig[k]; C[k] = function () { P.n++; return f.apply(this, arguments); }; }
+}
+function perfHudEnd(t0, tu, now) {
+  const P = PERF_HUD, t1 = performance.now();
+  if (P.on) { const C = CanvasRenderingContext2D.prototype; for (const k in P.orig) C[k] = P.orig[k]; P.on = false; P.calls = P.n; if (performance.memory) P.heap = performance.memory.usedJSHeapSize / 1048576; }
+  P.upd += (tu - t0 - P.upd) * 0.05; P.draw += (t1 - tu - P.draw) * 0.05;
+}
+function drawPerfHud(f) {
+  const P = PERF_HUD, L = [
+    `${f} FPS  ${(1000 / Math.max(1, f)).toFixed(1)} ms`, `update ${P.upd.toFixed(1)} ms`, `draw ${P.draw.toFixed(1)} ms`,
+    `ctx calls ${P.calls}`, `heap ${P.heap ? P.heap.toFixed(0) + " MB" : "n/a"}`,
+    `en ${enemies.length}  pt ${parts.length}  fx ${fxs.length}`, `lvl ${perfLevel}  live ${LIVE_ON ? 1 : 0}  bg ${HOME_BG.builds}`];
+  const x = W - 250, y = FRONT_Y - 60 - L.length * 22;
+  rrect(x, y, 240, L.length * 22 + 10, 10); ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fill();
+  L.forEach((s, i) => text(s, x + 10, y + 18 + i * 22, 16, "#cfe8ff", { weight: 700, align: "left", noClamp: true }));
+}
 function frame(now) {
   if (!LOAD.finished) {
     const filesIn = LOAD.total > 0 && LOAD.done >= LOAD.total;
@@ -14809,8 +14887,9 @@ function frame(now) {
   }
   if (state === "wave" || state === "break") perfWatch(now - last);
   const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
+  const phOn = TESTER_ON && settings.fps; let ph0 = 0, ph1 = 0; if (phOn) { ph0 = performance.now(); perfHudStart(ph0); }
   if (LOWFX() && now < 20000 && now - snapClearT > 2500) { CARD_SNAP.clear(); snapClearT = now; }
-  update(dt); updateCounters(dt); panelPopFrame(dt); cgTick();
+  update(dt); if (phOn) ph1 = performance.now(); updateCounters(dt); panelPopFrame(dt); cgTick();
   ctx.setTransform(1, 0, 0, 1, 0, TOP); ctx.clearRect(0, -TOP, W, H + TOP);
   if (state === "title") { const t0 = performance.now(); drawLobby(dt); if (!GPU_CHECK.done && !openPanels() && !fadeIn) gpuCheck(performance.now() - t0); }
   else {
@@ -14863,6 +14942,7 @@ function frame(now) {
     const fx = W - 118, fy = FRONT_Y - 50;
     rrect(fx, fy, 108, 36, 10); ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fill();
     text(`${f} FPS`, fx + 54, fy + 19, 20, col, { weight: 900, baseline: "middle" });
+    if (phOn) { perfHudEnd(ph0, ph1, now); drawPerfHud(f); }
   } else fpsLast = 0;
   requestAnimationFrame(frame);
 }
