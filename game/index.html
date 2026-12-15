@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Mifelle Bar - Spicy Sushi 21</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+#rotate{display:none;position:fixed;inset:0;align-items:center;justify-content:center;text-align:center;font-size:6vw;background:#120a18;z-index:99}
+@media (orientation:portrait){#rotate{display:flex}#stage{display:none}}
+#stage{position:absolute;left:0;top:0;width:100vw;height:56.25vw;min-height:100vh;min-width:177.78vh;transform-origin:top left;background:#1a1020 url(assets/bg.jpg) center/cover no-repeat;overflow:hidden}
+/* scale stage to fit screen while keeping 16:9 */
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#stage{position:relative;width:min(100vw,177.78vh);height:min(56.25vw,100vh);min-width:0;min-height:0}
+
+#hud{position:absolute;left:2.5%;top:4%;width:22%}
+#spiceLabel{font-size:1.3vw;font-weight:bold;letter-spacing:.2vw;color:#ffb3a0;text-shadow:0 0 .5vw #000}
+#spiceBar{margin-top:.5vw;height:1.6vw;background:rgba(0,0,0,.55);border:.15vw solid #ff7a5c;border-radius:1vw;overflow:hidden}
+#spiceFill{height:100%;width:0;background:linear-gradient(90deg,#ff9a3c,#ff3b2f);transition:width .4s}
+
+#score{position:absolute;right:2.5%;top:4%;text-align:right;font-size:1.5vw;text-shadow:0 0 .5vw #000}
+#score b{color:#ffd6e8;font-size:1.8vw}
+#info{font-size:1.2vw;color:#ccc;margin-top:.3vw}
+
+#subtitle{position:absolute;left:25%;top:3%;width:50%;text-align:center;background:rgba(0,0,0,.65);border-radius:1vw;padding:1vw 1.5vw;font-size:1.7vw;min-height:4.5vw;display:flex;align-items:center;justify-content:center}
+
+#mifelle{position:absolute;left:50%;top:14%;transform:translateX(-50%);width:13%;height:28%;background:rgba(235,220,240,.85);border:.2vw solid #ffb3d1;border-radius:45% 45% 12% 12%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#3a2040;font-weight:bold;font-size:1.4vw;text-align:center}
+#mifelle small{font-size:1vw;font-weight:normal}
+
+.hand{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:1vw}
+#mHand{top:40%}
+#pHand{top:73%}
+
+.card{width:5.5vw;aspect-ratio:5/7;background:#fff;color:#111;border-radius:.6vw;box-shadow:0 .3vw .8vw rgba(0,0,0,.6);display:flex;flex-direction:column;justify-content:space-between;padding:.5vw;font-size:1.6vw;font-weight:bold}
+.card.red{color:#c0203a}
+.card .suit{align-self:flex-end;font-size:2vw}
+.card.back{background:repeating-linear-gradient(45deg,#5a2a7a 0 .8vw,#3a1a52 .8vw 1.6vw);border:.2vw solid #ffb3d1}
+
+#sushi{position:absolute;left:50%;transform:translateX(-50%);top:58%;width:9%;height:12%;display:flex;flex-direction:column-reverse;align-items:center;justify-content:flex-start;gap:.2vw}
+.piece{width:100%;height:2.2vw;border-radius:1.2vw;background:linear-gradient(#ff8a5c,#e8483a);border:.15vw solid #fff3e0}
+.piece.rice{background:#fbf6e9;height:1.4vw}
+
+#powers{position:absolute;right:3%;top:70%;display:flex;flex-direction:column;gap:.8vw}
+.pw{width:11vw;padding:.7vw;border-radius:.8vw;border:.2vw solid #ffb3d1;background:rgba(40,20,50,.85);color:#fff;font-size:1.4vw;font-weight:bold;cursor:pointer;text-align:left}
+.pw small{display:block;font-size:1vw;font-weight:normal;color:#ddd;margin-top:.2vw}
+.pw:disabled{opacity:.35;cursor:not-allowed}
+
+#controls{position:absolute;left:50%;transform:translateX(-50%);bottom:3%;display:flex;gap:1.2vw}
+button.btn{padding:.9vw 2.2vw;border:none;border-radius:1vw;font-size:1.6vw;font-weight:bold;background:#ff5c8a;color:#fff;cursor:pointer;box-shadow:0 .3vw .6vw rgba(0,0,0,.5)}
+button.btn:disabled{background:#555;cursor:not-allowed;opacity:.6}
+#next,#start{display:none}
+
+#end{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.75);z-index:5}
+#endBox{background:#1a0f22;border:.2vw solid #ffb3d1;border-radius:1.5vw;padding:2.5vw 3vw;text-align:center;width:50%}
+#endBox h2{font-size:3vw;color:#ffd6e8;margin-bottom:1vw}
+#endBox p{font-size:1.8vw;line-height:1.4;margin-bottom:1.5vw}
+</style>
+</head>
+<body>
+<div id="rotate">Rotate your phone to landscape</div>
+<div id="wrap">
+<div id="stage">
+  <div id="hud">
+    <div id="spiceLabel">SPICE</div>
+    <div id="spiceBar"><div id="spiceFill"></div></div>
+  </div>
+  <div id="score">
+    <div>MIFELLE <b id="mTot">?</b></div>
+    <div>YOU <b id="pTot">0</b></div>
+    <div id="info">Round 1/5 · Won 0</div>
+  </div>
+  <div id="subtitle">Press START</div>
+  <div id="mifelle">MIFELLE<small>placeholder</small></div>
+  <div id="mHand" class="hand"></div>
+  <div id="sushi"></div>
+  <div id="pHand" class="hand"></div>
+  <div id="powers"></div>
+  <div id="controls">
+    <button class="btn" id="hit">HIT</button>
+    <button class="btn" id="stand">STAND</button>
+    <button class="btn" id="next">NEXT</button>
+    <button class="btn" id="start">START</button>
+  </div>
+  <div id="end">
+    <div id="endBox">
+      <h2 id="endTitle"></h2>
+      <p id="endText"></p>
+      <button class="btn" id="restart">PLAY AGAIN</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const SUITS=['♠','♥','♦','♣'];
+const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const POWERS={Peek:'See Mifelle\'s hidden card',Swap:'Swap your lowest card',Shield:'Bust costs no spice',Double:'Double spice this round'};
+const LINES={
+  start:'Hee hee... ready for a spicy game?',
+  yourTurn:'Your move~ hit or stand?',
+  mTurn:'My turn, watch closely~',
+  win:'Ara ara, you\'re good at this.',
+  lose:'Hot! Hot! That one burned~',
+  bust:'Too greedy, hmm? Extra spicy!',
+  tie:'Even match! Next one~',
+  peek:'Peeking? Naughty~',
+  swap:'Switching cards, sneaky~',
+  shield:'Shield up! Nice try~',
+  dbl:'Double the spice, let\'s go!'
+};
+
+let deck=[],pH=[],mH=[],pPow=[];
+let round=1,won=0,spice=0,state='idle';
+let shield=false,dbl=false,peeked=false,mShow=false;
+const $=id=>document.getElementById(id);
+
+function buildDeck(){
+  deck=[];
+  for(const s of SUITS)for(const r of RANKS)deck.push({r,s});
+  for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
+}
+function draw(){ if(deck.length<6)buildDeck(); return deck.pop(); }
+function val(c){ if(c.r==='A')return 11; if(['J','Q','K'].includes(c.r))return 10; return parseInt(c.r,10); }
+function total(h){
+  let t=0,a=0;
+  for(const c of h){t+=val(c); if(c.r==='A')a++;}
+  while(t>21&&a>0){t-=10;a--;}
+  return t;
+}
+function randPower(){const k=Object.keys(POWERS);return k[Math.floor(Math.random()*k.length)];}
+function say(t){ $('subtitle').textContent=t; }
+
+function newRun(){
+  round=1;won=0;spice=0;pPow=[];
+  $('end').style.display='none';
+  $('start').style.display='none';
+  startRound();
+}
+
+function startRound(){
+  shield=dbl=peeked=mShow=false;
+  state='player';
+  pH=[draw(),draw()];
+  mH=[draw(),draw()];
+  if(pPow.length<2)pPow.push(randPower());
+  say(round===1?LINES.start:'Round '+round+'. '+LINES.yourTurn);
+  render();
+}
+
+function hit(){
+  if(state!=='player')return;
+  pH.push(draw());
+  if(total(pH)>21){resolve();}
+  else{render();}
+}
+
+function stand(){
+  if(state!=='player')return;
+  state='mifelle';
+  mShow=true;
+  say(LINES.mTurn);
+  while(total(mH)<17)mH.push(draw());
+  resolve();
+}
+
+function resolve(){
+  mShow=true;
+  const p=total(pH), m=total(mH);
+  let res;
+  if(p>21)res='bust';
+  else if(m>21)res='win';
+  else if(p>m)res='win';
+  else if(p<m)res='lose';
+  else res='tie';
+
+  if(res==='win'){won++; say(LINES.win);}
+  else if(res==='tie'){say(LINES.tie);}
+  else{
+    let g=res==='bust'?2:1;
+    if(res==='bust'&&shield)g=0;
+    if(dbl)g*=2;
+    spice+=g;
+    say(res==='bust'?LINES.bust:LINES.lose);
+  }
+  state='over';
+  render();
+}
+
+function nextRound(){
+  if(state!=='over')return;
+  if(spice>=5){endRun('burnt');return;}
+  if(round>=5){endRun();return;}
+  round++;
+  startRound();
+}
+
+function endRun(kind){
+  if(!kind)kind=won>=3?'sweet':'friendly';
+  const T={
+    burnt:['BAD END: Burnt!','Mifelle: Ahh... too spicy for you? Cute~'],
+    friendly:['FRIENDLY END','Mifelle: Not bad. Come back for a rematch?'],
+    sweet:['SWEET END','Mifelle: Ara... you\'re my favorite regular now~ ♡']
+  };
+  $('endTitle').textContent=T[kind][0];
+  $('endText').textContent=T[kind][1];
+  $('end').style.display='flex';
+  state='ended';
+  render();
+}
+
+function usePower(i){
+  if(state!=='player')return;
+  const k=pPow[i];
+  if(!k)return;
+  if(k==='Peek'){ if(peeked)return; peeked=true; say(LINES.peek); }
+  else if(k==='Swap'){
+    let idx=0;
+    for(let j=1;j<pH.length;j++)if(val(pH[j])<val(pH[idx]))idx=j;
+    pH[idx]=draw(); say(LINES.swap);
+  }
+  else if(k==='Shield'){ shield=true; say(LINES.shield); }
+  else if(k==='Double'){ dbl=true; say(LINES.dbl); }
+  pPow.splice(i,1);
+  if(state==='player' && total(pH)>21){resolve();return;}
+  render();
+}
+
+function cardHTML(c){
+  const red=(c.s==='♥'||c.s==='♦');
+  return `<div class="card ${red?'red':''}"><span>${c.r}</span><span class="suit">${c.s}</span></div>`;
+}
+
+function render(){
+  $('pTot').textContent=total(pH);
+  $('mTot').textContent=mShow?total(mH):'?';
+  $('info').textContent='Round '+Math.min(round,5)+'/5 · Won '+won;
+  $('spiceFill').style.width=(Math.min(spice,5)/5*100)+'%';
+
+  $('mHand').innerHTML=mH.map((c,i)=>(i===1&&!mShow&&!peeked)?'<div class="card back"></div>':cardHTML(c)).join('');
+  $('pHand').innerHTML=pH.map(cardHTML).join('');
+
+  $('powers').innerHTML=pPow.map((k,i)=>{
+    const dis=state!=='player'||(k==='Peek'&&peeked);
+    return `<button class="pw" data-i="${i}" ${dis?'disabled':''}>${k}<small>${POWERS[k]}</small></button>`;
+  }).join('');
+  document.querySelectorAll('.pw').forEach(b=>b.onclick=()=>usePower(+b.dataset.i));
+
+  const pieces=Math.min(round-1+(state==='over'?1:0),5);
+  let s='';
+  for(let i=0;i<pieces;i++)s+=`<div class="piece${i%2?' rice':''}"></div>`;
+  $('sushi').innerHTML=s;
+
+  $('hit').disabled=state!=='player';
+  $('stand').disabled=state!=='player';
+  $('next').style.display=state==='over'?'inline-block':'none';
+  $('next').textContent=(spice>=5||round>=5)?'SEE ENDING':'NEXT';
+  $('start').style.display=state==='idle'?'inline-block':'none';
+}
+
+$('hit').onclick=hit;
+$('stand').onclick=stand;
+$('next').onclick=nextRound;
+$('start').onclick=newRun;
+$('restart').onclick=newRun;
+
+buildDeck();
+say('Press START');
+render();
+</script>
+</body>
+</html>
