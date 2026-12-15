@@ -74,7 +74,7 @@ button.btn:disabled{background:#555;cursor:not-allowed;opacity:.6}
     <div id="info">Round 1/5 · Won 0</div>
   </div>
   <div id="subtitle">Press START</div>
-  <div id="mifelle"><img id="mifelleImg" src="assets/mifelle_idle/mifelle_idle_01.png" alt="Mifelle"></div>
+  <div id="mifelle"><img id="mifelleImg" src="assets/mifelle_boil/mifelle_boil_1.png" alt="Mifelle"></div>
   <div id="mHand" class="hand"></div>
   <div id="sushi"></div>
   <div id="pHand" class="hand"></div>
@@ -267,9 +267,9 @@ $('next').onclick=nextRound;
 $('start').onclick=newRun;
 $('restart').onclick=newRun;
 
-// Mifelle idle animation: 12 frames, 12 fps timeline held on 4s (each drawing shows 4 ticks = 3 drawings per second)
+// Mifelle idle: 3-drawing line boil (same pose, wobbling outlines), 12 fps timeline held on 4s = 3 drawings per second
 const IDLE=[];
-for(let i=1;i<=12;i++){const im=new Image();im.src='assets/mifelle_idle/mifelle_idle_'+String(i).padStart(2,'0')+'.png';IDLE.push(im);}
+for(let i=1;i<=3;i++){const im=new Image();im.src='assets/mifelle_boil/mifelle_boil_'+i+'.png';IDLE.push(im);}
 const TICK_FPS=12, HOLD=4;
 let idleTick=0;
 setInterval(()=>{idleTick++;if(idleTick%HOLD===0){const f=(idleTick/HOLD)%IDLE.length;$('mifelleImg').src=IDLE[f].src;}},1000/TICK_FPS);
