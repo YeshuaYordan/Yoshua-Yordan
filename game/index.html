@@ -267,11 +267,11 @@ $('next').onclick=nextRound;
 $('start').onclick=newRun;
 $('restart').onclick=newRun;
 
-// Mifelle idle animation: 12 frames at 12 fps
+// Mifelle idle animation: 12 frames at 8 fps
 const IDLE=[];
 for(let i=1;i<=12;i++){const im=new Image();im.src='assets/mifelle_idle/mifelle_idle_'+String(i).padStart(2,'0')+'.png';IDLE.push(im);}
 let idleFrame=0;
-setInterval(()=>{idleFrame=(idleFrame+1)%IDLE.length;$('mifelleImg').src=IDLE[idleFrame].src;},1000/12);
+setInterval(()=>{idleFrame=(idleFrame+1)%IDLE.length;$('mifelleImg').src=IDLE[idleFrame].src;},1000/8);
 
 buildDeck();
 say('Press START');
