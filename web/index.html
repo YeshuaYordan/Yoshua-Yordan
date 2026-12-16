@@ -11647,7 +11647,7 @@ function drawSummonScene() {
   ctx.restore();
 }
 function drawSummonUi() {
-  text("SUMMON", W / 2, 150, 60, GOLD, { font: DISPLAY, weight: 900, outline: 12 });
+  text("SUMMON", W / 2, 172, 60, GOLD, { font: DISPLAY, weight: 900, outline: 12 });
   btn.summon.x = W / 2 - 176; btn.summon10.x = W / 2 + 6; btn.summon.y = btn.summon10.y = H - 150;
   drawBtn(btn.summon, save.gems < PULL_COST); drawBtn(btn.summon10, save.gems < PULL10_COST);
   for (const [b, c] of [[btn.summon, PULL_COST], [btn.summon10, PULL10_COST]]) {
