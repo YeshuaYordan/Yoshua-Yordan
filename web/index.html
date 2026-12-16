@@ -5229,6 +5229,7 @@ const DIVINE_RECIPES = [
   { result: "tychor", parts: ["gold_dust", "molten_gold", "any:legend", "any:myth", "any:myth"] },
 ];
 let altarMode = false, recipeOpen = false, altarIntro = null, altarWarn = null; // altarWarn: unmatched offer waiting for "Offer anyway"
+let recipeHelp = null, recipeQBtns = [], recipeHelpAt = 0; // recipe book "?": the ingredient whose how-to-get panel is open
 const ALTAR_INTRO_WAVE = 25; // one-time popup that introduces the Divine Altar (save.altarIntro)
 const ALTAR_N = 10, ALTAR_STEP = Math.PI * 2 / ALTAR_N, ALTAR_CY = 432, ALTAR_RX = 250, ALTAR_LIFT = 150;
 let altarRot = 0, altarRotTo = 0, altarSpin = null;
@@ -9760,13 +9761,14 @@ const btn = {
   ascend: Object.assign(makeBtn("Ascend", 46, 622, 200, 76, () => fuseAltar(), 28), { fill: "#ffd76a", fillDown: "#e0b040" }),
   altarOffer: Object.assign(makeBtn("Offer anyway", 0, 0, 250, 76, () => fuseAltar(true), 26), { fill: "#e0533f", fillDown: "#b8402f" }),
   altarBack: Object.assign(makeBtn("Take them back", 0, 0, 250, 76, () => { altarWarn = null; playUi("ui_pick"); }, 24), { fill: "#6cc56a", fillDown: "#4fa84d" }),
-  recipes: makeBtn("Recipes", 260, 622, 200, 76, () => { recipeOpen = true; showInfo(""); playUi("ui_pick"); }, 26),
+  recipes: makeBtn("Recipes", 260, 622, 200, 76, () => { recipeOpen = true; recipeHelp = null; showInfo(""); playUi("ui_pick"); }, 26),
   closeAltar: makeBtn("Close", 474, 622, 200, 76, () => closeChamber(), 28),
   altarL: makeBtn("\u25C0", 30, ALTAR_CY - 110, 64, 72, () => altarTurn(1), 26),
   altarR: makeBtn("\u25B6", W - 94, ALTAR_CY - 110, 64, 72, () => altarTurn(-1), 26),
   aiOpen: Object.assign(makeBtn("Open the Altar", 0, 0, 290, 78, () => { altarIntro = null; openAltar(); }, 26), { fill: "#c9b8ff", fillDown: "#a890f0" }),
   aiLater: makeBtn("Later", 0, 0, 200, 78, () => { altarIntro = null; playUi("ui_pick"); }, 26),
-  recipeClose: makeBtn("Close", W / 2 - 110, 0, 220, 72, () => { recipeOpen = false; playUi("ui_pick"); }, 26),
+  recipeClose: makeBtn("Close", W / 2 - 110, 0, 220, 72, () => { recipeOpen = false; recipeHelp = null; playUi("ui_pick"); }, 26),
+  recipeHelpClose: makeBtn("Close", W / 2 - 110, 0, 220, 72, () => { recipeHelp = null; playUi("ui_pick"); }, 26),
   pause: makeBtn("II", 600, 9, 106, 54, () => { cancelDrag(); paused = true; }),
   next: makeBtn("Next Wave", 14, HUD_H + 14, 176, 60, () => beginWave(), 22),
   runes: makeBtn("Runes", 202, HUD_H + 14, 134, 60, () => { openBook(); bookTab = "runes"; if (cureHintOn()) bookCureJump = true; playUi("ui_pick"); }, 24),
@@ -9985,7 +9987,7 @@ function baseButtons() {
   if (reviveOffer) return adSim || adBusy ? [] : [btn.revive, btn.reviveNo];
   if (bookOpen) return [btn.closeBook, btn.tabFusions, btn.tabRunes];
   if (spell) return spell.phase === "result" && spell.match ? [btn.castSpell, btn.cancelSpell] : [];
-  if (chamberOpen && recipeOpen) return [btn.recipeClose];
+  if (chamberOpen && recipeOpen) return recipeHelp ? [btn.recipeHelpClose] : [btn.recipeClose, ...recipeQBtns];
   if (chamberOpen && altarWarn && !fusion) return [btn.altarBack, btn.altarOffer];
   if (chamberOpen) return fusion ? [] : altarMode ? [btn.ascend, btn.recipes, btn.closeAltar, btn.altarL, btn.altarR] : [btn.fuse, btn.closeChamber];
   if (state === "title") {
@@ -10873,38 +10875,90 @@ function drawAltarWarn() { PANEL_DARK++; try {
   btn.altarBack.x = x + 40; btn.altarOffer.x = x + w - 40 - btn.altarOffer.w; btn.altarBack.y = btn.altarOffer.y = y + h - 116;
   drawBtn(btn.altarBack); drawBtn(btn.altarOffer);
 } finally { PANEL_DARK--; } }
+// Recipe book: text-only list (ingredient names green when that card is on your board) = result name.
+// The first copy of each ingredient has a "?" badge that opens drawRecipeHelp (merge tree for Epics, "Fusion to obtain" for Myths/Legends).
+const RQ_W = 34; // space a "?" badge takes after a name
+const recipeQ = (r, i) => r.parts.indexOf(r.parts[i]) === i;
 function drawRecipeBook() {
   dim(0.8);
-  // text-only list: ingredient names (green when that card is on your board) = result name
-  const x = 26, w = W - 52, rows = DIVINE_RECIPES.map(r => {
-    const words = r.parts.map(tokenName), lines = []; let line = [];
-    ctx.font = `700 22px ${FONT}`;
-    for (let i = 0; i < r.parts.length; i++) { const t = [...line.map(j => words[j]), words[i]].join(" + "); if (line.length && ctx.measureText(t).width > w - 110) { lines.push(line); line = []; } line.push(i); }
+  ctx.font = `700 22px ${FONT}`;
+  const x = 26, w = W - 52, plusW = ctx.measureText(" + ").width;
+  const rows = DIVINE_RECIPES.map(r => {
+    const ww = r.parts.map((t, i) => { ctx.font = `700 22px ${FONT}`; return ctx.measureText(tokenName(t)).width + (recipeQ(r, i) ? RQ_W : 0); });
+    const lines = []; let line = [], lw = 0;
+    for (let i = 0; i < r.parts.length; i++) { const add = (line.length || lines.length ? plusW : 0) + ww[i]; if (line.length && lw + add > w - 110) { lines.push(line); line = []; lw = 0; } line.push(i); lw += (line.length > 1 || lines.length ? plusW : 0) + ww[i]; }
     if (line.length) lines.push(line);
-    return { r, lines, h: 30 + lines.length * 30 + 42 };
+    return { r, lines, ww, h: 30 + lines.length * 30 + 42 };
   });
   const h = Math.min(H - 200, 124 + rows.reduce((a, q) => a + q.h + 12, 0) + 116), y = Math.max(96, (H - h) / 2);
   questFrame(x, y, w, h, 24);
   text("Divine Recipes", W / 2, y + 62, 42, GOLD, { font: DISPLAY, weight: 900, outline: 8, outlineColor: "#140a20" });
   text("Offer exactly these cards on the altar", W / 2, y + 96, 20, PARCH, { weight: 600, outline: 5 });
-  let ry = y + 124;
-  for (const q of rows) {
+  let ry = y + 124, qn = 0;
+  rows.forEach((q, ri) => {
     rrect(x + 22, ry, w - 44, q.h, 14); ctx.fillStyle = "rgba(255,255,255,0.06)"; ctx.fill(); ctx.strokeStyle = hexA("#9ff0ff", 0.4); ctx.lineWidth = 2; ctx.stroke();
     q.lines.forEach((ln, li) => {
-      ctx.font = `700 22px ${FONT}`;
-      const parts = ln.map((i, k) => (k || li ? " + " : "") + tokenName(q.r.parts[i])), tw = ctx.measureText(parts.join("")).width;
+      const tw = ln.reduce((a, i, k) => a + (k || li ? plusW : 0) + q.ww[i], 0), by = ry + 34 + li * 30;
       let cx = W / 2 - tw / 2;
       ln.forEach((i, k) => {
-        const nth = q.r.parts.slice(0, i + 1).filter(x => x === q.r.parts[i]).length;
-        if (k || li) { text(" + ", cx, ry + 34 + li * 30, 22, GOLD, { weight: 800, outline: 5, align: "left" }); cx += ctx.measureText(" + ").width; }
-        const el = q.r.parts[i], nm = tokenName(el);
-        text(nm, cx, ry + 34 + li * 30, 22, boardHasToken(q.r, el, nth) ? "#8dff9a" : PARCH, { weight: 700, outline: 5, align: "left" }); ctx.font = `700 22px ${FONT}`; cx += ctx.measureText(nm).width;
+        const el = q.r.parts[i], nm = tokenName(el), nth = q.r.parts.slice(0, i + 1).filter(x => x === el).length;
+        if (k || li) { text(" + ", cx, by, 22, GOLD, { weight: 800, outline: 5, align: "left" }); cx += plusW; }
+        text(nm, cx, by, 22, boardHasToken(q.r, el, nth) ? "#8dff9a" : PARCH, { weight: 700, outline: 5, align: "left" });
+        cx += q.ww[i] - (recipeQ(q.r, i) ? RQ_W : 0);
+        if (recipeQ(q.r, i)) {
+          const qx = cx + 6 + 13, qy = by - 8;
+          const b = recipeQBtns[qn] || (recipeQBtns[qn] = makeBtn("", 0, 0, 44, 44, null));
+          b.x = qx - 22; b.y = qy - 22; b.tok = el; b.onTap = () => { recipeHelp = b.tok; recipeHelpAt = performance.now(); playUi("ui_pick"); }; qn++;
+          circle(qx, qy + (b.down ? 1 : 0), 13, b.down ? "#c8962a" : GOLD); ring(qx, qy + (b.down ? 1 : 0), 13, "#140a20", 2.5);
+          text("?", qx, qy + 8 + (b.down ? 1 : 0), 20, "#140a20", { weight: 900 });
+          cx += RQ_W;
+        }
       });
     });
     text("= " + EL[q.r.result].name, W / 2, ry + 34 + q.lines.length * 30 + 8, 26, "#c8f6ff", { font: DISPLAY, weight: 900, outline: 6, outlineColor: "#140a28" });
     ry += q.h + 12;
-  }
+  });
+  recipeQBtns.length = qn;
   btn.recipeClose.y = y + h - 92; drawBtn(btn.recipeClose);
+  if (recipeHelp) drawRecipeHelp();
+}
+// How to get one recipe ingredient: Epic = its merge tree (2 Next cards, each made of 2 main elements, all V3 Rare);
+// Myth / Legend = the card + "Fusion to obtain"; a wildcard ("Any Legend") = the same text without a card.
+const recipeParts = el => { const r = RECIPE_LIST.find(q => q[2] === el); return r ? [r[0], r[1]] : null; };
+function drawRecipeHelp() {
+  const now = performance.now(), dt = Math.min(0.05, (now - (drawRecipeHelp.last || now)) / 1000); drawRecipeHelp.last = now;
+  dim(0.6);
+  const tok = recipeHelp, wild = isWild(tok), d = wild ? null : EL[tok], tree = d && d.tier === 3 && !d.myth && !d.legendCard ? recipeParts(tok) : null;
+  const x = 40, w = W - 80, h = tree ? 850 : wild ? 390 : 640, y = Math.max(96, (H - h) / 2);
+  questFrame(x, y, w, h, 24);
+  text(tokenName(tok), W / 2, y + 66, 40, GOLD, { font: DISPLAY, weight: 900, outline: 8, outlineColor: "#140a20" });
+  const lineCol = hexA(GOLD, 0.75);
+  if (tree) {
+    text("Merge tree", W / 2, y + 100, 21, PARCH, { weight: 700, outline: 5 });
+    const top = y + 196, mid = y + 386, bot = y + 566, kids = tree.map(recipeParts);
+    const midX = [W / 2 - 150, W / 2 + 150], botX = [W / 2 - 235, W / 2 - 75, W / 2 + 75, W / 2 + 235];
+    ctx.strokeStyle = lineCol; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.beginPath();
+    for (let k = 0; k < 2; k++) { ctx.moveTo(W / 2, top + 64); ctx.lineTo(midX[k], mid - 52); if (kids[k]) for (let m = 0; m < 2; m++) { ctx.moveTo(midX[k], mid + 52); ctx.lineTo(botX[k * 2 + m], bot - 44); } }
+    ctx.stroke();
+    gCard(tok, EPIC, 900, W / 2, top, 0.95, dt, 0.5);
+    tree.forEach((n, k) => {
+      gCard(n, V3, 901 + k, midX[k], mid, 0.72, dt);
+      text(EL[n].name, midX[k] + 52, mid + 8, 20, PARCH, { weight: 800, outline: 5, align: "left" });
+      if (kids[k]) kids[k].forEach((b, m) => { const bx = botX[k * 2 + m]; gCard(b, V3, 903 + k * 2 + m, bx, bot, 0.6, dt); text(EL[b].name, bx, bot + 66, 18, PARCH, { weight: 800, outline: 5 }); });
+    });
+    text("Every card V3 (Rare): merge 2 of the same card to level it up.", W / 2, y + h - 132, 18, GOLD, { weight: 700, outline: 5 });
+  } else {
+    text("Fusion to obtain", W / 2, y + 104, 26, "#c8f6ff", { weight: 900, outline: 6 });
+    let ty = y + 140;
+    if (!wild) { gCard(tok, showRarity(tok), 910, W / 2, y + 270, 1.25, dt, 0.4); ty = y + 430; }
+    const how = wild ? (tok.split(":")[1] === "legend" ? howToGet("hades") : howToGet("banshee")) : howToGet(tok);
+    ctx.font = `600 21px ${FONT}`;
+    const lines = []; let ln = "";
+    for (const wd of how.split(" ")) { const t2 = ln ? ln + " " + wd : wd; if (ctx.measureText(t2).width > w - 80 && ln) { lines.push(ln); ln = wd; } else ln = t2; }
+    if (ln) lines.push(ln);
+    lines.forEach((l, i) => text(l, W / 2, ty + 30 + i * 30, 21, PARCH, { weight: 600, outline: 5 }));
+  }
+  btn.recipeHelpClose.y = y + h - 92; drawBtn(btn.recipeHelpClose);
 }
 function drawSellBox() {
   const r = SELL_RECT, selling = drag && drag.from !== "shop";
@@ -12219,6 +12273,7 @@ const PANELS = [
   { id: "guide", on: () => guide, close: "guideClose" },
   { id: "book", on: () => bookOpen, close: "closeBook", panel: true },
   { id: "spell", on: () => spell, close: "cancelSpell" },
+  { id: "recipeHelp", on: () => chamberOpen && recipeOpen && recipeHelp, close: "recipeHelpClose", panel: true },
   { id: "recipes", on: () => chamberOpen && recipeOpen, close: "recipeClose", panel: true },
   { id: "altarWarn", on: () => chamberOpen && altarWarn && !fusion, close: "altarBack", panel: true },
   { id: "chamber", on: () => chamberOpen, close: () => { if (fusion) return; if (altarMode) btn.closeAltar.onTap(); else closeChamber(); }, panel: true },
