@@ -89,7 +89,7 @@ const LOAD = { total: 0, done: 0, t0: performance.now(), finished: false, fade: 
 // ---- Platform: "crazygames" when the CrazyGames build script sets window.PLATFORM (it also adds their SDK script) ----
 const ON_CG = window.PLATFORM === "crazygames";
 const CG_ADS = ON_CG && window.CG_ADS !== false; // CrazyGames "Basic launch" builds set window.CG_ADS = false: no ads allowed there
-// Tester mode is OFF for players everywhere. The developer turns it on for their own device by tapping the "v1.1.2" text on the
+// Tester mode is OFF for players everywhere. The developer turns it on for their own device by tapping the "v1.1.4" text on the
 // loading screen 5 times (saved in localStorage; tap 5 more times to turn it off). It shows the TEST button and the free test shop.
 let TESTER_ON = false; try { TESTER_ON = localStorage.getItem("arcane-fusion-tester") === "1"; } catch (e) {}
 // real-money items only exist in the Android app (Google Play); every web build hides them unless tester mode is on
@@ -5322,22 +5322,22 @@ let gold = 0, castleHp = CASTLE_MAX, wave = 0, state = "title", breakTimer = -1,
 const REVIVE_TIME = 6;
 let reviveOffer = null, reviveUsed = false;
 const CASTLE_UPS = {
-  hp:        { name: "Thick Walls",    max: 10, cost: l => 100 + 100 * l, info: l => `+${20 * l} castle max HP`, next: "+20 max HP" },
-  armor:     { name: "Stone Armor",    max: 5,  cost: l => 160 + 160 * l, info: l => `Castle takes ${3 * l}% less damage`, next: "-3% damage taken" },
-  gold:      { name: "War Chest",      max: 5,  cost: l => 120 + 120 * l, info: l => `+${10 * l} starting gold`, next: "+10 starting gold" },
-  spellcost: { name: "Arcane Study",   max: 5,  cost: l => 160 + 160 * l, info: l => `Spells cost ${5 * l}% less`, next: "spells -5% cost" },
-  archers:   { name: "Castle Archers", max: 5,  cost: l => 200 + 200 * l, info: l => l ? `Archers shoot the closest enemy (power ${l})` : "Archers on the wall shoot the closest enemy", next: "+1 archer power" },
-  revive:    { name: "Second Wind",    max: 1,  cost: () => 600,        info: l => l ? "Once per game the castle gets back up with 30% HP" : "Once per game the castle gets back up with 30% HP", next: "unlock" },
+  hp:        { name: "Thick Walls", desc: "Castle max HP", val: l => `+${20 * l} HP`,    max: 10, cost: l => 100 + 100 * l, info: l => `+${20 * l} castle max HP`, next: "+20 max HP" },
+  armor:     { name: "Stone Armor", desc: "Less damage to the castle", val: l => `-${3 * l}%`,    max: 5,  cost: l => 160 + 160 * l, info: l => `Castle takes ${3 * l}% less damage`, next: "-3% damage taken" },
+  gold:      { name: "War Chest", desc: "Gold at the start of a run", val: l => `+${10 * l} gold`,      max: 5,  cost: l => 120 + 120 * l, info: l => `+${10 * l} starting gold`, next: "+10 starting gold" },
+  spellcost: { name: "Arcane Study", desc: "Spells cost less gold", val: l => `-${5 * l}%`,   max: 5,  cost: l => 160 + 160 * l, info: l => `Spells cost ${5 * l}% less`, next: "spells -5% cost" },
+  archers:   { name: "Castle Archers", desc: "Wall archers shoot the closest enemy", val: l => l ? `Power ${l}` : "Off", max: 5,  cost: l => 200 + 200 * l, info: l => l ? `Archers shoot the closest enemy (power ${l})` : "Archers on the wall shoot the closest enemy", next: "+1 archer power" },
+  revive:    { name: "Second Wind", desc: "Once a run, revive with 30% HP", val: l => l ? "On" : "Off",    max: 1,  cost: () => 600,        info: l => l ? "Once per game the castle gets back up with 30% HP" : "Once per game the castle gets back up with 30% HP", next: "unlock" },
 };
 const cu = id => (save.castleUp && save.castleUp[id]) || 0;
 const SPELL_UPS = {
-  meteor: { info: l => `+${25 * l}% meteor damage`, next: "+25% damage" },
-  freeze: { info: l => `Freeze lasts +${l} s`, next: "+1 s" },
-  heal:   { info: l => `Heals +${10 * l} more HP`, next: "+10 HP" },
-  speed:  { info: l => `Speed Up lasts +${2 * l} s`, next: "+2 s" },
-  doom:   { info: l => `Doom costs ${10 * l}% less`, next: "-10% cost" },
-  quake:  { info: l => `Stun lasts +${(0.5 * l).toFixed(1)} s`, next: "+0.5 s" },
-  rewind: { info: l => `Rewinds +${l} s further`, next: "+1 s" },
+  meteor: { desc: "Meteor damage", val: l => `+${25 * l}%`, info: l => `+${25 * l}% meteor damage`, next: "+25% damage" },
+  freeze: { desc: "Freeze time", val: l => `+${l}s`, info: l => `Freeze lasts +${l} s`, next: "+1 s" },
+  heal:   { desc: "Heal amount", val: l => `+${10 * l} HP`, info: l => `Heals +${10 * l} more HP`, next: "+10 HP" },
+  speed:  { desc: "Speed Up time", val: l => `+${2 * l}s`, info: l => `Speed Up lasts +${2 * l} s`, next: "+2 s" },
+  doom:   { desc: "Doom gold cost", val: l => `-${10 * l}%`, info: l => `Doom costs ${10 * l}% less`, next: "-10% cost" },
+  quake:  { desc: "Quake stun time", val: l => `+${(0.5 * l).toFixed(1)}s`, info: l => `Stun lasts +${(0.5 * l).toFixed(1)} s`, next: "+0.5 s" },
+  rewind: { desc: "Rewind distance", val: l => `+${l}s`, info: l => `Rewinds +${l} s further`, next: "+1 s" },
 };
 const SPELL_UP_MAX = 5, spellUpCost = l => 120 + 120 * l;
 const sl = id => (save.spellLv && save.spellLv[id]) || 0;
@@ -6762,8 +6762,12 @@ function continueRun() {
   showBanner(`Run continued: Wave ${waveLabel(wave + 1)}`, GOLD);
   fadeIn = 0.6;
 }
+// Waves 1 and 2 can't be called early: Next Wave only works in the break until wave 2 is cleared.
+const EARLY_LOCK_WAVE = 2;
+const earlyLock = () => state === "wave" && wave <= EARLY_LOCK_WAVE;
 function beginWave(fromTimer = false) {
   if (state !== "break" && state !== "wave") return;
+  if (!fromTimer && earlyLock()) { showInfo(`Clear wave ${EARLY_LOCK_WAVE} first, then you can call waves early.`); return; }
   if (callCd > 0 && !fromTimer) { showInfo(`Next wave ready in ${Math.ceil(callCd)}s.`); return; }
   if (!fromTimer && state === "wave" && !bossMode && !training) {
     if (quickT > 0) {
@@ -6924,8 +6928,8 @@ function drawCastleIcon() {
 const CASTLE_ICON = { hp: ["shield", "#cfc2ae"], armor: ["shield", "#8fc8ff"], gold: ["coin", "#f2c14e"], spellcost: ["star", "#c070ff"], archers: ["sword", "#ffe3a0"], revive: ["heart", "#6cff8a"] };
 const SPELL_ROWS = ["meteor", "freeze", "heal", "speed", "doom", "quake", "rewind"];
 function castleRows() {
-  if (castleTab === 0) return Object.keys(CASTLE_UPS).map(id => { const u = CASTLE_UPS[id], l = cu(id); return { id, name: u.name, lvl: l, max: u.max, cost: u.cost(l), now: l ? u.info(l) : "Not bought yet", next: u.next, buy: () => { save.castleUp[id] = l + 1; } }; });
-  return SPELL_ROWS.map(id => { const l = sl(id), sp = SPELLS[id]; return { id, spell: true, name: sp.name + (sp.minWave ? `  (wave ${sp.minWave}+)` : ""), lvl: l, max: SPELL_UP_MAX, cost: spellUpCost(l), now: l ? SPELL_UPS[id].info(l) : "Level 0", next: SPELL_UPS[id].next, buy: () => { save.spellLv[id] = l + 1; } }; });
+  if (castleTab === 0) return Object.keys(CASTLE_UPS).map(id => { const u = CASTLE_UPS[id], l = cu(id); return { id, name: u.name, desc: u.desc, val: u.val, lvl: l, max: u.max, cost: u.cost(l), now: l ? u.info(l) : "Not bought yet", next: u.next, buy: () => { save.castleUp[id] = l + 1; } }; });
+  return SPELL_ROWS.map(id => { const l = sl(id), sp = SPELLS[id]; return { id, spell: true, name: sp.name + (sp.minWave ? `  (wave ${sp.minWave}+)` : ""), desc: SPELL_UPS[id].desc, val: SPELL_UPS[id].val, lvl: l, max: SPELL_UP_MAX, cost: spellUpCost(l), now: l ? SPELL_UPS[id].info(l) : "Level 0", next: SPELL_UPS[id].next, buy: () => { save.spellLv[id] = l + 1; } }; });
 }
 function castleButtons() { return [btn.cuClose, btn.cuTabCastle, btn.cuTabSpells, ...castleRowBtns]; }
 function drawCastlePanel() {
@@ -6937,27 +6941,59 @@ function drawCastlePanel() {
   text(`${save.gems}`, W / 2 - 6, y + 104, 26, "#2a6ad8", { weight: 900, align: "right" }); drawGem(W / 2 + 16, y + 96, 12);
   text("Upgrades last forever.", W / 2 + 40, y + 104, 18, "#6b3a22", { weight: 700, align: "left" });
   btn.cuTabCastle.x = W / 2 - 210; btn.cuTabSpells.x = W / 2 + 10; btn.cuTabCastle.y = btn.cuTabSpells.y = y + 124;
-  drawBtn(btn.cuTabCastle, castleTab === 0); drawBtn(btn.cuTabSpells, castleTab === 1);
-  const rows = castleRows(), top = y + 206, rh = Math.min(112, (h - 330) / rows.length);
+  btn.cuTabCastle.fill = castleTab === 0 ? "#f2c14e" : "#b8a88c"; btn.cuTabSpells.fill = castleTab === 1 ? "#f2c14e" : "#b8a88c";
+  drawBtn(btn.cuTabCastle); drawBtn(btn.cuTabSpells);
+  const rows = castleRows(), top = y + 206, rh = Math.min(124, (h - 318) / rows.length);
   castleRowBtns = [];
   rows.forEach((r, i) => {
-    const ry = top + i * rh, maxed = r.lvl >= r.max;
-    rrect(x + 16, ry, w - 32, rh - 10, 14); ctx.fillStyle = i % 2 ? "rgba(107,58,34,0.08)" : "rgba(107,58,34,0.15)"; ctx.fill();
-    const ic = x + 16 + (rh - 10) / 2 + 4, iy = ry + (rh - 10) / 2;
-    if (r.spell) { rrect(ic - 36, iy - 36, 72, 72, 12); ctx.fillStyle = "#2a1640"; ctx.fill(); drawRuneIcon(SPELLS[r.id], ic - 26, iy - 26, 52, 52); }
-    else drawGlyphBadge(CASTLE_ICON[r.id][0], CASTLE_ICON[r.id][1], ic, iy, 32);
-    const tx = ic + 50;
-    text(r.name, tx, ry + 32, 24, INK, { align: "left", font: DISPLAY, weight: 900 });
-    text(r.now, tx, ry + 58, 17, "#6b3a22", { align: "left", weight: 700 });
-    for (let k = 0; k < Math.min(r.max, 10); k++) circle(tx + 8 + k * 18, ry + 80, 6, k < r.lvl ? GOLD : "rgba(107,58,34,0.25)");
-    const b = makeBtn(maxed ? "MAX" : `${r.cost} gems\n${r.next}`, x + w - 16 - 186, ry + (rh - 10) / 2 - 32, 176, 64, () => {
+    const ry = top + i * rh, maxed = r.lvl >= r.max, rhh = rh - 10, afford = save.gems >= r.cost;
+    rrect(x + 16, ry, w - 32, rhh, 14); ctx.fillStyle = i % 2 ? "rgba(107,58,34,0.08)" : "rgba(107,58,34,0.15)"; ctx.fill();
+    if (maxed) { ctx.strokeStyle = "rgba(242,193,78,0.55)"; ctx.lineWidth = 2; ctx.stroke(); }
+    const ic = x + 16 + 50, iy = ry + rhh / 2;
+    if (r.spell) { rrect(ic - 34, iy - 34, 68, 68, 12); ctx.fillStyle = "#2a1640"; ctx.fill(); drawRuneIcon(SPELLS[r.id], ic - 25, iy - 25, 50, 50); }
+    else drawGlyphBadge(CASTLE_ICON[r.id][0], CASTLE_ICON[r.id][1], ic, iy, 30);
+    const tx = ic + 50, bw = 150, bx = x + w - 16 - bw - 12;
+    // name + level tag
+    ctx.font = `900 22px ${DISPLAY}`; const nw = measW(r.name);
+    text(r.name, tx, ry + 30, 22, INK, { align: "left", font: DISPLAY, weight: 900 });
+    const lv = maxed ? "MAX" : `Lv ${r.lvl}/${r.max}`, tw = maxed ? 52 : 66, lx = Math.min(tx + nw + 10, bx - tw - 6);
+    rrect(lx, ry + 13, tw, 24, 12); ctx.fillStyle = maxed ? "rgba(242,193,78,0.9)" : "rgba(255,255,255,0.12)"; ctx.fill();
+    text(lv, lx + tw / 2, ry + 26, 14, maxed ? "#2a1a12" : "#f3e3c3", { weight: 900, baseline: "middle" });
+    // what it does
+    text(r.desc, tx, ry + 56, 16, "#8a6a4a", { align: "left", weight: 700 });
+    // now -> next
+    const vy = ry + 84;
+    if (maxed) text(r.val(r.lvl), tx, vy, 20, GOLD, { align: "left", weight: 900, outline: 4 });
+    else {
+      const a = r.lvl || r.val(0) === "Off" ? r.val(r.lvl) : "None", b2 = r.val(r.lvl + 1);
+      ctx.font = `900 20px ${FONT}`; const aw = measW(a);
+      text(a, tx, vy, 20, r.lvl ? "#f3e3c3" : "#a89878", { align: "left", weight: 900 });
+      text("➜", tx + aw + 16, vy, 18, "#86e890", { weight: 900 });
+      text(b2, tx + aw + 30, vy, 20, "#86e890", { align: "left", weight: 900 });
+    }
+    // level bar along the bottom of the row
+    const pw = bx - tx - 16, py = ry + rhh - 13;
+    rrect(tx, py, pw, 5, 2.5); ctx.fillStyle = "rgba(107,58,34,0.35)"; ctx.fill();
+    if (r.lvl) { rrect(tx, py, Math.max(5, pw * r.lvl / r.max), 5, 2.5); ctx.fillStyle = GOLD; ctx.fill(); }
+    const b = makeBtn("", bx, ry + rhh / 2 - 32, bw, 64, () => {
       if (maxed) return;
       if (save.gems < r.cost) { castleMsg = { text: "Not enough gems.", color: "#c0392b", t: performance.now() }; playUi("ui_pick"); return; }
       save.gems -= r.cost; r.buy(); writeSave(); playUi("ui_place"); castleMsg = { text: `${r.name.replace(/  \(.*\)$/, "")} upgraded!`, color: "#2f8f3f", t: performance.now() };
     }, 17);
-    b.fill = maxed ? "#c9b89a" : save.gems >= r.cost ? "#6cc56a" : "#e9d3a6";
-    const prev = castleRowBtnsPrev.find(o => o.label === b.label && o.y === b.y); if (prev) b.down = prev.down;
-    castleRowBtns.push(b); drawBtn(b, maxed);
+    b.key = r.id + ":" + r.lvl;
+    b.fill = maxed ? "#f2c14e" : afford ? "#6cc56a" : "#c9b89a";
+    const prev = castleRowBtnsPrev.find(o => o.key === b.key && o.y === b.y); if (prev) b.down = prev.down;
+    castleRowBtns.push(b); drawBtn(b);
+    const press = b.down ? 5 : 0, cx = bx + bw / 2;
+    lightTheme(() => {
+      if (maxed) text("MAXED", cx, b.y + press + 33, 22, INK, { weight: 900, baseline: "middle" });
+      else {
+        text("UPGRADE", cx, b.y + press + 19, 14, afford ? "#1e3a12" : "rgba(42,26,18,0.6)", { weight: 900, baseline: "middle" });
+        ctx.font = `900 22px ${FONT}`; const cw = measW(String(r.cost));
+        text(String(r.cost), cx - 12, b.y + press + 43, 22, afford ? INK : "#8a2a1a", { weight: 900, baseline: "middle" });
+        drawGem(cx - 12 + cw / 2 + 16, b.y + press + 42, 10);
+      }
+    });
   });
   castleRowBtnsPrev = castleRowBtns;
   btn.cuClose.x = W / 2 - btn.cuClose.w / 2; btn.cuClose.y = y + h - 96; drawBtn(btn.cuClose);
@@ -10190,7 +10226,7 @@ function update(dt) {
   if (paused || bookOpen || chamberOpen || state === "title" || state === "gameover" || tutBlocking() || guide || reviveOffer || speedOffer || relicOffer || settingsOpen || testPick || questsOpen || bringPick || altarIntro) return;
   wallFlash = Math.max(0, wallFlash - dt * 3);
   if (callCd > 0 && state === "wave") quickArmed = true;
-  if (quickArmed && callCd - dt <= 0 && state === "wave" && !bossMode && !training) { quickArmed = false; quickT = QUICK_WINDOW; }
+  if (quickArmed && callCd - dt <= 0 && state === "wave" && !bossMode && !training && !earlyLock()) { quickArmed = false; quickT = QUICK_WINDOW; }
   if (quickT > 0) { quickT -= dt; if (quickT <= 0) { quickT = 0; quickStreak = 0; } }
   callCd = Math.max(0, callCd - dt); spellCd = Math.max(0, spellCd - dt); specialShopCd = Math.max(0, specialShopCd - dt);
   if ((state === "wave" || state === "break") && updateTimeStop(realDt)) {
@@ -10632,7 +10668,7 @@ function drawHud() {
     drawBtn(btn.spell, spellCd > 0);
     if (spellCd > 0) { const b = btn.spell; rrect(b.x + 10, b.y + b.h - 12, (b.w - 20) * (1 - spellCd / SPELL_COOLDOWN), 6, 3); ctx.fillStyle = "#c9a6ff"; ctx.fill(); }
     if (quickT > 0) { const b = btn.next, pl = 0.5 + 0.5 * Math.sin(time * 14); ctx.save(); ctx.shadowColor = `rgba(255,216,74,${0.7 + 0.3 * pl})`; ctx.shadowBlur = 16 + 10 * pl; rrect(b.x - 3, b.y - 3, b.w + 6, b.h + 6, 16); ctx.strokeStyle = `rgba(255,216,74,${0.7 + 0.3 * pl})`; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); }
-    drawBtn(btn.next, callCd > 0); drawBtn(btn.runes); drawSpeedButton();
+    drawBtn(btn.next, callCd > 0 || earlyLock()); drawBtn(btn.runes); drawSpeedButton();
     if (quickT > 0) { const b = btn.next, k = quickT / QUICK_WINDOW; rrect(b.x + 10, b.y + b.h - 12, (b.w - 20) * k, 6, 3); ctx.fillStyle = k > 0.33 ? "#7cff8a" : "#ff7a4a"; ctx.fill();
       text(`QUICK! +${quickBonus(wave, quickStreak + 1)}`, b.x + b.w + 70, b.y + b.h + 20, 18, GOLD, { weight: 900, outline: 5 }); }
     if (!bossMode) { drawBtn(btn.quests); if (QUESTS.some(questReady)) { const b = btn.quests, bx = b.x + b.w - 6, by = b.y + 4, pl = 1 + 0.12 * Math.sin(time * 6); circle(bx, by, 13 * pl, "#e0533f"); ring(bx, by, 13 * pl, INK, 2.5); text("!", bx, by + 1, 19, "#fff", { weight: 900, baseline: "middle" }); } }
@@ -14898,7 +14934,7 @@ function drawLoading(now) {
   text("TIP", 102, by + 98, 18, "#ffd75a", { weight: 900, baseline: "middle" });
   text(LOAD_TIPS[ti], W / 2 + 26, by + 98, LOAD_TIPS[ti].length > 46 ? 16 : 18, "#f3e3c3", { weight: 600, baseline: "middle" });
   ctx.restore();
-  text(TESTER_ON ? "v1.1.2 · TESTER" : "v1.1.2", W - 20, H - 18, 15, TESTER_ON ? "rgba(255,150,120,0.8)" : "rgba(243,227,195,0.45)", { align: "right", weight: 600 });
+  text(TESTER_ON ? "v1.1.4 · TESTER" : "v1.1.4", W - 20, H - 18, 15, TESTER_ON ? "rgba(255,150,120,0.8)" : "rgba(243,227,195,0.45)", { align: "right", weight: 600 });
   if (LOAD.go) {
     const f = clamp((now - LOAD.go) / 450, 0, 1);
     ctx.save(); ctx.globalCompositeOperation = "lighter";
